@@ -1,0 +1,369 @@
+---
+import { db, getVisitorFingerprint } from '../lib/db';
+
+interface Props {
+  targetKey: string;
+  heading?: string;
+}
+
+const { targetKey, heading = '回响与留言' } = Astro.props;
+
+interface CommentRow {
+  id: number;
+  target_key: string;
+  author: string;
+  email: string;
+  website: string;
+  content: string;
+  is_owner: number;
+  parent_id: number | null;
+  likes: number;
+  created_at: string;
+}
+
+const fp = getVisitorFingerprint(Astro.request, Astro.clientAddress);
+const likedCommentKeys = new Set(
+  (
+    db
+      .prepare("SELECT target_key FROM reactions WHERE fingerprint = ? AND target_key LIKE 'comment:%'")
+      .all(fp) as { target_key: string }[]
+  ).map((r) => r.target_key)
+);
+
+const allRows = db
+  .prepare(
+    'SELECT id, target_key, author, email, website, content, is_owner, parent_id, likes, created_at FROM comments WHERE target_key = ? ORDER BY id ASC'
+  )
+  .all(targetKey) as CommentRow[];
+
+const topLevel = allRows.filter((r) => !r.parent_id);
+const repliesByParent = new Map<number, CommentRow[]>();
+for (const r of allRows) {
+  if (r.parent_id) {
+    const arr = repliesByParent.get(r.parent_id) || [];
+    arr.push(r);
+    repliesByParent.set(r.parent_id, arr);
+  }
+}
+
+const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '🎉'];
+---
+
+<section class="mt-16 border-t border-border pt-10" id="comments-section" data-target-key={targetKey}>
+  <div class="mb-6 flex items-baseline justify-between">
+    <div>
+      <p class="font-serif text-caption-10 uppercase tracking-[2px] text-neutral-5">ECHOES &amp; LETTERS</p>
+      <h2 class="mt-1 font-serif text-title-20 font-medium text-neutral-10">{heading}</h2>
+    </div>
+    <span class="font-mono text-label-12 text-neutral-6">{allRows.length} 条回响</span>
+  </div>
+
+  <!-- Enhanced Lumen Ink Comment Composer -->
+  <form id="lumen-comment-form" class="mb-10 rounded-2xl bg-neutral-2/60 p-5 ring-1 ring-border">
+    <input type="hidden" name="target_key" value={targetKey} />
+    <input type="hidden" name="parent_id" id="comment-parent-id" value="" />
+
+    <div
+      id="reply-banner"
+      class="mb-3 hidden items-center justify-between rounded-lg bg-paper px-3 py-1.5 text-label-12 text-neutral-7 ring-1 ring-border"
+    >
+      <span id="reply-banner-text" class="font-serif">正在回复</span>
+      <button type="button" id="cancel-reply-btn" class="text-accent hover:underline">取消回复</button>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <input
+        type="text"
+        name="author"
+        id="comment-author-input"
+        required
+        maxlength="32"
+        placeholder="你的称呼 *"
+        class="rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none transition-shadow focus:ring-accent"
+      />
+      <input
+        type="email"
+        name="email"
+        id="comment-email-input"
+        maxlength="80"
+        placeholder="邮箱（选填，不公开）"
+        class="rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none transition-shadow focus:ring-accent"
+      />
+      <input
+        type="url"
+        name="website"
+        id="comment-site-input"
+        maxlength="120"
+        placeholder="个人站点 https://（选填）"
+        class="rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none transition-shadow focus:ring-accent"
+      />
+    </div>
+
+    <textarea
+      name="content"
+      id="comment-content-box"
+      required
+      rows="3"
+      maxlength="800"
+      placeholder="写下你的回响与见解..."
+      class="mt-3 w-full rounded-lg bg-paper px-3.5 py-2.5 text-copy-14 leading-relaxed text-neutral-10 ring-1 ring-border outline-none transition-shadow focus:ring-accent"
+    ></textarea>
+
+    <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+      <!-- Quick Emoji Inserter -->
+      <div class="flex items-center gap-1">
+        {quickEmojis.map((em) => (
+          <button
+            type="button"
+            data-emoji={em}
+            class="emoji-insert-btn rounded-md px-1.5 py-0.5 text-[14px] transition-colors hover:bg-paper"
+          >
+            {em}
+          </button>
+        ))}
+        <span id="comment-msg" class="ml-2 text-label-12 text-neutral-6"></span>
+      </div>
+
+      <button
+        type="submit"
+        class="rounded-lg bg-accent px-5 py-1.5 font-serif text-copy-13 font-medium text-white transition-opacity hover:opacity-90"
+      >
+        投递回响
+      </button>
+    </div>
+  </form>
+
+  <!-- Comment Thread List -->
+  <div class="grid gap-7">
+    {topLevel.length === 0 ? (
+      <p class="py-8 text-center font-serif text-copy-13 text-neutral-6">此处尚留余白，静候第一封来信。</p>
+    ) : (
+      topLevel.map((c, idx) => {
+        const replies = repliesByParent.get(c.id) || [];
+        const isLiked = likedCommentKeys.has(`comment:${c.id}`);
+        return (
+          <div class="grid gap-4">
+            <article class="grid grid-cols-[38px_1fr] gap-3.5">
+              <div
+                aria-hidden="true"
+                class:list={[
+                  'grid size-9.5 place-items-center rounded-full font-serif text-copy-13 font-medium',
+                  c.is_owner === 1 ? 'bg-accent/15 text-accent ring-1 ring-accent/30' : 'bg-neutral-3/80 text-neutral-8',
+                ]}
+              >
+                {c.author.slice(0, 1).toUpperCase()}
+              </div>
+              <div>
+                <header class="mb-1 flex flex-wrap items-baseline justify-between gap-2">
+                  <div class="flex flex-wrap items-baseline gap-2">
+                    {c.website ? (
+                      <a
+                        href={c.website}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        class="font-serif font-medium text-neutral-10 underline decoration-border underline-offset-4 hover:decoration-accent"
+                      >
+                        {c.author}
+                      </a>
+                    ) : (
+                      <span class="font-serif font-medium text-neutral-10">{c.author}</span>
+                    )}
+                    {c.is_owner === 1 && (
+                      <span class="rounded bg-accent/12 px-1.5 py-0.5 font-mono text-caption-10 font-medium text-accent">
+                        作者
+                      </span>
+                    )}
+                    <span class="font-mono text-caption-10 text-neutral-5">{c.created_at}</span>
+                  </div>
+                  <span class="font-mono text-caption-10 text-neutral-5">#{idx + 1}</span>
+                </header>
+
+                <p class="whitespace-pre-line text-copy-14 leading-relaxed text-neutral-9">{c.content}</p>
+
+                <footer class="mt-2 flex items-center gap-4">
+                  <button
+                    type="button"
+                    data-comment-id={c.id}
+                    class:list={[
+                      'comment-like-btn inline-flex items-center gap-1 font-mono text-caption-10 transition-colors hover:text-accent',
+                      isLiked ? 'text-accent font-medium' : 'text-neutral-6',
+                    ]}
+                  >
+                    <span>♥</span>
+                    <span class="c-likes">{c.likes || 0}</span>
+                  </button>
+                  <button
+                    type="button"
+                    data-reply-id={c.id}
+                    data-reply-author={c.author}
+                    class="reply-trigger font-serif text-label-12 text-neutral-6 transition-colors hover:text-accent"
+                  >
+                    回此言
+                  </button>
+                </footer>
+              </div>
+            </article>
+
+            {replies.map((rep) => {
+              const repLiked = likedCommentKeys.has(`comment:${rep.id}`);
+              return (
+                <article class="ml-11 grid grid-cols-[32px_1fr] gap-3 border-l-2 border-accent/70 pl-4">
+                  <div
+                    aria-hidden="true"
+                    class:list={[
+                      'grid size-8 place-items-center rounded-full font-serif text-label-12 font-medium',
+                      rep.is_owner === 1 ? 'bg-accent/15 text-accent ring-1 ring-accent/30' : 'bg-neutral-3/80 text-neutral-8',
+                    ]}
+                  >
+                    {rep.author.slice(0, 1).toUpperCase()}
+                  </div>
+                  <div>
+                    <header class="mb-1 flex flex-wrap items-baseline gap-2">
+                      <span class="font-serif font-medium text-neutral-10">{rep.author}</span>
+                      {rep.is_owner === 1 && (
+                        <span class="rounded bg-accent/12 px-1.5 py-0.5 font-mono text-caption-10 font-medium text-accent">
+                          作者
+                        </span>
+                      )}
+                      <span class="font-mono text-caption-10 text-neutral-5">{rep.created_at}</span>
+                    </header>
+                    <p class="whitespace-pre-line text-copy-14 leading-relaxed text-neutral-9">{rep.content}</p>
+                    <footer class="mt-1.5">
+                      <button
+                        type="button"
+                        data-comment-id={rep.id}
+                        class:list={[
+                          'comment-like-btn inline-flex items-center gap-1 font-mono text-caption-10 transition-colors hover:text-accent',
+                          repLiked ? 'text-accent font-medium' : 'text-neutral-6',
+                        ]}
+                      >
+                        <span>♥</span>
+                        <span class="c-likes">{rep.likes || 0}</span>
+                      </button>
+                    </footer>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        );
+      })
+    )}
+  </div>
+</section>
+
+<script>
+  function bindComments() {
+    const form = document.getElementById('lumen-comment-form') as HTMLFormElement | null;
+    if (!form || (form as unknown as { __bound?: boolean }).__bound) return;
+    (form as unknown as { __bound?: boolean }).__bound = true;
+
+    const authorInput = document.getElementById('comment-author-input') as HTMLInputElement | null;
+    const emailInput = document.getElementById('comment-email-input') as HTMLInputElement | null;
+    const siteInput = document.getElementById('comment-site-input') as HTMLInputElement | null;
+    const contentBox = document.getElementById('comment-content-box') as HTMLTextAreaElement | null;
+
+    // Remember visitor nickname/website in localStorage for convenience
+    try {
+      const savedProfile = JSON.parse(localStorage.getItem('lumen-commenter') || '{}');
+      if (savedProfile.author && authorInput && !authorInput.value) authorInput.value = savedProfile.author;
+      if (savedProfile.email && emailInput && !emailInput.value) emailInput.value = savedProfile.email;
+      if (savedProfile.website && siteInput && !siteInput.value) siteInput.value = savedProfile.website;
+    } catch {
+      // ignore
+    }
+
+    // Emoji insert buttons
+    document.querySelectorAll('.emoji-insert-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const em = btn.getAttribute('data-emoji') || '';
+        if (!contentBox) return;
+        const start = contentBox.selectionStart ?? contentBox.value.length;
+        const end = contentBox.selectionEnd ?? contentBox.value.length;
+        contentBox.value = contentBox.value.slice(0, start) + em + contentBox.value.slice(end);
+        contentBox.focus();
+      });
+    });
+
+    const parentInput = document.getElementById('comment-parent-id') as HTMLInputElement | null;
+    const banner = document.getElementById('reply-banner');
+    const bannerText = document.getElementById('reply-banner-text');
+    const cancelBtn = document.getElementById('cancel-reply-btn');
+    const msgEl = document.getElementById('comment-msg');
+
+    document.querySelectorAll('.reply-trigger').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const id = btn.getAttribute('data-reply-id') || '';
+        const author = btn.getAttribute('data-reply-author') || '';
+        if (parentInput) parentInput.value = id;
+        if (bannerText) bannerText.textContent = `正在回复 @${author}`;
+        banner?.classList.remove('hidden');
+        banner?.classList.add('flex');
+        form.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        contentBox?.focus();
+      });
+    });
+
+    cancelBtn?.addEventListener('click', () => {
+      if (parentInput) parentInput.value = '';
+      banner?.classList.add('hidden');
+      banner?.classList.remove('flex');
+    });
+
+    // Comment like buttons
+    document.querySelectorAll('.comment-like-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const id = Number(btn.getAttribute('data-comment-id'));
+        const res = await fetch('/api/like', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ type: 'comment', id }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          const c = btn.querySelector('.c-likes');
+          if (c) c.textContent = String(data.likes);
+          btn.classList.toggle('text-accent', Boolean(data.active));
+          btn.classList.toggle('font-medium', Boolean(data.active));
+          btn.classList.toggle('text-neutral-6', !data.active);
+        }
+      });
+    });
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(form);
+      const payload = Object.fromEntries(fd.entries());
+      try {
+        localStorage.setItem(
+          'lumen-commenter',
+          JSON.stringify({
+            author: payload.author,
+            email: payload.email,
+            website: payload.website,
+          })
+        );
+      } catch {
+        // ignore
+      }
+      if (msgEl) msgEl.textContent = '正在投递...';
+      try {
+        const res = await fetch('/api/comments', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          window.location.reload();
+        } else {
+          const err = await res.json();
+          if (msgEl) msgEl.textContent = err.error || '提交失败';
+        }
+      } catch {
+        if (msgEl) msgEl.textContent = '网络异常，请稍后再试';
+      }
+    });
+  }
+
+  document.addEventListener('astro:page-load', bindComments);
+</script>

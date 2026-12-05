@@ -1,0 +1,87 @@
+---
+import LumenLayout from '../layouts/LumenLayout.astro';
+import { db, recordPageVisit } from '../lib/db';
+
+recordPageVisit(Astro.request, Astro.clientAddress);
+
+interface TimelineRow {
+  id: number;
+  date_label: string;
+  title: string;
+  description: string;
+  tag: string;
+  created_at: string;
+}
+
+interface ArchivePost {
+  slug: string;
+  title: string;
+  category: string;
+  created_at: string;
+}
+
+const milestones = db.prepare('SELECT * FROM timeline ORDER BY created_at DESC, id DESC').all() as TimelineRow[];
+const archivePosts = db
+  .prepare('SELECT slug, title, category, created_at FROM posts ORDER BY created_at DESC, id DESC')
+  .all() as ArchivePost[];
+---
+
+<LumenLayout title="时光与归档" activeNav="timeline">
+  <div class="mx-auto max-w-3xl px-6 pt-12 lg:px-8">
+    <header class="mb-10 border-b border-border pb-7">
+      <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">TIMELINE &amp; FOOTPRINTS</p>
+      <h1 class="mt-1.5 font-serif text-title-28 font-medium text-neutral-10">时光与归档</h1>
+      <p class="mt-2 text-copy-14 text-neutral-7">重要节点纪事与全站文稿编年归档。</p>
+    </header>
+
+    <!-- Section 1: Milestones -->
+    <section class="mb-16">
+      <h2 class="mb-6 font-serif text-title-20 font-medium text-neutral-10">重要纪事</h2>
+      <div class="relative space-y-7 before:absolute before:top-2 before:bottom-2 before:left-[11px] before:w-px before:bg-border">
+        {milestones.map((m) => (
+          <div class="relative pl-9">
+            <span
+              aria-hidden="true"
+              class="absolute top-1.5 left-[7px] size-[9px] rounded-full bg-accent"
+            />
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-mono text-label-12 font-medium text-accent">{m.date_label}</span>
+              <span class="rounded bg-neutral-2 px-1.5 py-0.5 text-caption-10 text-neutral-7 ring-1 ring-border">
+                {m.tag}
+              </span>
+            </div>
+            <h3 class="mt-1 text-copy-16 font-medium text-neutral-10">{m.title}</h3>
+            <p class="mt-1 text-copy-13 text-neutral-7">{m.description}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- Section 2: Chronological Post Archive -->
+    <section class="border-t border-border pt-10">
+      <div class="mb-5 flex items-baseline justify-between">
+        <h2 class="font-serif text-title-20 font-medium text-neutral-10">文稿编年</h2>
+        <span class="font-mono text-label-12 text-neutral-6">共 {archivePosts.length} 篇</span>
+      </div>
+
+      <div class="divide-y divide-border">
+        {archivePosts.map((p) => (
+          <a
+            href={`/posts/${p.slug}`}
+            class="group flex items-baseline justify-between gap-4 px-2 py-3.5 transition-colors hover:bg-neutral-2/65"
+          >
+            <div class="flex min-w-0 items-baseline gap-3">
+              <span class="shrink-0 font-mono text-label-12 text-neutral-6">{p.created_at.slice(0, 10)}</span>
+              <span class="truncate text-copy-14 font-medium text-neutral-9 transition-colors group-hover:text-accent">
+                {p.title}
+              </span>
+            </div>
+            <span class="shrink-0 rounded bg-neutral-2 px-2 py-0.5 text-caption-10 text-neutral-7">
+              {p.category}
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+  </div>
+</LumenLayout>

@@ -1,0 +1,1650 @@
+---
+import LumenLayout from '../layouts/LumenLayout.astro';
+import {
+  db,
+  getSettings,
+  getSiteStats,
+  hasCustomAdminPassword,
+  isValidAdminSession,
+  SESSION_COOKIE,
+} from '../lib/db';
+
+const token = Astro.cookies.get(SESSION_COOKIE)?.value;
+const isAuthed = isValidAdminSession(token);
+const settings = getSettings();
+const stats = getSiteStats();
+const isLocalhost = ['localhost', '127.0.0.1'].includes(Astro.url.hostname);
+const showBootstrapHint = isLocalhost && !hasCustomAdminPassword();
+
+interface PostRow {
+  id: number;
+  slug: string;
+  title: string;
+  summary: string;
+  category: string;
+  tags: string;
+  content: string;
+  pinned: number;
+  views: number;
+  likes: number;
+  created_at: string;
+}
+
+interface NoteRow {
+  id: number;
+  kind: string;
+  title: string;
+  mood: string;
+  location: string;
+  content: string;
+  likes: number;
+  created_at: string;
+}
+
+interface ProjectRow {
+  id: number;
+  name: string;
+  tagline: string;
+  status: string;
+  created_at: string;
+}
+
+interface CurationRow {
+  id: number;
+  kind: string;
+  title: string;
+  creator: string;
+  status: string;
+  rating: number;
+}
+
+interface FriendRow {
+  id: number;
+  name: string;
+  url: string;
+  description: string;
+  approved: number;
+}
+
+interface TimelineRow {
+  id: number;
+  date_label: string;
+  title: string;
+  tag: string;
+}
+
+interface CommentRow {
+  id: number;
+  target_key: string;
+  author: string;
+  content: string;
+  is_owner: number;
+  likes: number;
+  ip: string;
+  created_at: string;
+}
+
+interface VisitorRow {
+  fingerprint: string;
+  ip: string;
+  region: string;
+  device: string;
+  referer: string;
+  last_path: string;
+  visits: number;
+  last_seen: number;
+}
+
+interface VisitLogRow {
+  id: number;
+  ip: string;
+  region: string;
+  path: string;
+  referer: string;
+  device: string;
+  created_at: string;
+}
+
+const posts = isAuthed ? (db.prepare('SELECT * FROM posts ORDER BY id DESC').all() as PostRow[]) : [];
+const notes = isAuthed
+  ? (db.prepare('SELECT id, kind, title, mood, location, content, likes, created_at FROM notes ORDER BY id DESC').all() as NoteRow[])
+  : [];
+const projects = isAuthed
+  ? (db.prepare('SELECT id, name, tagline, status, created_at FROM projects ORDER BY sort_order ASC, id DESC').all() as ProjectRow[])
+  : [];
+const curations = isAuthed
+  ? (db.prepare('SELECT id, kind, title, creator, status, rating FROM curations ORDER BY id DESC').all() as CurationRow[])
+  : [];
+const friends = isAuthed
+  ? (db.prepare('SELECT id, name, url, description, approved FROM friends ORDER BY approved ASC, id DESC').all() as FriendRow[])
+  : [];
+const timelines = isAuthed
+  ? (db.prepare('SELECT id, date_label, title, tag FROM timeline ORDER BY created_at DESC, id DESC').all() as TimelineRow[])
+  : [];
+const comments = isAuthed
+  ? (db.prepare('SELECT id, target_key, author, content, is_owner, likes, ip, created_at FROM comments ORDER BY id DESC LIMIT 40').all() as CommentRow[])
+  : [];
+const visitorProfiles = isAuthed
+  ? (db
+      .prepare(
+        'SELECT fingerprint, ip, region, device, referer, last_path, visits, last_seen FROM visitors ORDER BY last_seen DESC LIMIT 60'
+      )
+      .all() as VisitorRow[])
+  : [];
+const visitLogs = isAuthed
+  ? (db
+      .prepare('SELECT id, ip, region, path, referer, device, created_at FROM visit_logs ORDER BY id DESC LIMIT 80')
+      .all() as VisitLogRow[])
+  : [];
+
+const nowTs = Date.now();
+function formatTs(ts: number): string {
+  const d = new Date(ts);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+}
+
+const pendingFriendsCount = friends.filter((f) => f.approved === 0).length;
+
+const accentPresets = [
+  { name: '赤陶朱砂 (原版默认)', hex: '#af5744' },
+  { name: '茜绯', hex: '#c56473' },
+  { name: '若竹青', hex: '#5e9f7e' },
+  { name: '缥蓝', hex: '#3d6896' },
+  { name: '朽叶金', hex: '#a87a3d' },
+];
+---
+
+<LumenLayout title="在线创作台" activeNav="studio">
+  <div class="mx-auto max-w-5xl px-6 pt-10 lg:px-10">
+    {!isAuthed ? (
+      <!-- Password Gate -->
+      <div class="mx-auto mt-12 max-w-md rounded-2xl bg-neutral-2/70 p-7 ring-1 ring-border">
+        <p class="font-mono text-caption-10 uppercase tracking-[1.5px] text-accent">LUMEN INK STUDIO</p>
+        <h1 class="mt-1.5 font-serif text-title-24 font-medium text-neutral-10">进入在线创作台</h1>
+        <p class="mt-2 text-copy-13 text-neutral-7">
+          无需打开代码编辑器，在此直接发布长文（支持截图粘贴直传）、手记、拾遗、友链审核或查看全站访客统计。
+        </p>
+
+        <form id="studio-login-form" class="mt-6 space-y-4">
+          <div>
+            <label class="mb-1.5 block text-label-12 text-neutral-7">创作台访问口令</label>
+            <input
+              type="password"
+              name="password"
+              required
+              autocomplete="current-password"
+              placeholder="请输入管理口令"
+              class="w-full rounded-md bg-paper px-3.5 py-2.5 text-copy-14 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+            />
+            {showBootstrapHint && (
+              <p class="mt-1.5 font-mono text-caption-10 text-neutral-6">
+                本地初始口令：lumen2026（登录后可在「状态与设置」底部修改为专属强口令，外网访问自动隐藏此提示）
+              </p>
+            )}
+          </div>
+          <p id="login-error" class="hidden text-label-12 text-error"></p>
+          <button
+            type="submit"
+            class="w-full rounded-md bg-accent py-2.5 text-copy-14 font-medium text-white transition-opacity hover:opacity-90"
+          >
+            解锁创作台
+          </button>
+        </form>
+      </div>
+    ) : (
+      <!-- Authenticated Studio Workspace -->
+      <div>
+        <header class="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
+          <div>
+            <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">DYNAMIC WEB CMS &amp; ANALYTICS</p>
+            <h1 class="mt-1 font-serif text-title-28 font-medium text-neutral-10">Lumen Ink · 微明笔墨创作台</h1>
+          </div>
+          <div class="flex items-center gap-3">
+            <span id="studio-toast" class="text-label-12 text-success"></span>
+            <a
+              href="/"
+              class="rounded-md bg-neutral-2 px-3 py-1.5 text-label-12 text-neutral-9 ring-1 ring-border hover:bg-neutral-3"
+            >
+              查看前台首页 ↗
+            </a>
+            <button
+              type="button"
+              id="studio-logout-btn"
+              class="rounded-md px-3 py-1.5 text-label-12 text-neutral-7 ring-1 ring-border hover:bg-neutral-2 hover:text-error"
+            >
+              退出
+            </button>
+          </div>
+        </header>
+
+        <!-- Real-Time Analytics Overview Strip -->
+        <div class="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          {[
+            { label: '独立访客 (UV)', val: `${stats.uniqueVisitors} 人` },
+            { label: '总计阅览 (PV)', val: `${stats.totalViews} 次` },
+            { label: '今日来访', val: `${stats.todayVisitors} 人` },
+            { label: '当前在线', val: `${stats.onlineNow} 人` },
+            { label: '全站回响', val: `${comments.length} 条` },
+          ].map((item) => (
+            <div class="rounded-xl bg-neutral-2/55 px-4 py-3 ring-1 ring-border">
+              <div class="text-caption-10 text-neutral-6">{item.label}</div>
+              <div class="mt-0.5 font-mono text-copy-16 font-medium text-neutral-10">{item.val}</div>
+            </div>
+          ))}
+        </div>
+
+        <!-- Studio Tabs -->
+        <div class="mb-8 flex flex-wrap gap-2">
+          {[
+            { id: 'tab-post', label: '✍️ 发布 / 编辑文稿' },
+            { id: 'tab-note', label: '💭 发手记与思考' },
+            { id: 'tab-curation', label: '📚 书影音与好物' },
+            { id: 'tab-friend', label: `🤝 邻里友链${pendingFriendsCount > 0 ? ` (${pendingFriendsCount}待审)` : ''}` },
+            { id: 'tab-project', label: '🧪 造物实验室' },
+            { id: 'tab-visitors', label: `👣 访客 IP 与足迹 (${visitorProfiles.length})` },
+            { id: 'tab-timeline', label: '💬 回响回复与时光轴' },
+            { id: 'tab-profile', label: '🟢 状态、备案与安全设置' },
+          ].map((t, idx) => (
+            <button
+              type="button"
+              data-tab-target={t.id}
+              class:list={[
+                'studio-tab-btn rounded-md px-3 py-1.5 text-copy-13 transition-colors',
+                idx === 0
+                  ? 'bg-accent font-medium text-white'
+                  : 'bg-neutral-2 text-neutral-7 ring-1 ring-border hover:text-neutral-10',
+              ]}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <!-- Shared Hidden Image File Picker -->
+        <input type="file" id="hidden-img-picker" accept="image/*" class="hidden" />
+
+        <!-- TAB 1: Write / Edit Posts (With Paste & Upload Image Support!) -->
+        <section id="tab-post" class="studio-panel grid grid-cols-1 gap-8 lg:grid-cols-[1.55fr_1fr]">
+          <form id="post-editor-form" class="space-y-4 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
+            <div class="flex items-center justify-between">
+              <h2 id="post-form-heading" class="font-serif text-title-20 font-medium text-neutral-10">撰写新文稿</h2>
+              <button type="button" id="reset-post-btn" class="hidden text-label-12 text-accent hover:underline">
+                + 切换为新建文稿
+              </button>
+            </div>
+            <input type="hidden" name="id" id="post-id" value="" />
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">文稿标题 *</label>
+                <input
+                  type="text"
+                  name="title"
+                  id="post-title"
+                  required
+                  placeholder="在余白处书写..."
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-14 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">自定义 URL 别名 (Slug)</label>
+                <input
+                  type="text"
+                  name="slug"
+                  id="post-slug"
+                  placeholder="留空将自动生成，如 my-first-essay"
+                  class="w-full rounded-md bg-paper px-3 py-2 font-mono text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">所属分类</label>
+                <input
+                  type="text"
+                  name="category"
+                  id="post-category"
+                  value="技术思考"
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">标签（英文逗号分隔）</label>
+                <input
+                  type="text"
+                  name="tags"
+                  id="post-tags"
+                  placeholder="AI,架构,随笔"
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+                />
+              </div>
+              <div class="flex items-end pb-2">
+                <label class="inline-flex cursor-pointer items-center gap-2 text-copy-13 text-neutral-9">
+                  <input type="checkbox" name="pinned" id="post-pinned" class="accent-accent" />
+                  <span>首页置顶推荐</span>
+                </label>
+              </div>
+            </div>
+
+            <div>
+              <label class="mb-1 block text-label-12 text-neutral-7">导语摘要</label>
+              <input
+                type="text"
+                name="summary"
+                id="post-summary"
+                placeholder="一句话概括文章核心观点"
+                class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+              />
+            </div>
+
+            <div>
+              <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+                <label class="text-label-12 text-neutral-7">
+                  Markdown 正文 * <span class="text-neutral-5">（支持直接 ⌘V 粘贴截图自动上传）</span>
+                </label>
+                <button
+                  type="button"
+                  id="insert-img-btn"
+                  class="inline-flex items-center gap-1 rounded bg-paper px-2.5 py-0.5 text-label-12 text-neutral-8 ring-1 ring-border hover:text-accent"
+                >
+                  <span>📷 上传图片插入</span>
+                </button>
+              </div>
+              <textarea
+                name="content"
+                id="post-content"
+                rows="13"
+                required
+                placeholder="支持 ## 二级标题（自动生成右侧悬浮目录）、代码块（自动带复制按钮）、以及直接粘贴剪贴板截图..."
+                class="w-full rounded-md bg-paper p-3 font-mono text-copy-13 leading-relaxed text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+              ></textarea>
+            </div>
+
+            <div class="flex justify-end">
+              <button
+                type="submit"
+                class="rounded-md bg-accent px-5 py-2 text-copy-14 font-medium text-white transition-opacity hover:opacity-90"
+              >
+                立即发布 / 保存文稿
+              </button>
+            </div>
+          </form>
+
+          <!-- Existing Posts List -->
+          <div class="rounded-xl bg-neutral-2/40 p-5 ring-1 ring-border">
+            <h3 class="mb-4 font-serif text-title-20 font-medium text-neutral-10">已发布文稿 ({posts.length})</h3>
+            <div class="divide-y divide-border">
+              {posts.map((p) => (
+                <div class="py-3">
+                  <div class="flex items-start justify-between gap-2">
+                    <a href={`/posts/${p.slug}`} class="font-serif text-copy-14 font-medium text-neutral-10 hover:text-accent">
+                      {p.pinned === 1 ? '📌 ' : ''}{p.title}
+                    </a>
+                  </div>
+                  <div class="mt-1.5 flex items-center justify-between text-label-12 text-neutral-6">
+                    <span>{p.category} · {p.views} 阅 · {p.likes} 赞</span>
+                    <div class="flex gap-2.5">
+                      <button
+                        type="button"
+                        class="edit-post-btn text-neutral-8 hover:text-accent"
+                        data-post={JSON.stringify(p)}
+                      >
+                        编辑
+                      </button>
+                      <button
+                        type="button"
+                        class="del-btn text-neutral-6 hover:text-error"
+                        data-del-action="delete_post"
+                        data-del-id={p.id}
+                      >
+                        删除
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: Notes & Thinking -->
+        <section id="tab-note" class="studio-panel hidden grid-cols-1 gap-8 lg:grid-cols-[1.2fr_1fr]">
+          <form id="note-editor-form" class="space-y-4 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
+            <h2 class="font-serif text-title-20 font-medium text-neutral-10">记录一则手记 / 思考</h2>
+
+            <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">类型</label>
+                <select
+                  name="kind"
+                  class="w-full rounded-md bg-paper px-2.5 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                >
+                  <option value="note">生活手记</option>
+                  <option value="thinking">片刻思考</option>
+                </select>
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">心情</label>
+                <input
+                  type="text"
+                  name="mood"
+                  placeholder="平静 / 愉悦"
+                  class="w-full rounded-md bg-paper px-2.5 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">天气</label>
+                <input
+                  type="text"
+                  name="weather"
+                  placeholder="晴 / 微雨"
+                  class="w-full rounded-md bg-paper px-2.5 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">地点</label>
+                <input
+                  type="text"
+                  name="location"
+                  placeholder="书房 / 旅途"
+                  class="w-full rounded-md bg-paper px-2.5 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="mb-1 block text-label-12 text-neutral-7">小标题（选填）</label>
+              <input
+                type="text"
+                name="title"
+                placeholder="可留空直接写正文..."
+                class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+              />
+            </div>
+
+            <div>
+              <label class="mb-1 block text-label-12 text-neutral-7">内容 *</label>
+              <textarea
+                name="content"
+                rows="5"
+                required
+                placeholder="记下此刻的灵感、阅读摘录或生活状态..."
+                class="w-full rounded-md bg-paper p-3 text-copy-14 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+              ></textarea>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="submit" class="rounded-md bg-accent px-5 py-2 text-copy-14 font-medium text-white hover:opacity-90">
+                发布手记
+              </button>
+            </div>
+          </form>
+
+          <div class="rounded-xl bg-neutral-2/40 p-5 ring-1 ring-border">
+            <h3 class="mb-4 font-serif text-title-20 font-medium text-neutral-10">近期手记 ({notes.length})</h3>
+            <div class="divide-y divide-border">
+              {notes.map((n) => (
+                <div class="py-3">
+                  <p class="line-clamp-2 text-copy-13 text-neutral-9">{n.title ? `【${n.title}】` : ''}{n.content}</p>
+                  <div class="mt-1 flex items-center justify-between text-label-12 text-neutral-6">
+                    <span>{n.created_at} · ♥ {n.likes}</span>
+                    <button
+                      type="button"
+                      class="del-btn hover:text-error"
+                      data-del-action="delete_note"
+                      data-del-id={n.id}
+                    >
+                      删除
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 3: Curations (书影音与好物装备) -->
+        <section id="tab-curation" class="studio-panel hidden grid-cols-1 gap-8 lg:grid-cols-[1.2fr_1fr]">
+          <form id="curation-editor-form" class="space-y-4 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
+            <h2 class="font-serif text-title-20 font-medium text-neutral-10">收录书影音 / 好物装备</h2>
+
+            <div class="grid grid-cols-3 gap-3">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">分类</label>
+                <select name="kind" class="w-full rounded-md bg-paper px-2.5 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none">
+                  <option value="book">书籍阅读</option>
+                  <option value="screen">观影剧集</option>
+                  <option value="music">常听唱片</option>
+                  <option value="gear">好物与装备</option>
+                </select>
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">状态标签</label>
+                <input
+                  type="text"
+                  name="status"
+                  value="在看"
+                  placeholder="在看 / 已读 / 主力装备"
+                  class="w-full rounded-md bg-paper px-2.5 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">推荐度 (1-5)</label>
+                <select name="rating" class="w-full rounded-md bg-paper px-2.5 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none">
+                  <option value="5">●●●●● (5)</option>
+                  <option value="4">●●●●○ (4)</option>
+                  <option value="3">●●●○○ (3)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">名称 *</label>
+                <input
+                  type="text"
+                  name="title"
+                  required
+                  placeholder="如：《设计中的设计》 / MacBook Pro"
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">作者 / 导演 / 品牌</label>
+                <input
+                  type="text"
+                  name="creator"
+                  placeholder="如：原研哉 / Apple"
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <div class="mb-1 flex items-center justify-between">
+                  <label class="text-label-12 text-neutral-7">封面图 URL（选填）</label>
+                  <button
+                    type="button"
+                    data-upload-into="curation-cover-input"
+                    class="upload-field-btn text-caption-10 text-accent hover:underline"
+                  >
+                    📷 上传封面
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  name="cover_url"
+                  id="curation-cover-input"
+                  placeholder="/uploads/... 或 https://..."
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">外部详情链接（选填）</label>
+                <input
+                  type="text"
+                  name="link"
+                  placeholder="豆瓣 / 官网 https://..."
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="mb-1 block text-label-12 text-neutral-7">短评 / 使用体验</label>
+              <textarea
+                name="comment"
+                rows="3"
+                placeholder="写两句真实的读后感或日常使用感受..."
+                class="w-full rounded-md bg-paper p-3 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+              ></textarea>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="submit" class="rounded-md bg-accent px-5 py-2 text-copy-14 font-medium text-white hover:opacity-90">
+                添加至拾遗
+              </button>
+            </div>
+          </form>
+
+          <div class="rounded-xl bg-neutral-2/40 p-5 ring-1 ring-border">
+            <h3 class="mb-4 font-serif text-title-20 font-medium text-neutral-10">已收录拾遗 ({curations.length})</h3>
+            <div class="divide-y divide-border">
+              {curations.map((c) => (
+                <div class="flex items-center justify-between py-3">
+                  <div>
+                    <div class="font-serif text-copy-14 font-medium text-neutral-10">
+                      [{c.status}] {c.title}
+                    </div>
+                    <div class="text-label-12 text-neutral-6">{c.creator}</div>
+                  </div>
+                  <button
+                    type="button"
+                    class="del-btn text-label-12 text-neutral-6 hover:text-error"
+                    data-del-action="delete_curation"
+                    data-del-id={c.id}
+                  >
+                    移除
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: Friends & Pending Approvals -->
+        <section id="tab-friend" class="studio-panel hidden grid-cols-1 gap-8 lg:grid-cols-[1.15fr_1fr]">
+          <form id="friend-editor-form" class="space-y-4 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
+            <h2 class="font-serif text-title-20 font-medium text-neutral-10">直接添加友链</h2>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">站点名称 *</label>
+                <input
+                  type="text"
+                  name="name"
+                  required
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">站点网址 *</label>
+                <input
+                  type="url"
+                  name="url"
+                  required
+                  placeholder="https://..."
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+            </div>
+            <div>
+              <label class="mb-1 block text-label-12 text-neutral-7">头像图片 URL</label>
+              <input
+                type="text"
+                name="avatar"
+                placeholder="https://..."
+                class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+              />
+            </div>
+            <div>
+              <label class="mb-1 block text-label-12 text-neutral-7">一句话简介</label>
+              <input
+                type="text"
+                name="description"
+                class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+              />
+            </div>
+            <div class="flex justify-end">
+              <button type="submit" class="rounded-md bg-accent px-5 py-2 text-copy-14 font-medium text-white hover:opacity-90">
+                添加并点亮
+              </button>
+            </div>
+          </form>
+
+          <div class="rounded-xl bg-neutral-2/40 p-5 ring-1 ring-border">
+            <h3 class="mb-4 font-serif text-title-20 font-medium text-neutral-10">邻里友链列表 ({friends.length})</h3>
+            <div class="divide-y divide-border">
+              {friends.map((f) => (
+                <div class="flex items-center justify-between gap-2 py-3">
+                  <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                      {f.approved === 0 && (
+                        <span class="rounded bg-warning/15 px-1.5 py-0.5 text-caption-10 font-medium text-warning">
+                          待审核
+                        </span>
+                      )}
+                      <a href={f.url} target="_blank" rel="noopener noreferrer" class="truncate font-serif text-copy-14 font-medium text-neutral-10 hover:text-accent">
+                        {f.name}
+                      </a>
+                    </div>
+                    <p class="truncate text-label-12 text-neutral-6">{f.description || f.url}</p>
+                  </div>
+                  <div class="flex shrink-0 items-center gap-2.5 text-label-12">
+                    {f.approved === 0 && (
+                      <button
+                        type="button"
+                        data-approve-id={f.id}
+                        class="approve-friend-btn font-medium text-success hover:underline"
+                      >
+                        通过 ✓
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      class="del-btn text-neutral-6 hover:text-error"
+                      data-del-action="delete_friend"
+                      data-del-id={f.id}
+                    >
+                      删除
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: Projects Lab -->
+        <section id="tab-project" class="studio-panel hidden grid-cols-1 gap-8 lg:grid-cols-[1.2fr_1fr]">
+          <form id="project-editor-form" class="space-y-4 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
+            <h2 class="font-serif text-title-20 font-medium text-neutral-10">添加造物 / 实验卡片</h2>
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">项目名称 *</label>
+                <input
+                  type="text"
+                  name="name"
+                  required
+                  placeholder="例如：AgentFlow Studio"
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">当前阶段</label>
+                <select
+                  name="status"
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                >
+                  <option value="running">进行中 · RUNNING</option>
+                  <option value="experiment">公开实验 · LAB</option>
+                  <option value="shipped">已交付 · SHIPPED</option>
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label class="mb-1 block text-label-12 text-neutral-7">一句话定位 *</label>
+              <input
+                type="text"
+                name="tagline"
+                required
+                placeholder="面向超级个体的多智能体编排工具"
+                class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+              />
+            </div>
+
+            <div>
+              <label class="mb-1 block text-label-12 text-neutral-7">详细介绍</label>
+              <textarea
+                name="description"
+                rows="3"
+                placeholder="阐述解决了什么问题、有什么亮点..."
+                class="w-full rounded-md bg-paper p-3 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+              ></textarea>
+            </div>
+
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">技术栈（逗号分隔）</label>
+                <input
+                  type="text"
+                  name="tech_stack"
+                  placeholder="Astro,TypeScript,AI"
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">在线预览链接</label>
+                <input
+                  type="text"
+                  name="demo_url"
+                  placeholder="https://..."
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">源码仓库链接</label>
+                <input
+                  type="text"
+                  name="repo_url"
+                  placeholder="https://github.com/..."
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="submit" class="rounded-md bg-accent px-5 py-2 text-copy-14 font-medium text-white hover:opacity-90">
+                上架项目卡片
+              </button>
+            </div>
+          </form>
+
+          <div class="rounded-xl bg-neutral-2/40 p-5 ring-1 ring-border">
+            <h3 class="mb-4 font-serif text-title-20 font-medium text-neutral-10">展示中项目 ({projects.length})</h3>
+            <div class="divide-y divide-border">
+              {projects.map((pr) => (
+                <div class="flex items-center justify-between py-3">
+                  <div>
+                    <div class="text-copy-14 font-medium text-neutral-10">{pr.name}</div>
+                    <div class="text-label-12 text-neutral-6">{pr.tagline}</div>
+                  </div>
+                  <button
+                    type="button"
+                    class="del-btn text-label-12 text-neutral-6 hover:text-error"
+                    data-del-action="delete_project"
+                    data-del-id={pr.id}
+                  >
+                    移除
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: Comments Direct Reply & Timeline -->
+        <section id="tab-timeline" class="studio-panel hidden grid-cols-1 gap-8 lg:grid-cols-[1.25fr_1fr]">
+          <!-- Left: Moderate & Reply to Comments Directly -->
+          <div class="rounded-xl bg-neutral-2/50 p-6 ring-1 ring-border">
+            <h2 class="mb-2 font-serif text-title-20 font-medium text-neutral-10">全站最新回响 ({comments.length})</h2>
+            <p class="mb-4 text-label-12 text-neutral-6">
+              点击「回复」可直接在后台以「作者 ({settings.owner_name})」认证身份回信。
+            </p>
+            <div class="divide-y divide-border">
+              {comments.map((cm) => (
+                <div class="py-3">
+                  <div class="flex items-center justify-between text-label-12 text-neutral-6">
+                    <span>
+                      <strong class="text-neutral-9">{cm.author}</strong>
+                      {cm.is_owner === 1 ? ' (作者)' : ''} · [{cm.target_key}] · ♥ {cm.likes || 0}
+                      {cm.ip && <span class="ml-1.5 font-mono text-caption-10 text-neutral-5">IP: {cm.ip}</span>}
+                    </span>
+                    <div class="flex gap-2.5">
+                      {cm.is_owner === 0 && (
+                        <button
+                          type="button"
+                          class="admin-reply-btn text-accent hover:underline"
+                          data-cm-id={cm.id}
+                          data-cm-key={cm.target_key}
+                          data-cm-author={cm.author}
+                        >
+                          回复
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        class="del-btn hover:text-error"
+                        data-del-action="delete_comment"
+                        data-del-id={cm.id}
+                      >
+                        删除
+                      </button>
+                    </div>
+                  </div>
+                  <p class="mt-1 text-copy-13 text-neutral-8">{cm.content}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <!-- Right: Add Timeline Milestone -->
+          <div class="space-y-5 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
+            <h2 class="font-serif text-title-20 font-medium text-neutral-10">新增时光轴纪事</h2>
+            <form id="timeline-editor-form" class="space-y-3">
+              <div class="grid grid-cols-2 gap-3">
+                <input
+                  type="text"
+                  name="date_label"
+                  required
+                  placeholder="时间节点 (如 2026.12)"
+                  class="rounded-md bg-paper px-3 py-2 font-mono text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+                <input
+                  type="text"
+                  name="tag"
+                  value="里程碑"
+                  placeholder="标签 (如 发布 / 实验)"
+                  class="rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <input
+                type="text"
+                name="title"
+                required
+                placeholder="事件标题 *"
+                class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+              />
+              <textarea
+                name="description"
+                rows="2"
+                placeholder="简要描述..."
+                class="w-full rounded-md bg-paper p-3 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+              ></textarea>
+              <button type="submit" class="rounded-md bg-accent px-4 py-1.5 text-copy-13 font-medium text-white">
+                添加纪事节点
+              </button>
+            </form>
+
+            <div class="divide-y divide-border border-t border-border pt-3">
+              {timelines.map((tl) => (
+                <div class="flex items-center justify-between py-2.5 text-copy-13">
+                  <span><strong class="font-mono text-accent">{tl.date_label}</strong> · {tl.title}</span>
+                  <button
+                    type="button"
+                    class="del-btn text-label-12 text-neutral-6 hover:text-error"
+                    data-del-action="delete_timeline"
+                    data-del-id={tl.id}
+                  >
+                    删除
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 7: Live Status, Beian & Security -->
+        <section id="tab-profile" class="studio-panel hidden">
+          <form id="settings-editor-form" class="space-y-6 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
+            <div class="border-b border-border pb-4">
+              <h2 class="font-serif text-title-20 font-medium text-neutral-10">实时状态 · 首屏文案 · 网站底部备案配置</h2>
+              <p class="mt-1 text-label-12 text-neutral-7">保存后全站顶栏、首屏封面、社交图标、页脚备案号与「关于」页面立即生效。</p>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 rounded-lg bg-paper p-4 ring-1 ring-border sm:grid-cols-[110px_1fr]">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">状态图标</label>
+                <input
+                  type="text"
+                  name="status_emoji"
+                  value={settings.status_emoji}
+                  class="w-full rounded-md bg-neutral-2/60 px-3 py-2 text-center text-copy-14 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">实时状态文案</label>
+                <input
+                  type="text"
+                  name="status_text"
+                  value={settings.status_text}
+                  class="w-full rounded-md bg-neutral-2/60 px-3 py-2 text-copy-14 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">主人名字 (首屏高亮)</label>
+                <input
+                  type="text"
+                  name="owner_name"
+                  value={settings.owner_name}
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">左上角品牌标识</label>
+                <input
+                  type="text"
+                  name="brand_title"
+                  value={settings.brand_title}
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">和色主题强调色 (Accent)</label>
+                <div class="flex items-center gap-2">
+                  <input
+                    type="text"
+                    name="accent_color"
+                    id="accent-input"
+                    value={settings.accent_color}
+                    class="w-28 rounded-md bg-paper px-2.5 py-2 font-mono text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                  />
+                  <div class="flex gap-1.5">
+                    {accentPresets.map((p) => (
+                      <button
+                        type="button"
+                        title={p.name}
+                        data-hex={p.hex}
+                        class="accent-swatch size-6 rounded-full ring-2 ring-paper transition-transform hover:scale-110"
+                        style={`background:${p.hex};`}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">第二行前导词</label>
+                <input
+                  type="text"
+                  name="hero_verb_1"
+                  value={settings.hero_verb_1}
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">斜体关键词</label>
+                <input
+                  type="text"
+                  name="hero_italic"
+                  value={settings.hero_italic}
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">连接词</label>
+                <input
+                  type="text"
+                  name="hero_verb_2"
+                  value={settings.hero_verb_2}
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">流光胶囊徽章 ✦</label>
+                <input
+                  type="text"
+                  name="hero_badge"
+                  value={settings.hero_badge}
+                  class="w-full rounded-md bg-paper px-3 py-2 font-mono text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">首屏副标题</label>
+                <input
+                  type="text"
+                  name="hero_subtitle"
+                  value={settings.hero_subtitle}
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">首屏底部衬线金句</label>
+                <input
+                  type="text"
+                  name="hero_quote"
+                  value={settings.hero_quote}
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
+              <div>
+                <div class="mb-1 flex items-center justify-between">
+                  <label class="text-label-12 text-neutral-7">头像图片 URL</label>
+                  <button
+                    type="button"
+                    data-upload-into="avatar-url-input"
+                    class="upload-field-btn text-caption-10 text-accent hover:underline"
+                  >
+                    📷 上传头像
+                  </button>
+                </div>
+                <input
+                  type="text"
+                  name="avatar_url"
+                  id="avatar-url-input"
+                  value={settings.avatar_url}
+                  class="w-full rounded-md bg-paper px-3 py-2 font-mono text-label-12 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">GitHub 链接</label>
+                <input
+                  type="text"
+                  name="social_github"
+                  value={settings.social_github}
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">X / Twitter 链接</label>
+                <input
+                  type="text"
+                  name="social_x"
+                  value={settings.social_x}
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">联系邮箱 (mailto:)</label>
+                <input
+                  type="text"
+                  name="social_email"
+                  value={settings.social_email}
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">哔哩哔哩 (Bilibili) 链接</label>
+                <input
+                  type="text"
+                  name="social_bilibili"
+                  value={settings.social_bilibili}
+                  placeholder="留空则隐藏该图标"
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">Telegram 链接</label>
+                <input
+                  type="text"
+                  name="social_telegram"
+                  value={settings.social_telegram}
+                  placeholder="留空则隐藏该图标"
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">网易云音乐链接</label>
+                <input
+                  type="text"
+                  name="social_music"
+                  value={settings.social_music}
+                  placeholder="留空则隐藏该图标"
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 rounded-lg bg-paper p-4 ring-1 ring-border sm:grid-cols-2">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">工信部 ICP 备案号（页脚展示，留空不显示）</label>
+                <input
+                  type="text"
+                  name="icp_beian"
+                  value={settings.icp_beian}
+                  placeholder="例如：浙ICP备2026XXXXXX号-1"
+                  class="w-full rounded-md bg-neutral-2/50 px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">全国互联网安全管理公网安备号（留空不显示）</label>
+                <input
+                  type="text"
+                  name="gongan_beian"
+                  value={settings.gongan_beian}
+                  placeholder="例如：浙公网安备 3301XXXXXXXXXX号"
+                  class="w-full rounded-md bg-neutral-2/50 px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label class="mb-1 block text-label-12 text-neutral-7">
+                「关于我」页面正文 (Markdown，支持直接粘贴截图上传)
+              </label>
+              <textarea
+                name="about_markdown"
+                id="about-md-editor"
+                rows="8"
+                class="w-full rounded-md bg-paper p-3 font-mono text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+              >{settings.about_markdown}</textarea>
+            </div>
+
+            <div class="flex justify-end">
+              <button type="submit" class="rounded-md bg-accent px-6 py-2 text-copy-14 font-medium text-white hover:opacity-90">
+                保存全站配置
+              </button>
+            </div>
+          </form>
+
+          <!-- Password Security Card -->
+          <form id="password-change-form" class="mt-6 space-y-4 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
+            <div>
+              <h3 class="font-serif text-title-20 font-medium text-neutral-10">🔒 安全中心 · 修改管理口令</h3>
+              <p class="mt-1 text-label-12 text-neutral-7">
+                口令采用加盐 <code>scrypt</code> 单向哈希存储，并已启用同 IP 连续输错 5 次锁定 15 分钟的防暴力破解保护。
+              </p>
+            </div>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">当前口令 *</label>
+                <input
+                  type="password"
+                  name="current_password"
+                  required
+                  autocomplete="current-password"
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">新强口令（至少 8 位）*</label>
+                <input
+                  type="password"
+                  name="new_password"
+                  required
+                  minlength="8"
+                  autocomplete="new-password"
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                />
+              </div>
+              <div class="flex items-end">
+                <button
+                  type="submit"
+                  class="w-full rounded-md bg-neutral-9 px-4 py-2 text-copy-13 font-medium text-paper transition-opacity hover:opacity-90"
+                >
+                  更新安全口令
+                </button>
+              </div>
+            </div>
+          </form>
+        </section>
+
+        <!-- TAB 8: Visitor IP Profiles & Real-Time Access Logs -->
+        <section id="tab-visitors" class="studio-panel hidden space-y-8">
+          <!-- Unique Visitor IP Profiles -->
+          <div class="rounded-xl bg-neutral-2/55 p-6 ring-1 ring-border">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h2 class="font-serif text-title-20 font-medium text-neutral-10">独立访客档案 ({visitorProfiles.length})</h2>
+                <p class="mt-0.5 text-label-12 text-neutral-6">
+                  自动提取反向代理真实客户端 IP（支持 Cloudflare / Nginx / 直连）、系统浏览器设备指纹与停留路径，仅后台管理员可见。
+                </p>
+              </div>
+            </div>
+
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-copy-13">
+                <thead>
+                  <tr class="border-b border-border text-label-12 text-neutral-6">
+                    <th class="py-2.5 pr-4 font-medium">状态 / IP 地址</th>
+                    <th class="py-2.5 pr-4 font-medium">网络 / 归属</th>
+                    <th class="py-2.5 pr-4 font-medium">系统与浏览器</th>
+                    <th class="py-2.5 pr-4 font-medium">最后访问路径</th>
+                    <th class="py-2.5 pr-4 font-medium">累计访问</th>
+                    <th class="py-2.5 font-medium">最后活跃</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border font-mono text-label-12">
+                  {visitorProfiles.length === 0 ? (
+                    <tr>
+                      <td colspan="6" class="py-6 text-center font-sans text-neutral-6">暂无访客记录</td>
+                    </tr>
+                  ) : (
+                    visitorProfiles.map((v) => {
+                      const isOnline = nowTs - v.last_seen < 5 * 60 * 1000;
+                      return (
+                        <tr class="hover:bg-paper/50">
+                          <td class="py-2.5 pr-4 text-neutral-10">
+                            <span class="inline-flex items-center gap-1.5">
+                              <span
+                                title={isOnline ? '当前在线' : '已离线'}
+                                class:list={[
+                                  'size-2 rounded-full',
+                                  isOnline ? 'bg-success' : 'bg-neutral-4',
+                                ]}
+                              />
+                              <span>{v.ip || '127.0.0.1'}</span>
+                            </span>
+                          </td>
+                          <td class="py-2.5 pr-4 font-sans text-neutral-7">{v.region || '直连'}</td>
+                          <td class="py-2.5 pr-4 font-sans text-neutral-8">{v.device || 'Browser'}</td>
+                          <td class="max-w-[200px] truncate py-2.5 pr-4 text-accent">{v.last_path || '/'}</td>
+                          <td class="py-2.5 pr-4 text-neutral-8">{v.visits} 次</td>
+                          <td class="py-2.5 text-neutral-6">{formatTs(v.last_seen)}</td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Detailed Access Stream -->
+          <div class="rounded-xl bg-neutral-2/40 p-6 ring-1 ring-border">
+            <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-serif text-title-20 font-medium text-neutral-10">实时页面访问明细流水 (最近 {visitLogs.length} 条)</h3>
+                <p class="mt-0.5 text-label-12 text-neutral-6">自动滚动保留最近 500 条页面打开明细。</p>
+              </div>
+              {visitLogs.length > 0 && (
+                <button
+                  type="button"
+                  id="clear-visit-logs-btn"
+                  class="rounded-md px-3 py-1 text-label-12 text-neutral-7 ring-1 ring-border hover:bg-paper hover:text-error"
+                >
+                  清空明细日志
+                </button>
+              )}
+            </div>
+
+            <div class="max-h-[420px] overflow-auto">
+              <table class="w-full text-left text-label-12">
+                <thead>
+                  <tr class="border-b border-border text-neutral-6">
+                    <th class="py-2 pr-4 font-medium">时间</th>
+                    <th class="py-2 pr-4 font-medium">访客 IP</th>
+                    <th class="py-2 pr-4 font-medium">归属</th>
+                    <th class="py-2 pr-4 font-medium">访问页面</th>
+                    <th class="py-2 pr-4 font-medium">设备环境</th>
+                    <th class="py-2 font-medium">来源 (Referer)</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-border font-mono">
+                  {visitLogs.map((log) => (
+                    <tr class="hover:bg-paper/50">
+                      <td class="whitespace-nowrap py-2 pr-4 text-neutral-6">{log.created_at}</td>
+                      <td class="whitespace-nowrap py-2 pr-4 text-neutral-10">{log.ip}</td>
+                      <td class="whitespace-nowrap py-2 pr-4 font-sans text-neutral-7">{log.region}</td>
+                      <td class="max-w-[180px] truncate py-2 pr-4 text-accent">{log.path}</td>
+                      <td class="whitespace-nowrap py-2 pr-4 font-sans text-neutral-7">{log.device}</td>
+                      <td class="max-w-[180px] truncate py-2 text-neutral-5">{log.referer || '直接访问'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </div>
+    )}
+  </div>
+
+  <script>
+    function bindStudio() {
+      const toast = (msg: string) => {
+        const el = document.getElementById('studio-toast');
+        if (el) el.textContent = msg;
+      };
+
+      const loginForm = document.getElementById('studio-login-form') as HTMLFormElement | null;
+      loginForm?.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(loginForm);
+        const errEl = document.getElementById('login-error');
+        const res = await fetch('/api/studio', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'login', password: fd.get('password') }),
+        });
+        if (res.ok) {
+          window.location.reload();
+        } else {
+          const data = await res.json();
+          if (errEl) {
+            errEl.textContent = data.error || '登录失败';
+            errEl.classList.remove('hidden');
+          }
+        }
+      });
+
+      document.getElementById('studio-logout-btn')?.addEventListener('click', async () => {
+        await fetch('/api/studio', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'logout' }),
+        });
+        window.location.reload();
+      });
+
+      // Tabs switching
+      const tabBtns = document.querySelectorAll('.studio-tab-btn');
+      const panels = document.querySelectorAll('.studio-panel');
+      tabBtns.forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-tab-target');
+          tabBtns.forEach((b) => {
+            b.classList.remove('bg-accent', 'font-medium', 'text-white');
+            b.classList.add('bg-neutral-2', 'text-neutral-7', 'ring-1', 'ring-border');
+          });
+          btn.classList.add('bg-accent', 'font-medium', 'text-white');
+          btn.classList.remove('bg-neutral-2', 'text-neutral-7', 'ring-1', 'ring-border');
+
+          panels.forEach((p) => {
+            if (p.id === targetId) {
+              p.classList.remove('hidden');
+              if (p.id !== 'tab-profile' && p.id !== 'tab-visitors') p.classList.add('grid');
+            } else {
+              p.classList.add('hidden');
+              p.classList.remove('grid');
+            }
+          });
+        });
+      });
+
+      // --- Image Upload Engine (Paste Screenshot + Button Picker) ---
+      async function uploadImageFile(file: File): Promise<string | null> {
+        toast('正在上传图片...');
+        const fd = new FormData();
+        fd.append('file', file);
+        try {
+          const res = await fetch('/api/upload', { method: 'POST', body: fd });
+          const data = await res.json();
+          if (res.ok && data.url) {
+            toast('图片上传成功 ✓');
+            return data.url as string;
+          }
+          alert(data.error || '图片上传失败');
+          return null;
+        } catch {
+          alert('网络异常，上传失败');
+          return null;
+        }
+      }
+
+      function attachMarkdownPasteUpload(textarea: HTMLTextAreaElement | null) {
+        if (!textarea) return;
+        textarea.addEventListener('paste', async (e) => {
+          const items = e.clipboardData?.items;
+          if (!items) return;
+          for (const item of Array.from(items)) {
+            if (item.type.startsWith('image/')) {
+              const file = item.getAsFile();
+              if (!file) continue;
+              e.preventDefault();
+              const placeholder = `![正在上传图片...]()`;
+              const start = textarea.selectionStart ?? textarea.value.length;
+              const end = textarea.selectionEnd ?? textarea.value.length;
+              textarea.value = textarea.value.slice(0, start) + placeholder + textarea.value.slice(end);
+              const url = await uploadImageFile(file);
+              if (url) {
+                textarea.value = textarea.value.replace(placeholder, `![插图](${url})`);
+              } else {
+                textarea.value = textarea.value.replace(placeholder, '');
+              }
+              break;
+            }
+          }
+        });
+      }
+
+      const postContentArea = document.getElementById('post-content') as HTMLTextAreaElement | null;
+      const aboutContentArea = document.getElementById('about-md-editor') as HTMLTextAreaElement | null;
+      attachMarkdownPasteUpload(postContentArea);
+      attachMarkdownPasteUpload(aboutContentArea);
+
+      const hiddenPicker = document.getElementById('hidden-img-picker') as HTMLInputElement | null;
+      let pickerCallback: ((url: string) => void) | null = null;
+
+      hiddenPicker?.addEventListener('change', async () => {
+        const file = hiddenPicker.files?.[0];
+        hiddenPicker.value = '';
+        if (!file || !pickerCallback) return;
+        const url = await uploadImageFile(file);
+        if (url && pickerCallback) pickerCallback(url);
+      });
+
+      document.getElementById('insert-img-btn')?.addEventListener('click', () => {
+        pickerCallback = (url) => {
+          if (!postContentArea) return;
+          const pos = postContentArea.selectionStart ?? postContentArea.value.length;
+          const mdImg = `\n![插图](${url})\n`;
+          postContentArea.value = postContentArea.value.slice(0, pos) + mdImg + postContentArea.value.slice(pos);
+          postContentArea.focus();
+        };
+        hiddenPicker?.click();
+      });
+
+      document.querySelectorAll('.upload-field-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const targetId = btn.getAttribute('data-upload-into') || '';
+          const input = document.getElementById(targetId) as HTMLInputElement | null;
+          pickerCallback = (url) => {
+            if (input) input.value = url;
+          };
+          hiddenPicker?.click();
+        });
+      });
+
+      async function postStudio(payload: Record<string, unknown>) {
+        const res = await fetch('/api/studio', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload),
+        });
+        if (res.ok) {
+          toast('已保存 ✓');
+          setTimeout(() => window.location.reload(), 320);
+        } else {
+          const data = await res.json();
+          alert(data.error || '操作失败');
+        }
+      }
+
+      // Post editor
+      const postForm = document.getElementById('post-editor-form') as HTMLFormElement | null;
+      postForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(postForm);
+        postStudio({
+          action: 'save_post',
+          id: fd.get('id'),
+          title: fd.get('title'),
+          slug: fd.get('slug'),
+          category: fd.get('category'),
+          tags: fd.get('tags'),
+          summary: fd.get('summary'),
+          content: fd.get('content'),
+          pinned: (document.getElementById('post-pinned') as HTMLInputElement)?.checked,
+        });
+      });
+
+      const resetPostBtn = document.getElementById('reset-post-btn');
+      document.querySelectorAll('.edit-post-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const raw = btn.getAttribute('data-post');
+          if (!raw) return;
+          const p = JSON.parse(raw);
+          (document.getElementById('post-id') as HTMLInputElement).value = String(p.id);
+          (document.getElementById('post-title') as HTMLInputElement).value = p.title;
+          (document.getElementById('post-slug') as HTMLInputElement).value = p.slug;
+          (document.getElementById('post-category') as HTMLInputElement).value = p.category;
+          (document.getElementById('post-tags') as HTMLInputElement).value = p.tags;
+          (document.getElementById('post-summary') as HTMLInputElement).value = p.summary;
+          (document.getElementById('post-content') as HTMLTextAreaElement).value = p.content;
+          (document.getElementById('post-pinned') as HTMLInputElement).checked = p.pinned === 1;
+          const hd = document.getElementById('post-form-heading');
+          if (hd) hd.textContent = `正在编辑：${p.title}`;
+          resetPostBtn?.classList.remove('hidden');
+          postForm?.scrollIntoView({ behavior: 'smooth' });
+        });
+      });
+
+      resetPostBtn?.addEventListener('click', () => {
+        postForm?.reset();
+        (document.getElementById('post-id') as HTMLInputElement).value = '';
+        const hd = document.getElementById('post-form-heading');
+        if (hd) hd.textContent = '撰写新文稿';
+        resetPostBtn.classList.add('hidden');
+      });
+
+      // Note, Curation, Friend, Project, Timeline forms
+      const bindSimpleForm = (formId: string, actionName: string) => {
+        const f = document.getElementById(formId) as HTMLFormElement | null;
+        f?.addEventListener('submit', (e) => {
+          e.preventDefault();
+          const fd = new FormData(f);
+          postStudio({ action: actionName, ...Object.fromEntries(fd.entries()) });
+        });
+      };
+
+      bindSimpleForm('note-editor-form', 'save_note');
+      bindSimpleForm('curation-editor-form', 'save_curation');
+      bindSimpleForm('friend-editor-form', 'save_friend');
+      bindSimpleForm('project-editor-form', 'save_project');
+      bindSimpleForm('timeline-editor-form', 'save_timeline');
+
+      // Approve friend button
+      document.querySelectorAll('.approve-friend-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-approve-id'));
+          postStudio({ action: 'approve_friend', id });
+        });
+      });
+
+      // Direct admin reply to comment
+      document.querySelectorAll('.admin-reply-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const parentId = Number(btn.getAttribute('data-cm-id'));
+          const targetKey = btn.getAttribute('data-cm-key') || '';
+          const author = btn.getAttribute('data-cm-author') || '';
+          const replyText = prompt(`以「作者」身份回复 @${author}：`);
+          if (!replyText || !replyText.trim()) return;
+          postStudio({
+            action: 'reply_comment',
+            parent_id: parentId,
+            target_key: targetKey,
+            content: replyText.trim(),
+          });
+        });
+      });
+
+      // Settings form
+      const settingsForm = document.getElementById('settings-editor-form') as HTMLFormElement | null;
+      settingsForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(settingsForm);
+        postStudio({
+          action: 'save_settings',
+          settings: Object.fromEntries(fd.entries()),
+        });
+      });
+
+      // Password change form
+      const pwForm = document.getElementById('password-change-form') as HTMLFormElement | null;
+      pwForm?.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const fd = new FormData(pwForm);
+        postStudio({
+          action: 'change_password',
+          current_password: fd.get('current_password'),
+          new_password: fd.get('new_password'),
+        });
+      });
+
+      // Accent swatches
+      document.querySelectorAll('.accent-swatch').forEach((sw) => {
+        sw.addEventListener('click', () => {
+          const hex = sw.getAttribute('data-hex') || '#af5744';
+          const input = document.getElementById('accent-input') as HTMLInputElement | null;
+          if (input) input.value = hex;
+          document.documentElement.style.setProperty('--color-accent', hex);
+        });
+      });
+
+      document.getElementById('clear-visit-logs-btn')?.addEventListener('click', () => {
+        if (!confirm('确认清空访问流水明细吗？（独立访客 UV 汇总将保留）')) return;
+        postStudio({ action: 'clear_visit_logs' });
+      });
+
+      // Delete buttons
+      document.querySelectorAll('.del-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (!confirm('确认删除此条目吗？')) return;
+          const action = btn.getAttribute('data-del-action');
+          const id = Number(btn.getAttribute('data-del-id'));
+          postStudio({ action, id });
+        });
+      });
+    }
+
+    document.addEventListener('astro:page-load', bindStudio);
+  </script>
+</LumenLayout>

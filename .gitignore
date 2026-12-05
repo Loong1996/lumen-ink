@@ -1,0 +1,13 @@
+# Dependencies & build output
+node_modules/
+dist/
+.astro/
+
+# Runtime SQLite database, visitor IP logs & uploaded media (keep private)
+data/
+
+# Environment secrets & OS files
+.env
+.env.*
+!.env.example
+.DS_Store

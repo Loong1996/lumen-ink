@@ -1,0 +1,653 @@
+---
+import '../styles/lumen.css';
+import { ClientRouter } from 'astro:transitions';
+import WashiPaperCanvas from '../components/WashiPaperCanvas.astro';
+import { getSettings, getSiteStats } from '../lib/db';
+
+interface Props {
+  title?: string;
+  description?: string;
+  activeNav?: 'home' | 'posts' | 'notes' | 'curations' | 'projects' | 'friends' | 'timeline' | 'about' | 'studio';
+}
+
+const settings = getSettings();
+const stats = getSiteStats();
+
+const {
+  title,
+  description = settings.hero_subtitle,
+  activeNav = 'home',
+} = Astro.props;
+
+const pageTitle = title ? `${title} · ${settings.brand_title}` : settings.brand_title;
+const lightAccent = settings.accent_color || '#af5744';
+const darkAccent =
+  lightAccent.toLowerCase() === '#af5744'
+    ? '#e39382'
+    : `color-mix(in srgb, ${lightAccent} 74%, #ffffff)`;
+
+const navItems = [
+  { key: 'home', label: '首页', href: '/' },
+  { key: 'posts', label: '文稿', href: '/posts' },
+  { key: 'notes', label: '手记', href: '/notes' },
+  { key: 'curations', label: '拾遗', href: '/curations' },
+  { key: 'projects', label: '造物', href: '/projects' },
+  { key: 'friends', label: '邻里', href: '/friends' },
+  { key: 'timeline', label: '时光', href: '/timeline' },
+  { key: 'about', label: '关于', href: '/about' },
+];
+
+const mobileMainNav = [
+  { key: 'home', label: '首页', href: '/' },
+  { key: 'posts', label: '文稿', href: '/posts' },
+  { key: 'notes', label: '手记', href: '/notes' },
+  { key: 'curations', label: '拾遗（书影音与好物）', href: '/curations' },
+  { key: 'timeline', label: '时光', href: '/timeline' },
+];
+---
+
+<!doctype html>
+<html
+  lang="zh-CN"
+  style={`--custom-accent-light: ${lightAccent}; --custom-accent-dark: ${darkAccent};`}
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={description} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link rel="alternate" type="application/rss+xml" title={`${settings.brand_title} RSS`} href="/rss.xml" />
+    <ClientRouter />
+
+    <script is:inline>
+      (function applyTheme() {
+        function resolveTheme() {
+          const saved = localStorage.getItem('lumen-theme');
+          if (saved === 'dark' || saved === 'light') return saved;
+          return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        function setDocTheme(doc) {
+          const t = resolveTheme();
+          doc.documentElement.dataset.theme = t;
+          doc.documentElement.classList.toggle('dark', t === 'dark');
+        }
+        setDocTheme(document);
+        document.addEventListener('astro:before-swap', (ev) => {
+          setDocTheme(ev.newDocument);
+        });
+      })();
+    </script>
+  </head>
+
+  <body class="relative flex min-h-screen flex-col selection:bg-accent/20">
+    <!-- Authentic Handmade Japanese Washi Paper Canvas -->
+    <WashiPaperCanvas />
+
+    <!-- Desktop Transparent Lumen Ink Header (lg and up) -->
+    <header
+      id="site-header"
+      class="sticky top-0 z-30 hidden h-[4.5rem] transition-colors duration-300 lg:block"
+    >
+      <div class="mx-auto flex h-full max-w-7xl items-center justify-between gap-8 px-8">
+        <!-- Left: 30px Squircle Avatar + EB Garamond Logotype + Subtle Hover Presence -->
+        <div class="group relative flex min-w-0 items-center gap-3">
+          <a href="/" class="flex items-center gap-3 outline-none">
+            <img
+              src={settings.avatar_url}
+              alt={settings.owner_name}
+              width="30"
+              height="30"
+              class="lumen-squircle size-[30px] shrink-0 object-cover ring-2 ring-neutral-3/80 transition-transform duration-200 group-hover:scale-105"
+            />
+            <span
+              style="font-family: var(--font-logo-latin);"
+              class="text-[19.5px] tracking-[0.02em] text-neutral-9"
+            >
+              {settings.brand_title}
+            </span>
+          </a>
+
+          {settings.status_text && (
+            <span class="pointer-events-none ml-1 inline-flex items-center gap-1.5 rounded-full bg-paper/75 px-2.5 py-0.5 text-label-12 text-neutral-7 opacity-0 ring-1 ring-border backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100">
+              <span class="text-[10px]">{settings.status_emoji || '🟢'}</span>
+              <span>{settings.status_text}</span>
+            </span>
+          )}
+        </div>
+
+        <!-- Right: Clean Nav with Hand-Drawn Brush Underline + Hairline Divider + Action Circle -->
+        <div class="flex shrink-0 items-center gap-[20px]">
+          <nav aria-label="主导航">
+            <ul class="flex list-none items-center">
+              {navItems.map((item) => {
+                const isActive = activeNav === item.key;
+                return (
+                  <li>
+                    <a
+                      href={item.href}
+                      class:list={[
+                        'relative inline-flex items-center px-3.5 py-1.5 text-[15px] font-normal transition-colors duration-200',
+                        isActive
+                          ? 'font-medium text-neutral-10'
+                          : 'text-neutral-7 hover:text-neutral-10',
+                      ]}
+                    >
+                      <span class="relative inline-block">
+                        {item.label}
+                        {isActive && (
+                          <svg
+                            aria-hidden="true"
+                            class="pointer-events-none absolute -left-[4px] top-[calc(100%+1px)] w-[calc(100%+8px)] text-accent"
+                            height="8"
+                            preserveAspectRatio="none"
+                            viewBox="0 0 38 8"
+                            transition:name="nav-brush"
+                          >
+                            <path
+                              d="M2 5.2 C 9 3.4, 17 6.2, 25 4.1 S 33 3.6, 36 3"
+                              fill="none"
+                              opacity="0.92"
+                              stroke="currentColor"
+                              stroke-linecap="round"
+                              stroke-width="2.4"
+                              vector-effect="non-scaling-stroke"
+                            />
+                          </svg>
+                        )}
+                      </span>
+                    </a>
+                  </li>
+                );
+              })}
+            </ul>
+          </nav>
+
+          <div class="flex h-6 items-center gap-1.5 border-l border-border pl-[18px]">
+            <button
+              type="button"
+              id="open-search-btn"
+              aria-label="全站搜索 (⌘K)"
+              title="全站检索 (⌘K)"
+              class="inline-flex size-8 items-center justify-center rounded-full text-neutral-7 transition-colors hover:bg-neutral-2/80 hover:text-neutral-10"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+              </svg>
+            </button>
+
+            <button
+              type="button"
+              id="theme-toggle-btn"
+              aria-label="切换暖白/碳黑主题"
+              title="切换暖白和纸 / 碳墨暗夜"
+              class="inline-flex size-8 items-center justify-center rounded-full text-neutral-7 transition-colors hover:bg-neutral-2/80 hover:text-neutral-10"
+            >
+              <svg class="block dark:hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                <circle cx="12" cy="12" r="4.5"></circle>
+                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+              </svg>
+              <svg class="hidden dark:block" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
+                <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"></path>
+              </svg>
+            </button>
+
+            <a
+              href="/studio"
+              aria-label="在线创作台"
+              title="进入在线创作台 (/studio)"
+              class:list={[
+                'inline-flex size-8 items-center justify-center rounded-full transition-colors',
+                activeNav === 'studio'
+                  ? 'bg-accent text-white'
+                  : 'bg-neutral-2/80 text-neutral-8 ring-1 ring-border hover:bg-neutral-3/80 hover:text-neutral-10',
+              ]}
+            >
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+              </svg>
+            </a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ===================================================================== -->
+    <!-- Mobile Authentic Bottom-Anchored Morphing Capsule Sheet (< lg)        -->
+    <!-- ===================================================================== -->
+    <div
+      id="mobile-scrim"
+      class="pointer-events-none fixed inset-0 z-30 bg-black/[0.08] opacity-0 transition-opacity duration-300 dark:bg-black/[0.38] lg:hidden"
+    ></div>
+
+    <div
+      role="banner"
+      class="pointer-events-none fixed inset-x-3.5 z-40 lg:hidden"
+      style="bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px));"
+    >
+      <div
+        id="mobile-capsule"
+        data-open="false"
+        class="pointer-events-auto mx-auto overflow-hidden border border-black/[0.06] bg-[#fefefb] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_6px_20px_rgba(0,0,0,0.08)] dark:border-white/[0.06] dark:bg-neutral-2 dark:shadow-[0_1px_2px_rgba(0,0,0,0.2),0_8px_24px_rgba(0,0,0,0.32)]"
+        style="width: 78%; max-width: 420px; border-radius: 22px; transition: width 460ms cubic-bezier(0.22, 1, 0.36, 1), max-width 460ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 460ms cubic-bezier(0.22, 1, 0.36, 1);"
+      >
+        <!-- 1. TOP EXPANDING PANEL (Opens UPWARD ABOVE the bottom bar!) -->
+        <div
+          id="mobile-menu-grid"
+          class="grid grid-rows-[0fr] opacity-0"
+          style="transition: grid-template-rows 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;"
+        >
+          <div class="overflow-hidden">
+            <div class="px-5 pt-3 pb-2">
+              <!-- Primary Serif Vertical List -->
+              <nav aria-label="移动端主导航" class="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+                {mobileMainNav.map((item) => {
+                  const isActive = activeNav === item.key;
+                  return (
+                    <a
+                      href={item.href}
+                      class:list={[
+                        'flex items-center justify-between py-3 font-serif text-copy-15 transition-colors',
+                        isActive ? 'font-medium text-accent' : 'text-neutral-9 hover:text-accent',
+                      ]}
+                    >
+                      <span>{item.label}</span>
+                      {isActive && <span class="size-1.5 rounded-full bg-accent"></span>}
+                    </a>
+                  );
+                })}
+              </nav>
+
+              <!-- Secondary "更多" Horizontal Links -->
+              <div class="border-t border-black/[0.05] py-3.5 dark:border-white/[0.06]">
+                <div class="mb-2 text-caption-10 text-neutral-5">更多</div>
+                <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-copy-14 text-neutral-8">
+                  <a href="/friends" class="hover:text-accent">邻里</a>
+                  <a href="/projects" class="hover:text-accent">造物</a>
+                  <a href="/about" class="hover:text-accent">关于</a>
+                  <a href="/about#guestbook" class="hover:text-accent">来信</a>
+                  <a href="/rss.xml" class="hover:text-accent">订阅</a>
+                </div>
+              </div>
+
+              <!-- Utility + Studio Action Row -->
+              <div class="flex items-center justify-between border-t border-black/[0.05] pt-3 pb-2 dark:border-white/[0.06]">
+                <div class="flex items-center gap-3 text-label-12 text-neutral-7">
+                  <button type="button" id="mob-search-btn" class="inline-flex items-center gap-1 hover:text-neutral-10">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                      <circle cx="11" cy="11" r="7"></circle>
+                      <path d="m20 20-3.5-3.5"></path>
+                    </svg>
+                    <span>检索</span>
+                  </button>
+                  <span>·</span>
+                  <button type="button" id="mob-theme-btn" class="hover:text-neutral-10">
+                    切换明暗
+                  </button>
+                </div>
+
+                <a href="/studio" class="text-copy-13 font-medium text-accent">
+                  创作台
+                </a>
+              </div>
+            </div>
+
+            <!-- Hairline above the pinned bottom bar -->
+            <div class="mx-4 h-px bg-black/[0.05] dark:bg-white/[0.06]"></div>
+          </div>
+        </div>
+
+        <!-- 2. PINNED BOTTOM BAR (Stays fixed at the bottom under user's thumb) -->
+        <div class="flex h-11 items-center justify-between">
+          <button
+            type="button"
+            id="mobile-brand-trigger"
+            aria-label="展开或收起菜单"
+            class="flex h-full min-w-0 flex-1 items-center pl-4 text-left"
+          >
+            <span
+              style="font-family: var(--font-logo-latin), var(--font-serif);"
+              class="truncate text-[16.5px] tracking-[0.04em] text-neutral-8"
+            >
+              {settings.brand_title}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            id="mobile-menu-btn"
+            aria-expanded="false"
+            aria-label="展开导航菜单"
+            class="relative flex h-full w-12 shrink-0 items-center justify-center text-neutral-6 transition-colors hover:text-neutral-9"
+          >
+            <svg
+              id="mob-icon-bars"
+              class="transition-all duration-250"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+            >
+              <line x1="4" y1="6.5" x2="20" y2="6.5"></line>
+              <line x1="4" y1="12" x2="20" y2="12"></line>
+              <line x1="4" y1="17.5" x2="20" y2="17.5"></line>
+            </svg>
+            <svg
+              id="mob-icon-close"
+              class="pointer-events-none absolute scale-75 opacity-0 transition-all duration-250"
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.9"
+              stroke-linecap="round"
+            >
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Main Content -->
+    <main class="relative z-[1] flex-1">
+      <slot />
+    </main>
+
+    <!-- Poetic Paper Footer + Optional ICP & Public Security Filing -->
+    <footer class="relative z-[1] mt-28 pb-24 pt-8 lg:pb-12">
+      <div class="mx-auto max-w-5xl border-t border-hair px-6 pt-8 text-label-12 text-neutral-6 lg:px-12">
+        <div class="flex flex-col items-center justify-between gap-3 sm:flex-row">
+          <div class="flex flex-wrap items-center justify-center gap-2.5 font-serif sm:justify-start">
+            <span class="text-neutral-8">© {new Date().getFullYear()} {settings.owner_name}</span>
+            <span>·</span>
+            <span>留余白以载所思</span>
+            {settings.status_text && (
+              <>
+                <span>·</span>
+                <span class="font-sans text-neutral-6">{settings.status_emoji} {settings.status_text}</span>
+              </>
+            )}
+          </div>
+          <div class="flex items-center gap-3.5 font-serif">
+            <a href="/friends" class="transition-colors hover:text-accent">邻里</a>
+            <span>·</span>
+            <a href="/curations" class="transition-colors hover:text-accent">拾遗</a>
+            <span>·</span>
+            <a href="/about#guestbook" class="transition-colors hover:text-accent">来信</a>
+            <span>·</span>
+            <a href="/rss.xml" class="transition-colors hover:text-accent">订阅</a>
+            <span>·</span>
+            <a href="/studio" class="transition-colors hover:text-accent">笔墨台</a>
+          </div>
+        </div>
+
+        <!-- Real-Time Visitor Counter Strip (UV / PV / Online Now) -->
+        <div class="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono text-caption-10 text-neutral-5 sm:justify-between">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <span>总阅览 <strong id="ft-pv" class="font-normal text-neutral-7">{stats.totalViews}</strong> 次</span>
+            <span>·</span>
+            <span>独立访客 <strong id="ft-uv" class="font-normal text-neutral-7">{stats.uniqueVisitors}</strong> 人</span>
+            <span>·</span>
+            <span>今日来访 <strong id="ft-today" class="font-normal text-neutral-7">{stats.todayVisitors}</strong> 人</span>
+            <span>·</span>
+            <span class="inline-flex items-center gap-1">
+              <span class="size-1.5 rounded-full bg-success"></span>
+              <span>当前在线 <strong id="ft-online" class="font-normal text-neutral-7">{stats.onlineNow}</strong> 人</span>
+            </span>
+          </div>
+
+          {(settings.icp_beian || settings.gongan_beian) && (
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-sans text-caption-10 text-neutral-5">
+              {settings.icp_beian && (
+                <a
+                  href="https://beian.miit.gov.cn/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="transition-colors hover:text-neutral-8"
+                >
+                  {settings.icp_beian}
+                </a>
+              )}
+              {settings.gongan_beian && (
+                <a
+                  href={`https://beian.mps.gov.cn/#/query/webSearch?code=${settings.gongan_beian.replace(/\D/g, '')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 transition-colors hover:text-neutral-8"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="text-accent/80">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                  </svg>
+                  <span>{settings.gongan_beian}</span>
+                </a>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </footer>
+
+    <!-- Instant Search Modal (Cmd+K) -->
+    <div
+      id="search-modal"
+      class="fixed inset-0 z-50 hidden items-start justify-center bg-black/30 px-4 pt-[13vh] backdrop-blur-md"
+    >
+      <div class="w-full max-w-lg overflow-hidden rounded-xl bg-surface/95 shadow-2xl ring-1 ring-border backdrop-blur-2xl">
+        <div class="flex items-center gap-3 border-b border-border px-4 py-3">
+          <svg class="shrink-0 text-neutral-6" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+            <circle cx="11" cy="11" r="7"></circle>
+            <path d="m20 20-3.5-3.5"></path>
+          </svg>
+          <input
+            id="search-input"
+            type="text"
+            placeholder="检索文稿、手记或造物实验..."
+            class="w-full bg-transparent text-copy-15 text-neutral-10 outline-none placeholder:text-neutral-6"
+          />
+          <button
+            type="button"
+            id="close-search-btn"
+            class="rounded px-1.5 py-0.5 font-mono text-caption-10 text-neutral-6 ring-1 ring-border hover:bg-neutral-2"
+          >
+            ESC
+          </button>
+        </div>
+        <div id="search-results" class="max-h-[55vh] overflow-y-auto p-2 text-copy-13 text-neutral-7">
+          <p class="px-3 py-6 text-center font-serif text-label-12 text-neutral-6">输入字词，寻访纸间旧墨</p>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      function bindGlobalUI() {
+        const header = document.getElementById('site-header');
+        const onScroll = () => {
+          if (!header) return;
+          if (window.scrollY > 36) {
+            header.classList.add('bg-paper/75', 'backdrop-blur-md');
+          } else {
+            header.classList.remove('bg-paper/75', 'backdrop-blur-md');
+          }
+        };
+        window.addEventListener('scroll', onScroll, { passive: true });
+        onScroll();
+
+        const toggleTheme = () => {
+          const isDark = document.documentElement.classList.contains('dark');
+          const next = isDark ? 'light' : 'dark';
+          localStorage.setItem('lumen-theme', next);
+          document.documentElement.dataset.theme = next;
+          document.documentElement.classList.toggle('dark', next === 'dark');
+        };
+
+        document.getElementById('theme-toggle-btn')?.addEventListener('click', toggleTheme);
+        document.getElementById('mob-theme-btn')?.addEventListener('click', toggleTheme);
+
+        // Mobile upward-expanding morphing capsule logic
+        const capsule = document.getElementById('mobile-capsule');
+        const menuGrid = document.getElementById('mobile-menu-grid');
+        const scrim = document.getElementById('mobile-scrim');
+        const mobBtn = document.getElementById('mobile-menu-btn');
+        const mobBrand = document.getElementById('mobile-brand-trigger');
+        const iconBars = document.getElementById('mob-icon-bars');
+        const iconClose = document.getElementById('mob-icon-close');
+
+        function setMobileOpen(open: boolean) {
+          if (!capsule || !menuGrid || !scrim || !mobBtn) return;
+          capsule.dataset.open = open ? 'true' : 'false';
+          mobBtn.setAttribute('aria-expanded', open ? 'true' : 'false');
+
+          if (open) {
+            capsule.style.width = '100%';
+            capsule.style.maxWidth = '100%';
+            capsule.style.borderRadius = '20px';
+            menuGrid.classList.replace('grid-rows-[0fr]', 'grid-rows-[1fr]');
+            menuGrid.classList.replace('opacity-0', 'opacity-100');
+            scrim.classList.remove('pointer-events-none', 'opacity-0');
+            scrim.classList.add('pointer-events-auto', 'opacity-100');
+            iconBars?.classList.add('scale-75', 'opacity-0');
+            iconClose?.classList.remove('scale-75', 'opacity-0');
+          } else {
+            capsule.style.width = '78%';
+            capsule.style.maxWidth = '420px';
+            capsule.style.borderRadius = '22px';
+            menuGrid.classList.replace('grid-rows-[1fr]', 'grid-rows-[0fr]');
+            menuGrid.classList.replace('opacity-100', 'opacity-0');
+            scrim.classList.add('pointer-events-none', 'opacity-0');
+            scrim.classList.remove('pointer-events-auto', 'opacity-100');
+            iconBars?.classList.remove('scale-75', 'opacity-0');
+            iconClose?.classList.add('scale-75', 'opacity-0');
+          }
+        }
+
+        const toggleMobile = () => {
+          const isOpen = capsule?.dataset.open === 'true';
+          setMobileOpen(!isOpen);
+        };
+
+        mobBtn?.addEventListener('click', toggleMobile);
+        mobBrand?.addEventListener('click', toggleMobile);
+        scrim?.addEventListener('click', () => setMobileOpen(false));
+
+        // Search modal logic
+        const modal = document.getElementById('search-modal');
+        const openBtn = document.getElementById('open-search-btn');
+        const mobSearchBtn = document.getElementById('mob-search-btn');
+        const closeBtn = document.getElementById('close-search-btn');
+        const input = document.getElementById('search-input') as HTMLInputElement | null;
+        const resultsBox = document.getElementById('search-results');
+
+        const openModal = () => {
+          setMobileOpen(false);
+          modal?.classList.remove('hidden');
+          modal?.classList.add('flex');
+          setTimeout(() => input?.focus(), 30);
+        };
+        const closeModal = () => {
+          modal?.classList.add('hidden');
+          modal?.classList.remove('flex');
+        };
+
+        openBtn?.addEventListener('click', openModal);
+        mobSearchBtn?.addEventListener('click', openModal);
+        closeBtn?.addEventListener('click', closeModal);
+        modal?.addEventListener('click', (e) => {
+          if (e.target === modal) closeModal();
+        });
+
+        let timer: ReturnType<typeof setTimeout>;
+        input?.addEventListener('input', () => {
+          clearTimeout(timer);
+          const q = input.value.trim();
+          if (!q) {
+            if (resultsBox) {
+              resultsBox.innerHTML = '<p class="px-3 py-6 text-center font-serif text-label-12 text-neutral-6">输入字词，寻访纸间旧墨</p>';
+            }
+            return;
+          }
+          timer = setTimeout(async () => {
+            try {
+              const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+              const data = await res.json();
+              if (!resultsBox) return;
+              if (!data.items?.length) {
+                resultsBox.innerHTML = '<p class="px-3 py-6 text-center text-label-12 text-neutral-6">未找到匹配内容</p>';
+                return;
+              }
+              resultsBox.innerHTML = data.items
+                .map(
+                  (it: { type: string; title: string; snippet: string; url: string }) => `
+                  <a href="${it.url}" class="block rounded-lg px-3 py-2.5 transition-colors hover:bg-neutral-2/80">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-serif font-medium text-neutral-10">${it.title}</span>
+                      <span class="rounded bg-neutral-2 px-1.5 py-0.5 font-mono text-caption-10 text-neutral-7">${it.type}</span>
+                    </div>
+                    <p class="mt-0.5 line-clamp-1 text-label-12 text-neutral-7">${it.snippet}</p>
+                  </a>`
+                )
+                .join('');
+            } catch {
+              // ignore
+            }
+          }, 150);
+        });
+
+        if (!(window as unknown as { __lumenKeyBound?: boolean }).__lumenKeyBound) {
+          (window as unknown as { __lumenKeyBound?: boolean }).__lumenKeyBound = true;
+          window.addEventListener('keydown', (e) => {
+            const m = document.getElementById('search-modal');
+            if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
+              e.preventDefault();
+              if (m?.classList.contains('hidden')) {
+                m.classList.remove('hidden');
+                m.classList.add('flex');
+                setTimeout(() => (document.getElementById('search-input') as HTMLInputElement | null)?.focus(), 30);
+              } else {
+                m?.classList.add('hidden');
+                m?.classList.remove('flex');
+              }
+            } else if (e.key === 'Escape') {
+              setMobileOpen(false);
+              if (m && !m.classList.contains('hidden')) {
+                m.classList.add('hidden');
+                m.classList.remove('flex');
+              }
+            }
+          });
+        }
+      }
+
+      document.addEventListener('astro:page-load', () => {
+        bindGlobalUI();
+        // Live visitor heartbeat update with current pathname
+        fetch('/api/stats', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path: window.location.pathname }),
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (!d) return;
+            const pv = document.getElementById('ft-pv');
+            const uv = document.getElementById('ft-uv');
+            const td = document.getElementById('ft-today');
+            const ol = document.getElementById('ft-online');
+            if (pv) pv.textContent = String(d.totalViews);
+            if (uv) uv.textContent = String(d.uniqueVisitors);
+            if (td) td.textContent = String(d.todayVisitors);
+            if (ol) ol.textContent = String(d.onlineNow);
+          })
+          .catch(() => {});
+      });
+    </script>
+  </body>
+</html>

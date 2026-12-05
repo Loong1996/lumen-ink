@@ -1,0 +1,304 @@
+@import url('https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..600;1,400..500&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600&family=Outfit:ital,wght@0,200..700;1,300..600&display=swap');
+@import "tailwindcss";
+
+/*
+ * Lumen Ink Design Tokens (Washi Ivory & Ink Charcoal)
+ * Light: Ivory Washi Paper (#fefdfa) + Terracotta Vermilion (#af5744)
+ * Dark:  Ink Charcoal (#1c1c1e) + Soft Coral Terracotta (#e39382)
+ */
+
+:root,
+:root[data-theme="light"] {
+  --color-root-bg: #fefdfa;
+  --surface-paper: #fefdfa;
+  --color-accent: var(--custom-accent-light, #af5744);
+
+  --n-1: #f9f8f5;
+  --n-2: #f2f0eb;
+  --n-3: #e5e2dc;
+  --n-4: #d2cfc7;
+  --n-5: #a8a59d;
+  --n-6: #85827a;
+  --n-7: #636059;
+  --n-8: #43413c;
+  --n-9: #262521;
+  --n-10: #141311;
+
+  --surface-border: rgba(24, 24, 27, 0.085);
+  --surface-hair: rgba(24, 24, 27, 0.06);
+  --hero-glow: radial-gradient(ellipse at 50% 45%, rgba(255, 235, 205, 0.42) 0%, rgba(175, 87, 68, 0.04) 42%, transparent 66%);
+}
+
+html.dark,
+:root[data-theme="dark"] {
+  --color-root-bg: #1c1c1e;
+  --surface-paper: #232326;
+  --color-accent: var(--custom-accent-dark, #e39382);
+
+  --n-1: #161618;
+  --n-2: #242427;
+  --n-3: #36363a;
+  --n-4: #525257;
+  --n-5: #78787e;
+  --n-6: #9e9ea4;
+  --n-7: #c8c8ce;
+  --n-8: #e2e2e6;
+  --n-9: #f0f0f2;
+  --n-10: #fafafa;
+
+  --surface-border: rgba(255, 255, 255, 0.09);
+  --surface-hair: rgba(255, 255, 255, 0.065);
+  --hero-glow: radial-gradient(ellipse at 50% 45%, rgba(255, 228, 205, 0.075) 0%, rgba(227, 147, 130, 0.045) 40%, transparent 65%);
+}
+
+@theme inline {
+  --color-paper: var(--color-root-bg);
+  --color-surface: var(--surface-paper);
+  --color-accent: var(--color-accent);
+  --color-border: var(--surface-border);
+  --color-hair: var(--surface-hair);
+
+  --color-neutral-1: var(--n-1);
+  --color-neutral-2: var(--n-2);
+  --color-neutral-3: var(--n-3);
+  --color-neutral-4: var(--n-4);
+  --color-neutral-5: var(--n-5);
+  --color-neutral-6: var(--n-6);
+  --color-neutral-7: var(--n-7);
+  --color-neutral-8: var(--n-8);
+  --color-neutral-9: var(--n-9);
+  --color-neutral-10: var(--n-10);
+
+  --color-info: #3d6896;
+  --color-success: #5e9f7e;
+  --color-warning: #a87a3d;
+  --color-error: #a64953;
+
+  --font-sans: "Outfit", -apple-system, BlinkMacSystemFont, "MiSans", "PingFang SC", "Noto Sans SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-serif: "Noto Serif SC", "Noto Serif CJK SC", "Source Han Serif SC", "Songti SC", "STSong", Georgia, serif;
+  --font-mono: "JetBrains Mono", "Operator Mono", "Cascadia Code", "SFMono-Regular", Menlo, Consolas, monospace;
+  --font-logo-latin: "EB Garamond", Georgia, "Times New Roman", serif;
+
+  --text-caption-10: 10px;
+  --text-caption-10--line-height: 1.4;
+
+  --text-label-12: 12px;
+  --text-label-12--line-height: 1.5;
+
+  --text-copy-13: 13px;
+  --text-copy-13--line-height: 1.56;
+  --text-copy-14: 14px;
+  --text-copy-14--line-height: 1.62;
+  --text-copy-15: 15px;
+  --text-copy-15--line-height: 1.7;
+  --text-copy-16: 16px;
+  --text-copy-16--line-height: 1.72;
+
+  --text-title-20: 20px;
+  --text-title-20--line-height: 1.42;
+  --text-title-24: 24px;
+  --text-title-24--line-height: 1.36;
+  --text-title-28: 28px;
+  --text-title-28--line-height: 1.3;
+
+  --text-display-36: 36px;
+  --text-display-36--line-height: 1.24;
+  --text-display-48: 48px;
+  --text-display-48--line-height: 1.18;
+}
+
+@custom-variant dark (&:where(.dark, .dark *, [data-theme="dark"], [data-theme="dark"] *));
+
+html {
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  scroll-behavior: smooth;
+  background-color: var(--color-root-bg);
+  color: var(--n-9);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+body {
+  min-height: 100vh;
+  background-color: transparent;
+  color: var(--n-9);
+}
+
+::selection {
+  background-color: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  color: var(--n-10);
+}
+
+/* Squircle mask matching innei.in top-left avatar */
+.lumen-squircle {
+  border-radius: 28%;
+}
+
+/* Exact innei.in Hero Animations */
+@keyframes aiShimmerLoop {
+  0% { background-position: 0 0, 105% 0; }
+  45% { background-position: 0 0, -5% 0; }
+  100% { background-position: 0 0, -5% 0; }
+}
+
+@keyframes aiTwinkle {
+  0%, 100% {
+    opacity: 0.52;
+    transform: translateY(-0.02em) scale(0.96) rotate(0deg);
+  }
+  50% {
+    opacity: 0.9;
+    transform: translateY(-0.04em) scale(1.04) rotate(6deg);
+  }
+}
+
+@keyframes blink {
+  0%, 52% { opacity: 0.85; }
+  53%, 100% { opacity: 0.18; }
+}
+
+@keyframes gentleReveal {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.lumen-reveal {
+  animation: gentleReveal 0.72s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.lumen-delay-1 { animation-delay: 0.07s; }
+.lumen-delay-2 { animation-delay: 0.15s; }
+.lumen-delay-3 { animation-delay: 0.23s; }
+
+.lumen-shimmer-pill {
+  display: inline-flex;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 0.62em;
+  font-weight: 500;
+  padding: 0.36em 0.8em;
+  border-radius: 999px;
+  color: var(--color-accent);
+  border: 1px solid color-mix(in srgb, var(--color-accent) 26%, transparent);
+  background-image:
+    linear-gradient(
+      135deg,
+      color-mix(in srgb, var(--color-accent) 7%, transparent),
+      color-mix(in srgb, var(--color-accent) 13%, transparent),
+      color-mix(in srgb, var(--color-accent) 6%, transparent)
+    ),
+    linear-gradient(
+      115deg,
+      transparent 42%,
+      color-mix(in srgb, #ffffff 30%, transparent) 48%,
+      color-mix(in srgb, var(--color-accent) 30%, transparent) 50%,
+      color-mix(in srgb, #ffffff 20%, transparent) 52%,
+      transparent 58%
+    );
+  background-size: 100% 100%, 250% 100%;
+  background-repeat: no-repeat;
+  animation: aiShimmerLoop 4.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+  box-shadow:
+    inset 0 1px 0 color-mix(in srgb, #ffffff 20%, transparent),
+    0 0 16px color-mix(in srgb, var(--color-accent) 8%, transparent);
+  vertical-align: middle;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  transform: translateY(-0.04em);
+}
+
+.lumen-twinkle {
+  display: inline-block;
+  color: var(--color-accent);
+  font-size: 0.72em;
+  vertical-align: middle;
+  animation: aiTwinkle 2.4s ease-in-out infinite;
+}
+
+.lumen-cursor {
+  display: inline-block;
+  width: 1.8px;
+  height: 0.86em;
+  background-color: var(--color-accent);
+  margin-left: 6px;
+  vertical-align: middle;
+  border-radius: 999px;
+  box-shadow: 0 0 12px var(--color-accent);
+  animation: blink 1.2s linear infinite;
+}
+
+/* Editorial Prose Styling */
+.lumen-prose {
+  font-size: 15px;
+  line-height: 1.88;
+  color: var(--n-9);
+}
+.lumen-prose > * + * {
+  margin-top: 1.3em;
+}
+.lumen-prose h2 {
+  font-family: var(--font-serif);
+  font-size: 21px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  line-height: 1.45;
+  color: var(--n-10);
+  margin-top: 2.2em;
+  margin-bottom: 0.7em;
+  padding-bottom: 0.4em;
+  border-bottom: 1px solid var(--surface-border);
+}
+.lumen-prose h3 {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--n-10);
+  margin-top: 1.7em;
+}
+.lumen-prose p { color: var(--n-9); }
+.lumen-prose strong { font-weight: 500; color: var(--n-10); }
+.lumen-prose a {
+  color: var(--color-accent);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+  text-decoration-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+}
+.lumen-prose blockquote {
+  border-left: 2px solid var(--color-accent);
+  padding: 0.25em 0 0.25em 1.2em;
+  color: var(--n-7);
+  font-family: var(--font-serif);
+  font-style: italic;
+}
+.lumen-prose ul,
+.lumen-prose ol { padding-left: 1.4em; }
+.lumen-prose ul { list-style-type: disc; }
+.lumen-prose ol { list-style-type: decimal; }
+.lumen-prose li + li { margin-top: 0.42em; }
+.lumen-prose code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: color-mix(in srgb, var(--n-2) 80%, transparent);
+  color: var(--n-10);
+  padding: 0.15em 0.42em;
+  border-radius: 4px;
+  border: 1px solid var(--surface-border);
+}
+.lumen-prose pre {
+  background: color-mix(in srgb, var(--n-2) 65%, transparent);
+  backdrop-filter: blur(6px);
+  border: 1px solid var(--surface-border);
+  border-radius: 8px;
+  padding: 14px 16px;
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  line-height: 1.62;
+}
+.lumen-prose pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}

@@ -1,0 +1,163 @@
+---
+import LumenLayout from '../layouts/LumenLayout.astro';
+import CommentSection from '../components/CommentSection.astro';
+import { db, getSettings, recordPageVisit } from '../lib/db';
+
+recordPageVisit(Astro.request, Astro.clientAddress);
+const settings = getSettings();
+
+interface FriendRow {
+  id: number;
+  name: string;
+  url: string;
+  avatar: string;
+  description: string;
+  created_at: string;
+}
+
+const friends = db
+  .prepare('SELECT id, name, url, avatar, description, created_at FROM friends WHERE approved = 1 ORDER BY id ASC')
+  .all() as FriendRow[];
+---
+
+<LumenLayout title="邻里与友链" activeNav="friends">
+  <div class="mx-auto max-w-4xl px-6 pt-12 lg:px-10">
+    <header class="mb-10 border-b border-border pb-7">
+      <p class="font-mono text-caption-10 uppercase tracking-[1.8px] text-accent">NEIGHBORS &amp; LINKS</p>
+      <h1 class="mt-1.5 font-serif text-title-28 font-medium text-neutral-10">邻里</h1>
+      <p class="mt-2 font-serif text-copy-14 text-neutral-7">
+        散落在互联网各处的独立站点与朋友们。海内存知己，天涯若比邻。
+      </p>
+    </header>
+
+    <!-- Friends Grid -->
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {friends.map((f) => (
+        <a
+          href={f.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="group flex items-start gap-3.5 rounded-xl bg-neutral-2/55 p-4 ring-1 ring-border backdrop-blur-[2px] transition-all duration-200 hover:bg-neutral-2 hover:ring-accent/40"
+        >
+          {f.avatar ? (
+            <img
+              src={f.avatar}
+              alt={f.name}
+              width="44"
+              height="44"
+              loading="lazy"
+              class="size-11 shrink-0 rounded-full object-cover ring-1 ring-border"
+            />
+          ) : (
+            <div class="grid size-11 shrink-0 place-items-center rounded-full bg-accent/12 font-serif text-copy-15 font-medium text-accent">
+              {f.name.slice(0, 1)}
+            </div>
+          )}
+
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center justify-between gap-1">
+              <h2 class="truncate font-serif text-copy-15 font-medium text-neutral-10 transition-colors group-hover:text-accent">
+                {f.name}
+              </h2>
+              <span class="font-mono text-caption-10 text-neutral-5 transition-transform group-hover:translate-x-0.5 group-hover:text-accent">
+                ↗
+              </span>
+            </div>
+            <p class="mt-1 line-clamp-2 text-label-12 leading-relaxed text-neutral-7">
+              {f.description || f.url}
+            </p>
+          </div>
+        </a>
+      ))}
+    </div>
+
+    <!-- Self Site Card + Apply Form -->
+    <section class="mt-14 grid grid-cols-1 gap-6 border-t border-border pt-10 md:grid-cols-[1fr_1.35fr]">
+      <div class="rounded-xl bg-neutral-2/45 p-5 ring-1 ring-border">
+        <h3 class="font-serif text-copy-16 font-medium text-neutral-10">本站友链信息</h3>
+        <div class="mt-3 space-y-2 font-mono text-label-12 text-neutral-7">
+          <div><span class="text-neutral-5">名称：</span>{settings.brand_title}</div>
+          <div><span class="text-neutral-5">地址：</span>{Astro.url.origin}</div>
+          <div><span class="text-neutral-5">简介：</span>留余白以载所思</div>
+        </div>
+        <p class="mt-4 font-serif text-label-12 leading-relaxed text-neutral-6">
+          欢迎内容持续更新的独立个人站交换连接。右侧提交后将在创作台审核点亮。
+        </p>
+      </div>
+
+      <form id="friend-apply-form" class="space-y-3 rounded-xl bg-neutral-2/60 p-5 ring-1 ring-border">
+        <h3 class="font-serif text-copy-16 font-medium text-neutral-10">自助投递友链</h3>
+        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <input
+            type="text"
+            name="name"
+            required
+            placeholder="站点名称 *"
+            class="rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+          />
+          <input
+            type="url"
+            name="url"
+            required
+            placeholder="站点地址 https://... *"
+            class="rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+          />
+        </div>
+        <input
+          type="url"
+          name="avatar"
+          placeholder="头像图片链接 https://...（选填）"
+          class="w-full rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+        />
+        <input
+          type="text"
+          name="description"
+          placeholder="一句话站点简介"
+          class="w-full rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+        />
+        <div class="flex items-center justify-between pt-1">
+          <span id="friend-apply-msg" class="text-label-12 text-neutral-6"></span>
+          <button
+            type="submit"
+            class="rounded-lg bg-accent px-4 py-1.5 font-serif text-copy-13 font-medium text-white hover:opacity-90"
+          >
+            提交申请
+          </button>
+        </div>
+      </form>
+    </section>
+
+    <CommentSection targetKey="friends" heading="邻里茶叙" />
+  </div>
+
+  <script>
+    function bindFriendApply() {
+      const form = document.getElementById('friend-apply-form') as HTMLFormElement | null;
+      if (!form || (form as unknown as { __bound?: boolean }).__bound) return;
+      (form as unknown as { __bound?: boolean }).__bound = true;
+
+      const msg = document.getElementById('friend-apply-msg');
+      form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const fd = new FormData(form);
+        const res = await fetch('/api/friends', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(Object.fromEntries(fd.entries())),
+        });
+        const data = await res.json();
+        if (res.ok) {
+          form.reset();
+          if (msg) {
+            msg.textContent = '已收到友链投递，待主人审核后即可展示 ✓';
+            msg.className = 'text-label-12 text-success';
+          }
+        } else if (msg) {
+          msg.textContent = data.error || '提交失败';
+          msg.className = 'text-label-12 text-error';
+        }
+      });
+    }
+    document.addEventListener('astro:page-load', bindFriendApply);
+  </script>
+</LumenLayout>

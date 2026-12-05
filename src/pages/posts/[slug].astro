@@ -1,0 +1,308 @@
+---
+import LumenLayout from '../../layouts/LumenLayout.astro';
+import CommentSection from '../../components/CommentSection.astro';
+import { db, getVisitorFingerprint, recordPageVisit, renderMarkdownWithToc } from '../../lib/db';
+
+const { slug } = Astro.params;
+
+interface PostRow {
+  id: number;
+  slug: string;
+  title: string;
+  summary: string;
+  category: string;
+  tags: string;
+  content: string;
+  views: number;
+  likes: number;
+  created_at: string;
+  updated_at: string;
+}
+
+const post = db.prepare('SELECT * FROM posts WHERE slug = ?').get(slug || '') as PostRow | undefined;
+
+if (!post) {
+  return Astro.redirect('/posts');
+}
+
+recordPageVisit(Astro.request, Astro.clientAddress);
+db.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').run(post.id);
+const views = post.views + 1;
+
+const { html: htmlContent, toc } = renderMarkdownWithToc(post.content);
+const tags = post.tags ? post.tags.split(',').map((t) => t.trim()).filter(Boolean) : [];
+const charCount = post.content.replace(/\s+/g, '').length;
+const readMins = Math.max(1, Math.ceil(charCount / 380));
+
+const targetKey = `post:${post.slug}`;
+const fp = getVisitorFingerprint(Astro.request, Astro.clientAddress);
+
+const reactionRows = db
+  .prepare('SELECT reaction, COUNT(*) as c FROM reactions WHERE target_key = ? GROUP BY reaction')
+  .all(targetKey) as { reaction: string; c: number }[];
+const myReactions = new Set(
+  (
+    db
+      .prepare('SELECT reaction FROM reactions WHERE target_key = ? AND fingerprint = ?')
+      .all(targetKey, fp) as { reaction: string }[]
+  ).map((r) => r.reaction)
+);
+
+const countsMap: Record<string, number> = {};
+for (const r of reactionRows) countsMap[r.reaction] = r.c;
+
+const reactionsConfig = [
+  { key: 'like', icon: '♥', label: '共鸣', count: post.likes },
+  { key: 'idea', icon: '💡', label: '启发', count: countsMap.idea || 0 },
+  { key: 'tea', icon: '🍵', label: '耐读', count: countsMap.tea || 0 },
+  { key: 'clap', icon: '👏', label: '赞赏', count: countsMap.clap || 0 },
+];
+---
+
+<LumenLayout title={post.title} description={post.summary} activeNav="posts">
+  <!-- Top 2px Terracotta Ink Reading Progress Bar -->
+  <div class="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] bg-transparent">
+    <div
+      id="reading-progress-bar"
+      class="h-full w-0 bg-gradient-to-r from-accent/70 via-accent to-accent transition-[width] duration-100"
+    ></div>
+  </div>
+
+  <div class="relative mx-auto max-w-6xl px-6 pt-10 lg:px-10">
+    <div class="xl:grid xl:grid-cols-[1fr_220px] xl:gap-14">
+      <!-- Main Essay Column -->
+      <article id="essay-article" class="mx-auto w-full max-w-[46rem]">
+        <div class="mb-6">
+          <a href="/posts" class="inline-flex items-center gap-1 font-serif text-label-12 text-neutral-6 transition-colors hover:text-accent">
+            <span>← 返回文稿目录</span>
+          </a>
+        </div>
+
+        <header class="mb-10 border-b border-border pb-8">
+          <div class="mb-3 flex flex-wrap items-center gap-2.5 font-mono text-label-12 text-neutral-6">
+            <span class="rounded bg-neutral-2/80 px-2 py-0.5 font-serif text-label-12 text-neutral-8 ring-1 ring-border">
+              {post.category}
+            </span>
+            <span>{post.created_at}</span>
+            <span>·</span>
+            <span>{charCount} 字 · 约 {readMins} 分钟</span>
+            <span>·</span>
+            <span>{views} 次阅览</span>
+          </div>
+
+          <h1 class="font-serif text-title-28 font-medium leading-snug text-neutral-10 sm:text-display-36">
+            {post.title}
+          </h1>
+
+          {post.summary && (
+            <p class="mt-4 font-serif text-copy-15 text-neutral-7">{post.summary}</p>
+          )}
+
+          {tags.length > 0 && (
+            <div class="mt-4 flex flex-wrap gap-1.5">
+              {tags.map((t) => (
+                <span class="rounded bg-neutral-2/70 px-2 py-0.5 font-mono text-caption-10 text-neutral-7">#{t}</span>
+              ))}
+            </div>
+          )}
+        </header>
+
+        <!-- Compact Mobile/Tablet Collapsible TOC -->
+        {toc.length >= 2 && (
+          <details class="mb-8 rounded-xl bg-neutral-2/55 p-4 ring-1 ring-border xl:hidden">
+            <summary class="cursor-pointer font-serif text-copy-13 font-medium text-neutral-9">
+              本文目次 ({toc.length} 节)
+            </summary>
+            <ul class="mt-3 space-y-2 border-t border-border pt-3 text-copy-13">
+              {toc.map((item) => (
+                <li class={item.level === 3 ? 'pl-4' : ''}>
+                  <a href={`#${item.id}`} class="font-serif text-neutral-7 hover:text-accent">
+                    {item.text}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </details>
+        )}
+
+        <!-- Essay Body -->
+        <div id="essay-prose" class="lumen-prose" set:html={htmlContent} />
+
+        <!-- 4-Mood Lumen Ink Resonance Stamps (Anti-Spam Toggleable) -->
+        <div class="mt-14 rounded-2xl bg-neutral-2/45 px-5 py-7 text-center ring-1 ring-border">
+          <p class="font-serif text-copy-13 italic text-neutral-7">若此文于你有所触动，不妨留下一枚印记（再次点击可取消）</p>
+          <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            {reactionsConfig.map((r) => {
+              const isLit = myReactions.has(r.key);
+              return (
+                <button
+                  type="button"
+                  data-post-id={post.id}
+                  data-target-key={targetKey}
+                  data-reaction={r.key}
+                  class:list={[
+                    'post-reaction-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-copy-13 transition-all',
+                    isLit
+                      ? 'bg-accent/14 font-medium text-accent ring-1 ring-accent'
+                      : 'bg-paper/90 text-neutral-8 ring-1 ring-border hover:text-accent hover:ring-accent/50',
+                  ]}
+                >
+                  <span>{r.icon}</span>
+                  <span class="font-serif">{r.label}</span>
+                  <span class="r-count font-mono text-label-12 opacity-80">{r.count}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <CommentSection targetKey={targetKey} heading="文末回响" />
+      </article>
+
+      <!-- Desktop Floating Right-Hand Paper TOC -->
+      {toc.length > 0 && (
+        <aside class="hidden xl:block">
+          <div class="sticky top-24 border-l border-hair pl-5">
+            <p class="font-serif text-caption-10 uppercase tracking-[2px] text-neutral-5">CONTENTS</p>
+            <h2 class="mt-1 font-serif text-copy-14 tracking-[1.5px] text-neutral-8">目次</h2>
+            <nav aria-label="文章目录" class="mt-4 space-y-2.5">
+              {toc.map((item) => (
+                <a
+                  href={`#${item.id}`}
+                  data-toc-link={item.id}
+                  class:list={[
+                    'toc-item block font-serif text-label-12 leading-snug text-neutral-6 transition-colors hover:text-neutral-10',
+                    item.level === 3 ? 'pl-3 text-[11.5px]' : '',
+                  ]}
+                >
+                  {item.text}
+                </a>
+              ))}
+            </nav>
+
+            <button
+              type="button"
+              id="scroll-top-btn"
+              class="mt-8 inline-flex items-center gap-1 font-serif text-caption-10 text-neutral-5 transition-colors hover:text-accent"
+            >
+              <span>↑ 回到卷首</span>
+            </button>
+          </div>
+        </aside>
+      )}
+    </div>
+  </div>
+
+  <script>
+    function bindEssayEnhancements() {
+      // 1. Reading progress bar
+      const bar = document.getElementById('reading-progress-bar');
+      const article = document.getElementById('essay-prose');
+      const updateProgress = () => {
+        if (!bar || !article) return;
+        const rect = article.getBoundingClientRect();
+        const total = Math.max(1, article.offsetHeight - window.innerHeight * 0.55);
+        const scrolled = Math.min(total, Math.max(0, -rect.top + window.innerHeight * 0.2));
+        bar.style.width = `${Math.round((scrolled / total) * 100)}%`;
+      };
+      window.addEventListener('scroll', updateProgress, { passive: true });
+      updateProgress();
+
+      // 2. Scroll to top button
+      document.getElementById('scroll-top-btn')?.addEventListener('click', () => {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      });
+
+      // 3. One-click Code Block Copy button injection
+      document.querySelectorAll('#essay-prose pre').forEach((pre) => {
+        if (pre.parentElement?.classList.contains('code-block-wrap')) return;
+        const wrapper = document.createElement('div');
+        wrapper.className = 'code-block-wrap group relative my-5';
+        pre.parentNode?.insertBefore(wrapper, pre);
+        wrapper.appendChild(pre);
+        (pre as HTMLElement).style.marginTop = '0';
+
+        const copyBtn = document.createElement('button');
+        copyBtn.type = 'button';
+        copyBtn.textContent = '复制';
+        copyBtn.className =
+          'absolute top-2.5 right-2.5 rounded-md bg-paper/90 px-2.5 py-1 font-mono text-[11px] text-neutral-7 opacity-0 ring-1 ring-border backdrop-blur-sm transition-all group-hover:opacity-100 hover:text-accent';
+        copyBtn.addEventListener('click', async () => {
+          const code = pre.querySelector('code')?.textContent || pre.textContent || '';
+          try {
+            await navigator.clipboard.writeText(code);
+            copyBtn.textContent = '已复制 ✓';
+            copyBtn.classList.add('text-accent');
+            setTimeout(() => {
+              copyBtn.textContent = '复制';
+              copyBtn.classList.remove('text-accent');
+            }, 1500);
+          } catch {
+            copyBtn.textContent = '失败';
+          }
+        });
+        wrapper.appendChild(copyBtn);
+      });
+
+      // 4. TOC ScrollSpy
+      const tocLinks = document.querySelectorAll('.toc-item');
+      if (tocLinks.length > 0) {
+        const headings = Array.from(document.querySelectorAll('#essay-prose h2[id], #essay-prose h3[id]'));
+        const onScrollSpy = () => {
+          let activeId = headings[0]?.id || '';
+          for (const h of headings) {
+            if (h.getBoundingClientRect().top <= 130) {
+              activeId = h.id;
+            }
+          }
+          tocLinks.forEach((link) => {
+            const isMatch = link.getAttribute('data-toc-link') === activeId;
+            link.classList.toggle('text-accent', isMatch);
+            link.classList.toggle('font-medium', isMatch);
+            link.classList.toggle('text-neutral-6', !isMatch);
+          });
+        };
+        window.addEventListener('scroll', onScrollSpy, { passive: true });
+        onScrollSpy();
+      }
+
+      // 5. 4-Mood Toggleable Reactions
+      document.querySelectorAll('.post-reaction-btn').forEach((btn) => {
+        if ((btn as unknown as { __bound?: boolean }).__bound) return;
+        (btn as unknown as { __bound?: boolean }).__bound = true;
+
+        btn.addEventListener('click', async () => {
+          const id = Number(btn.getAttribute('data-post-id'));
+          const targetKey = btn.getAttribute('data-target-key') || '';
+          const reaction = btn.getAttribute('data-reaction') || 'like';
+          const countEl = btn.querySelector('.r-count');
+
+          const res = await fetch('/api/like', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              type: reaction === 'like' ? 'post' : 'reaction',
+              id,
+              target_key: targetKey,
+              reaction,
+            }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const val = reaction === 'like' ? data.likes : data.reactionCount;
+            if (countEl) countEl.textContent = String(val);
+            if (data.active) {
+              btn.classList.add('bg-accent/14', 'font-medium', 'text-accent', 'ring-accent');
+              btn.classList.remove('bg-paper/90', 'text-neutral-8', 'ring-border');
+            } else {
+              btn.classList.remove('bg-accent/14', 'font-medium', 'text-accent', 'ring-accent');
+              btn.classList.add('bg-paper/90', 'text-neutral-8', 'ring-border');
+            }
+          }
+        });
+      });
+    }
+
+    document.addEventListener('astro:page-load', bindEssayEnhancements);
+  </script>
+</LumenLayout>

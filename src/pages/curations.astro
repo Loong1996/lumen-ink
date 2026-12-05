@@ -1,0 +1,121 @@
+---
+import LumenLayout from '../layouts/LumenLayout.astro';
+import { db, recordPageVisit } from '../lib/db';
+
+recordPageVisit(Astro.request, Astro.clientAddress);
+const kindFilter = Astro.url.searchParams.get('kind') || '';
+
+interface CurationRow {
+  id: number;
+  kind: string;
+  title: string;
+  creator: string;
+  status: string;
+  rating: number;
+  comment: string;
+  link: string;
+  cover_url: string;
+  created_at: string;
+}
+
+const items = (
+  kindFilter
+    ? db.prepare('SELECT * FROM curations WHERE kind = ? ORDER BY id DESC').all(kindFilter)
+    : db.prepare('SELECT * FROM curations ORDER BY id DESC').all()
+) as CurationRow[];
+
+const tabs = [
+  { key: '', label: '全部拾遗' },
+  { key: 'book', label: '书籍阅读' },
+  { key: 'screen', label: '观影剧集' },
+  { key: 'music', label: '常听唱片' },
+  { key: 'gear', label: '好物与装备' },
+];
+
+const kindLabels: Record<string, string> = {
+  book: '书籍',
+  screen: '光影',
+  music: '音乐',
+  gear: '器物',
+};
+---
+
+<LumenLayout title="拾遗 · 书影音与好物装备" activeNav="curations">
+  <div class="mx-auto max-w-5xl px-6 pt-12 lg:px-10">
+    <header class="mb-10 border-b border-border pb-7">
+      <p class="font-mono text-caption-10 uppercase tracking-[1.8px] text-accent">CURATIONS &amp; USES</p>
+      <h1 class="mt-1.5 font-serif text-title-28 font-medium text-neutral-10">拾遗 · 书影音与器物</h1>
+      <p class="mt-2 font-serif text-copy-14 text-neutral-7">
+        读过的书、打动过我的光影旋律，以及日常顺手的生产力硬件与软件装备。
+      </p>
+
+      <div class="mt-5 flex flex-wrap gap-2">
+        {tabs.map((t) => (
+          <a
+            href={t.key ? `/curations?kind=${t.key}` : '/curations'}
+            class:list={[
+              'rounded-md px-3 py-1 font-serif text-label-12 transition-colors',
+              kindFilter === t.key
+                ? 'bg-accent font-medium text-white'
+                : 'bg-neutral-2/80 text-neutral-7 ring-1 ring-border hover:text-neutral-10',
+            ]}
+          >
+            {t.label}
+          </a>
+        ))}
+      </div>
+    </header>
+
+    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+      {items.map((it) => (
+        <article class="flex gap-4 rounded-xl bg-neutral-2/55 p-5 ring-1 ring-border backdrop-blur-[2px] transition-colors hover:bg-neutral-2">
+          {it.cover_url && (
+            <img
+              src={it.cover_url}
+              alt={it.title}
+              loading="lazy"
+              class="h-26 w-20 shrink-0 rounded-lg object-cover ring-1 ring-border"
+            />
+          )}
+
+          <div class="flex min-w-0 flex-1 flex-col justify-between">
+            <div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <span class="rounded bg-paper px-1.5 py-0.5 font-serif text-caption-10 text-neutral-7 ring-1 ring-border">
+                    {kindLabels[it.kind] || '拾遗'}
+                  </span>
+                  <span class="rounded bg-accent/10 px-1.5 py-0.5 font-serif text-caption-10 text-accent">
+                    {it.status}
+                  </span>
+                </div>
+                <span class="font-mono text-caption-10 tracking-widest text-accent" title={`${it.rating}/5`}>
+                  {'●'.repeat(it.rating)}{'○'.repeat(Math.max(0, 5 - it.rating))}
+                </span>
+              </div>
+
+              <h2 class="mt-2.5 font-serif text-copy-16 font-medium text-neutral-10">
+                {it.link ? (
+                  <a href={it.link} target="_blank" rel="noopener noreferrer" class="hover:text-accent">
+                    {it.title} ↗
+                  </a>
+                ) : (
+                  it.title
+                )}
+              </h2>
+              {it.creator && (
+                <div class="mt-0.5 font-serif text-label-12 text-neutral-6">{it.creator}</div>
+              )}
+
+              {it.comment && (
+                <p class="mt-2.5 text-copy-13 leading-relaxed text-neutral-8">{it.comment}</p>
+              )}
+            </div>
+
+            <div class="mt-3 font-mono text-caption-10 text-neutral-5">{it.created_at}</div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+</LumenLayout>

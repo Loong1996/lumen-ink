@@ -1,0 +1,135 @@
+---
+import LumenLayout from '../layouts/LumenLayout.astro';
+import { db, getVisitorFingerprint, recordPageVisit } from '../lib/db';
+
+recordPageVisit(Astro.request, Astro.clientAddress);
+const kindFilter = Astro.url.searchParams.get('kind') || '';
+const fp = getVisitorFingerprint(Astro.request, Astro.clientAddress);
+const likedNotes = new Set(
+  (
+    db
+      .prepare("SELECT target_key FROM reactions WHERE fingerprint = ? AND target_key LIKE 'note:%'")
+      .all(fp) as { target_key: string }[]
+  ).map((r) => r.target_key)
+);
+
+interface NoteRow {
+  id: number;
+  kind: string;
+  title: string;
+  mood: string;
+  weather: string;
+  location: string;
+  content: string;
+  likes: number;
+  created_at: string;
+}
+
+const notes = (
+  kindFilter
+    ? db.prepare('SELECT * FROM notes WHERE kind = ? ORDER BY id DESC').all(kindFilter)
+    : db.prepare('SELECT * FROM notes ORDER BY id DESC').all()
+) as NoteRow[];
+---
+
+<LumenLayout title="手记与思考" activeNav="notes">
+  <div class="mx-auto max-w-2xl px-6 pt-12 lg:px-8">
+    <header class="mb-8 border-b border-border pb-7">
+      <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">NOTES &amp; THINKING</p>
+      <h1 class="mt-1.5 font-serif text-title-28 font-medium text-neutral-10">手记与思考</h1>
+      <p class="mt-2 text-copy-14 text-neutral-7">不成体系的吉光片羽、日常状态与阅读摘录。</p>
+
+      <div class="mt-5 flex gap-2">
+        {[
+          { key: '', label: '全部记录' },
+          { key: 'note', label: '生活手记' },
+          { key: 'thinking', label: '片刻思考' },
+        ].map((tab) => (
+          <a
+            href={tab.key ? `/notes?kind=${tab.key}` : '/notes'}
+            class:list={[
+              'rounded-md px-3 py-1 text-label-12 transition-colors',
+              kindFilter === tab.key
+                ? 'bg-accent font-medium text-white'
+                : 'bg-neutral-2 text-neutral-7 ring-1 ring-border hover:text-neutral-10',
+            ]}
+          >
+            {tab.label}
+          </a>
+        ))}
+      </div>
+    </header>
+
+    <div class="relative space-y-6 before:absolute before:top-2 before:bottom-2 before:left-[11px] before:w-px before:bg-border">
+      {notes.map((n) => (
+        <article class="relative pl-9">
+          <span
+            aria-hidden="true"
+            class="absolute top-2 left-[7px] size-[9px] rounded-full bg-paper ring-2 ring-accent"
+          />
+
+          <div class="rounded-xl bg-neutral-2/65 p-5 ring-1 ring-border">
+            <div class="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-label-12 text-neutral-6">
+              <div class="flex flex-wrap items-center gap-2">
+                <span class="rounded bg-paper px-2 py-0.5 font-mono text-caption-10 text-neutral-8 ring-1 ring-border">
+                  {n.kind === 'thinking' ? '思考' : '手记'}
+                </span>
+                {n.mood && <span>心情：{n.mood}</span>}
+                {n.weather && <span>· {n.weather}</span>}
+                {n.location && <span>· 📍 {n.location}</span>}
+              </div>
+              <time class="font-mono text-label-12">{n.created_at}</time>
+            </div>
+
+            {n.title && (
+              <h2 class="mb-1.5 font-serif text-title-20 font-medium text-neutral-10">{n.title}</h2>
+            )}
+            <p class="whitespace-pre-line text-copy-15 leading-relaxed text-neutral-9">{n.content}</p>
+
+            <div class="mt-4 flex justify-end">
+              <button
+                type="button"
+                data-note-id={n.id}
+                class:list={[
+                  'note-like-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-label-12 ring-1 transition-colors',
+                  likedNotes.has(`note:${n.id}`)
+                    ? 'bg-accent/14 font-medium text-accent ring-accent'
+                    : 'bg-paper text-neutral-7 ring-border hover:text-accent hover:ring-accent/40',
+                ]}
+              >
+                <span>♥</span>
+                <span class="cnt">{n.likes}</span>
+              </button>
+            </div>
+          </div>
+        </article>
+      ))}
+    </div>
+  </div>
+
+  <script>
+    function bindNoteLikes() {
+      document.querySelectorAll('.note-like-btn').forEach((btn) => {
+        if ((btn as unknown as { __bound?: boolean }).__bound) return;
+        (btn as unknown as { __bound?: boolean }).__bound = true;
+        btn.addEventListener('click', async () => {
+          const id = Number(btn.getAttribute('data-note-id'));
+          const res = await fetch('/api/like', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ type: 'note', id }),
+          });
+          if (res.ok) {
+            const data = await res.json();
+            const c = btn.querySelector('.cnt');
+            if (c) c.textContent = String(data.likes);
+            btn.classList.toggle('bg-accent/14', Boolean(data.active));
+            btn.classList.toggle('text-accent', Boolean(data.active));
+            btn.classList.toggle('ring-accent', Boolean(data.active));
+          }
+        });
+      });
+    }
+    document.addEventListener('astro:page-load', bindNoteLikes);
+  </script>
+</LumenLayout>

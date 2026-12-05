@@ -1,0 +1,101 @@
+---
+import LumenLayout from '../../layouts/LumenLayout.astro';
+import { db, recordPageVisit } from '../../lib/db';
+
+recordPageVisit(Astro.request, Astro.clientAddress);
+const selectedCat = Astro.url.searchParams.get('category') || '';
+
+interface PostItem {
+  id: number;
+  slug: string;
+  title: string;
+  summary: string;
+  category: string;
+  tags: string;
+  views: number;
+  likes: number;
+  pinned: number;
+  created_at: string;
+}
+
+const allCategories = (
+  db.prepare('SELECT DISTINCT category FROM posts ORDER BY category ASC').all() as { category: string }[]
+).map((r) => r.category);
+
+const posts = (
+  selectedCat
+    ? db
+        .prepare('SELECT * FROM posts WHERE category = ? ORDER BY pinned DESC, id DESC')
+        .all(selectedCat)
+    : db.prepare('SELECT * FROM posts ORDER BY pinned DESC, id DESC').all()
+) as PostItem[];
+---
+
+<LumenLayout title="文稿" activeNav="posts">
+  <div class="mx-auto max-w-3xl px-6 pt-12 lg:px-10">
+    <header class="mb-8 border-b border-border pb-7">
+      <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">ESSAYS &amp; ARCHIVE</p>
+      <h1 class="mt-1.5 font-serif text-title-28 font-medium text-neutral-10">文稿</h1>
+      <p class="mt-2 text-copy-14 text-neutral-7">记录长篇技术复盘、系统架构思考与完整推演。</p>
+
+      {allCategories.length > 0 && (
+        <div class="mt-5 flex flex-wrap gap-2">
+          <a
+            href="/posts"
+            class:list={[
+              'rounded-md px-2.5 py-1 text-label-12 transition-colors',
+              !selectedCat
+                ? 'bg-accent font-medium text-white'
+                : 'bg-neutral-2 text-neutral-7 ring-1 ring-border hover:text-neutral-10',
+            ]}
+          >
+            全部 ({posts.length})
+          </a>
+          {allCategories.map((cat) => (
+            <a
+              href={`/posts?category=${encodeURIComponent(cat)}`}
+              class:list={[
+                'rounded-md px-2.5 py-1 text-label-12 transition-colors',
+                selectedCat === cat
+                  ? 'bg-accent font-medium text-white'
+                  : 'bg-neutral-2 text-neutral-7 ring-1 ring-border hover:text-neutral-10',
+              ]}
+            >
+              {cat}
+            </a>
+          ))}
+        </div>
+      )}
+    </header>
+
+    <div class="divide-y divide-border">
+      {posts.map((post) => (
+        <a
+          href={`/posts/${post.slug}`}
+          class="group grid grid-cols-1 gap-2 px-3 py-5 transition-colors hover:bg-neutral-2/70 sm:grid-cols-[1fr_auto] sm:gap-x-8"
+        >
+          <div class="flex flex-wrap items-center gap-2">
+            {post.pinned === 1 && (
+              <span class="rounded bg-accent/12 px-1.5 py-0.5 font-mono text-caption-10 text-accent">
+                置顶
+              </span>
+            )}
+            <span class="rounded bg-neutral-2 px-1.5 py-0.5 text-caption-10 text-neutral-7 ring-1 ring-border">
+              {post.category}
+            </span>
+            <h2 class="font-serif text-copy-16 font-normal text-neutral-10 transition-colors group-hover:text-accent">
+              {post.title}
+            </h2>
+          </div>
+
+          <div class="font-mono text-label-12 text-neutral-6 sm:row-span-2 sm:self-start sm:text-right">
+            <div>{post.created_at.slice(0, 10)}</div>
+            <div class="mt-0.5 text-caption-10 text-neutral-6">{post.views} 阅读 · {post.likes} 共鸣</div>
+          </div>
+
+          <p class="text-copy-13 text-neutral-7 sm:col-start-1">{post.summary}</p>
+        </a>
+      ))}
+    </div>
+  </div>
+</LumenLayout>

@@ -1,0 +1,52 @@
+---
+import LumenLayout from '../layouts/LumenLayout.astro';
+import CommentSection from '../components/CommentSection.astro';
+import { getSettings, getSiteStats, recordPageVisit, renderMarkdown } from '../lib/db';
+
+recordPageVisit(Astro.request, Astro.clientAddress);
+const settings = getSettings();
+const stats = getSiteStats();
+const aboutHtml = renderMarkdown(settings.about_markdown);
+---
+
+<LumenLayout title="关于与留言" activeNav="about">
+  <div class="mx-auto max-w-[46rem] px-6 pt-12 lg:px-8">
+    <header class="mb-10 flex flex-col items-start justify-between gap-6 border-b border-border pb-8 sm:flex-row sm:items-center">
+      <div>
+        <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">ABOUT &amp; GUESTBOOK</p>
+        <h1 class="mt-1.5 font-serif text-title-28 font-medium text-neutral-10">关于 {settings.owner_name}</h1>
+        <p class="mt-2 text-copy-14 text-neutral-7">
+          当前状态：{settings.status_emoji} {settings.status_text}
+        </p>
+      </div>
+      <img
+        src={settings.avatar_url}
+        alt={settings.owner_name}
+        width="76"
+        height="76"
+        class="size-19 shrink-0 rounded-full object-cover ring-2 ring-border"
+      />
+    </header>
+
+    <!-- Lumen Ink Stat Grid (UV / PV / Online / Writing) -->
+    <div class="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {[
+        { label: '独立访客 (UV)', val: `${stats.uniqueVisitors} 人` },
+        { label: '总计阅览 (PV)', val: `${stats.totalViews} 次` },
+        { label: '累计书写', val: `${stats.wanWords} 万字` },
+        { label: '当前在线', val: `${stats.onlineNow} 人` },
+      ].map((s) => (
+        <div class="rounded-xl bg-neutral-2/60 p-4 ring-1 ring-border">
+          <div class="font-serif text-label-12 text-neutral-6">{s.label}</div>
+          <div class="mt-1 font-mono text-title-20 font-medium text-neutral-10">{s.val}</div>
+        </div>
+      ))}
+    </div>
+
+    <div class="lumen-prose" set:html={aboutHtml} />
+
+    <div id="guestbook">
+      <CommentSection targetKey="guestbook" heading="访客留言板" />
+    </div>
+  </div>
+</LumenLayout>

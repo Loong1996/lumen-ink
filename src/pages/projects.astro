@@ -1,0 +1,94 @@
+---
+import LumenLayout from '../layouts/LumenLayout.astro';
+import { db, recordPageVisit } from '../lib/db';
+
+recordPageVisit(Astro.request, Astro.clientAddress);
+
+interface ProjectRow {
+  id: number;
+  name: string;
+  tagline: string;
+  description: string;
+  status: string;
+  tech_stack: string;
+  demo_url: string;
+  repo_url: string;
+  created_at: string;
+}
+
+const projects = db
+  .prepare('SELECT * FROM projects ORDER BY sort_order ASC, id DESC')
+  .all() as ProjectRow[];
+
+const statusLabels: Record<string, { text: string; cls: string }> = {
+  running: { text: '进行中 · RUNNING', cls: 'text-success border-success/30 bg-success/10' },
+  experiment: { text: '公开实验 · LAB', cls: 'text-accent border-accent/30 bg-accent/10' },
+  shipped: { text: '已交付 · SHIPPED', cls: 'text-info border-info/30 bg-info/10' },
+};
+---
+
+<LumenLayout title="项目与公开实验室" activeNav="projects">
+  <div class="mx-auto max-w-5xl px-6 pt-12 lg:px-10">
+    <header class="mb-10 border-b border-border pb-7">
+      <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">PROJECTS &amp; PUBLIC LAB</p>
+      <h1 class="mt-1.5 font-serif text-title-28 font-medium text-neutral-10">项目与实验室</h1>
+      <p class="mt-2 text-copy-14 text-neutral-7">长期维护的独立作品、开源工具与正在验证的 AI 原型实验。</p>
+    </header>
+
+    <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+      {projects.map((p) => {
+        const st = statusLabels[p.status] || statusLabels.running;
+        const stacks = p.tech_stack ? p.tech_stack.split(',').map((s) => s.trim()).filter(Boolean) : [];
+        return (
+          <article class="flex flex-col justify-between rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border transition-colors hover:bg-neutral-2">
+            <div>
+              <div class="flex items-center justify-between gap-3">
+                <span class={`rounded-full border px-2.5 py-0.5 font-mono text-caption-10 ${st.cls}`}>
+                  {st.text}
+                </span>
+                <span class="font-mono text-label-12 text-neutral-6">{p.created_at}</span>
+              </div>
+
+              <h2 class="mt-4 font-serif text-title-20 font-medium text-neutral-10">{p.name}</h2>
+              <p class="mt-1 text-copy-13 font-medium text-neutral-8">{p.tagline}</p>
+              <p class="mt-3 text-copy-14 text-neutral-7">{p.description}</p>
+            </div>
+
+            <div class="mt-6 border-t border-border pt-4">
+              {stacks.length > 0 && (
+                <div class="mb-4 flex flex-wrap gap-1.5">
+                  {stacks.map((s) => (
+                    <span class="rounded bg-paper px-2 py-0.5 font-mono text-caption-10 text-neutral-7 ring-1 ring-border">
+                      {s}
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div class="flex items-center gap-3 text-label-12">
+                {p.demo_url && p.demo_url !== '#' && (
+                  <a
+                    href={p.demo_url}
+                    class="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 font-medium text-white transition-opacity hover:opacity-90"
+                  >
+                    <span>访问预览 ↗</span>
+                  </a>
+                )}
+                {p.repo_url && (
+                  <a
+                    href={p.repo_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    class="inline-flex items-center gap-1 rounded-md bg-paper px-3 py-1.5 text-neutral-9 ring-1 ring-border transition-colors hover:bg-neutral-3"
+                  >
+                    <span>源码仓库</span>
+                  </a>
+                )}
+              </div>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+  </div>
+</LumenLayout>

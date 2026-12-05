@@ -13,7 +13,7 @@ const likedNotes = new Set(
   ).map((r) => r.target_key)
 );
 
-interface NoteRow {
+type NoteRow = {
   id: number;
   kind: string;
   title: string;

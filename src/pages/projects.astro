@@ -4,7 +4,7 @@ import { db, recordPageVisit } from '../lib/db';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 
-interface ProjectRow {
+type ProjectRow = {
   id: number;
   name: string;
   tagline: string;

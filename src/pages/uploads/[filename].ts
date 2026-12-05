@@ -9,14 +9,19 @@ const EXT_TO_MIME: Record<string, string> = {
   '.jpeg': 'image/jpeg',
   '.webp': 'image/webp',
   '.gif': 'image/gif',
-  '.svg': 'image/svg+xml',
 };
 
 export const GET: APIRoute = ({ params }) => {
   const raw = params.filename || '';
   const safeName = path.basename(raw);
-  if (!safeName || safeName !== raw) {
+  if (!safeName || safeName !== raw || !/^[a-zA-Z0-9._-]+$/.test(safeName)) {
     return new Response('Invalid filename', { status: 400 });
+  }
+
+  const ext = path.extname(safeName).toLowerCase();
+  const mime = EXT_TO_MIME[ext];
+  if (!mime) {
+    return new Response('Unsupported media type', { status: 403 });
   }
 
   const fullPath = path.join(UPLOADS_DIR, safeName);
@@ -24,13 +29,13 @@ export const GET: APIRoute = ({ params }) => {
     return new Response('Not found', { status: 404 });
   }
 
-  const ext = path.extname(safeName).toLowerCase();
-  const mime = EXT_TO_MIME[ext] || 'application/octet-stream';
   const data = fs.readFileSync(fullPath);
 
   return new Response(data, {
     headers: {
       'Content-Type': mime,
+      'X-Content-Type-Options': 'nosniff',
+      'Content-Security-Policy': "default-src 'none'; sandbox",
       'Cache-Control': 'public, max-age=31536000, immutable',
     },
   });

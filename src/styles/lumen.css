@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..600;1,400..500&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600&family=Outfit:ital,wght@0,200..700;1,300..600&display=swap');
 @import "tailwindcss";
 
 /*
@@ -11,7 +10,7 @@
 :root[data-theme="light"] {
   --color-root-bg: #fefdfa;
   --surface-paper: #fefdfa;
-  --color-accent: var(--custom-accent-light, #af5744);
+  --lumen-accent: var(--custom-accent-light, #af5744);
 
   --n-1: #f9f8f5;
   --n-2: #f2f0eb;
@@ -33,7 +32,7 @@ html.dark,
 :root[data-theme="dark"] {
   --color-root-bg: #1c1c1e;
   --surface-paper: #232326;
-  --color-accent: var(--custom-accent-dark, #e39382);
+  --lumen-accent: var(--custom-accent-dark, #e39382);
 
   --n-1: #161618;
   --n-2: #242427;
@@ -54,7 +53,7 @@ html.dark,
 @theme inline {
   --color-paper: var(--color-root-bg);
   --color-surface: var(--surface-paper);
-  --color-accent: var(--color-accent);
+  --color-accent: var(--lumen-accent);
   --color-border: var(--surface-border);
   --color-hair: var(--surface-hair);
 
@@ -128,7 +127,7 @@ body {
 }
 
 ::selection {
-  background-color: color-mix(in srgb, var(--color-accent) 20%, transparent);
+  background-color: color-mix(in srgb, var(--lumen-accent) 20%, transparent);
   color: var(--n-10);
 }
 
@@ -180,20 +179,20 @@ body {
   font-weight: 500;
   padding: 0.36em 0.8em;
   border-radius: 999px;
-  color: var(--color-accent);
-  border: 1px solid color-mix(in srgb, var(--color-accent) 26%, transparent);
+  color: var(--lumen-accent);
+  border: 1px solid color-mix(in srgb, var(--lumen-accent) 26%, transparent);
   background-image:
     linear-gradient(
       135deg,
-      color-mix(in srgb, var(--color-accent) 7%, transparent),
-      color-mix(in srgb, var(--color-accent) 13%, transparent),
-      color-mix(in srgb, var(--color-accent) 6%, transparent)
+      color-mix(in srgb, var(--lumen-accent) 7%, transparent),
+      color-mix(in srgb, var(--lumen-accent) 13%, transparent),
+      color-mix(in srgb, var(--lumen-accent) 6%, transparent)
     ),
     linear-gradient(
       115deg,
       transparent 42%,
       color-mix(in srgb, #ffffff 30%, transparent) 48%,
-      color-mix(in srgb, var(--color-accent) 30%, transparent) 50%,
+      color-mix(in srgb, var(--lumen-accent) 30%, transparent) 50%,
       color-mix(in srgb, #ffffff 20%, transparent) 52%,
       transparent 58%
     );
@@ -202,7 +201,7 @@ body {
   animation: aiShimmerLoop 4.8s cubic-bezier(0.4, 0, 0.2, 1) infinite;
   box-shadow:
     inset 0 1px 0 color-mix(in srgb, #ffffff 20%, transparent),
-    0 0 16px color-mix(in srgb, var(--color-accent) 8%, transparent);
+    0 0 16px color-mix(in srgb, var(--lumen-accent) 8%, transparent);
   vertical-align: middle;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -211,7 +210,7 @@ body {
 
 .lumen-twinkle {
   display: inline-block;
-  color: var(--color-accent);
+  color: var(--lumen-accent);
   font-size: 0.72em;
   vertical-align: middle;
   animation: aiTwinkle 2.4s ease-in-out infinite;
@@ -221,11 +220,11 @@ body {
   display: inline-block;
   width: 1.8px;
   height: 0.86em;
-  background-color: var(--color-accent);
+  background-color: var(--lumen-accent);
   margin-left: 6px;
   vertical-align: middle;
   border-radius: 999px;
-  box-shadow: 0 0 12px var(--color-accent);
+  box-shadow: 0 0 12px var(--lumen-accent);
   animation: blink 1.2s linear infinite;
 }
 
@@ -260,13 +259,13 @@ body {
 .lumen-prose p { color: var(--n-9); }
 .lumen-prose strong { font-weight: 500; color: var(--n-10); }
 .lumen-prose a {
-  color: var(--color-accent);
+  color: var(--lumen-accent);
   text-decoration: underline;
   text-underline-offset: 4px;
-  text-decoration-color: color-mix(in srgb, var(--color-accent) 45%, transparent);
+  text-decoration-color: color-mix(in srgb, var(--lumen-accent) 45%, transparent);
 }
 .lumen-prose blockquote {
-  border-left: 2px solid var(--color-accent);
+  border-left: 2px solid var(--lumen-accent);
   padding: 0.25em 0 0.25em 1.2em;
   color: var(--n-7);
   font-family: var(--font-serif);
@@ -301,4 +300,16 @@ body {
   background: transparent;
   border: none;
   padding: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .lumen-reveal,
+  .lumen-shimmer-pill,
+  .lumen-twinkle,
+  .lumen-cursor {
+    animation: none !important;
+  }
 }

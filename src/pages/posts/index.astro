@@ -5,7 +5,7 @@ import { db, recordPageVisit } from '../../lib/db';
 recordPageVisit(Astro.request, Astro.clientAddress);
 const selectedCat = Astro.url.searchParams.get('category') || '';
 
-interface PostItem {
+type PostItem = {
   id: number;
   slug: string;
   title: string;

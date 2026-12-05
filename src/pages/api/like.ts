@@ -1,8 +1,9 @@
 import type { APIRoute } from 'astro';
-import { db, getVisitorFingerprint } from '../../lib/db';
+import { db, getVisitorFingerprint, isValidTargetKey } from '../../lib/db';
+import { PayloadTooLargeError, readBoundedJson } from '../../lib/http';
 
 export const GET: APIRoute = ({ url, request, clientAddress }) => {
-  const targetKey = (url.searchParams.get('target_key') || '').trim();
+  const targetKey = (url.searchParams.get('target_key') || '').trim().slice(0, 120);
   if (!targetKey) {
     return Response.json({ counts: {}, active: [] });
   }
@@ -27,77 +28,100 @@ export const GET: APIRoute = ({ url, request, clientAddress }) => {
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
   try {
-    const body = await request.json();
-    const fp = getVisitorFingerprint(request, clientAddress);
-    const { type, id, target_key, reaction = 'like' } = body as {
+    const body = await readBoundedJson<{
       type?: string;
       id?: number;
       target_key?: string;
       reaction?: string;
-    };
+    }>(request, 8 * 1024);
 
-    const safeReaction = ['like', 'idea', 'tea', 'clap'].includes(reaction) ? reaction : 'like';
-    const computedKey = target_key || (type && id ? `${type}:${id}` : '');
-    if (!computedKey) {
-      return Response.json({ error: '参数无效' }, { status: 400 });
+    const fp = getVisitorFingerprint(request, clientAddress);
+    const type = body.type ? String(body.type) : undefined;
+    const numericId = body.id !== undefined ? Number(body.id) : undefined;
+    const safeId = numericId !== undefined && Number.isInteger(numericId) && numericId > 0 ? numericId : undefined;
+    const safeReaction = ['like', 'idea', 'tea', 'clap'].includes(String(body.reaction || 'like'))
+      ? String(body.reaction || 'like')
+      : 'like';
+
+    const computedKey = String(body.target_key || (type && safeId ? `${type}:${safeId}` : '')).trim();
+    if (!computedKey || !isValidTargetKey(computedKey, 'reaction')) {
+      return Response.json({ error: '互动目标不存在或参数无效' }, { status: 400 });
     }
-
-    const existing = db
-      .prepare('SELECT 1 FROM reactions WHERE target_key = ? AND fingerprint = ? AND reaction = ?')
-      .get(computedKey, fp, safeReaction);
 
     let delta = 0;
     let active = false;
-    if (existing) {
-      db.prepare('DELETE FROM reactions WHERE target_key = ? AND fingerprint = ? AND reaction = ?').run(
-        computedKey,
-        fp,
-        safeReaction
-      );
-      delta = -1;
-      active = false;
-    } else {
-      db.prepare('INSERT INTO reactions (target_key, fingerprint, reaction, created_at) VALUES (?, ?, ?, ?)').run(
-        computedKey,
-        fp,
-        safeReaction,
-        Date.now()
-      );
-      delta = 1;
-      active = true;
-    }
+    let totalLikes = 0;
+    let reactionCount = 0;
 
-    if (type === 'post' && id) {
-      db.prepare('UPDATE posts SET likes = MAX(0, likes + ?) WHERE id = ?').run(delta, id);
-      const row = db.prepare('SELECT likes FROM posts WHERE id = ?').get(id) as { likes: number } | undefined;
-      const reactionCount = (
+    db.exec('BEGIN IMMEDIATE');
+    try {
+      const existing = db
+        .prepare('SELECT 1 FROM reactions WHERE target_key = ? AND fingerprint = ? AND reaction = ?')
+        .get(computedKey, fp, safeReaction);
+
+      if (existing) {
+        db.prepare('DELETE FROM reactions WHERE target_key = ? AND fingerprint = ? AND reaction = ?').run(
+          computedKey,
+          fp,
+          safeReaction
+        );
+        delta = -1;
+        active = false;
+      } else {
+        db.prepare('INSERT INTO reactions (target_key, fingerprint, reaction, created_at) VALUES (?, ?, ?, ?)').run(
+          computedKey,
+          fp,
+          safeReaction,
+          Date.now()
+        );
+        delta = 1;
+        active = true;
+      }
+
+      if (type === 'post' && safeId) {
+        db.prepare('UPDATE posts SET likes = MAX(0, likes + ?) WHERE id = ?').run(delta, safeId);
+        const row = db.prepare('SELECT likes FROM posts WHERE id = ?').get(safeId) as { likes: number } | undefined;
+        totalLikes = row?.likes ?? 0;
+      } else if (type === 'note' && safeId) {
+        db.prepare('UPDATE notes SET likes = MAX(0, likes + ?) WHERE id = ?').run(delta, safeId);
+        const row = db.prepare('SELECT likes FROM notes WHERE id = ?').get(safeId) as { likes: number } | undefined;
+        totalLikes = row?.likes ?? 0;
+      } else if (type === 'comment' && safeId) {
+        db.prepare('UPDATE comments SET likes = MAX(0, likes + ?) WHERE id = ?').run(delta, safeId);
+        const row = db.prepare('SELECT likes FROM comments WHERE id = ?').get(safeId) as { likes: number } | undefined;
+        totalLikes = row?.likes ?? 0;
+      }
+
+      reactionCount = (
         db
           .prepare('SELECT COUNT(*) as c FROM reactions WHERE target_key = ? AND reaction = ?')
           .get(computedKey, safeReaction) as { c: number }
       ).c;
-      return Response.json({ likes: row?.likes ?? 0, reactionCount, active, reaction: safeReaction });
+
+      if (!type || !safeId) {
+        totalLikes = reactionCount;
+      }
+
+      db.exec('COMMIT');
+    } catch (txErr) {
+      try {
+        db.exec('ROLLBACK');
+      } catch {
+        // ignore rollback error
+      }
+      throw txErr;
     }
 
-    if (type === 'note' && id) {
-      db.prepare('UPDATE notes SET likes = MAX(0, likes + ?) WHERE id = ?').run(delta, id);
-      const row = db.prepare('SELECT likes FROM notes WHERE id = ?').get(id) as { likes: number } | undefined;
-      return Response.json({ likes: row?.likes ?? 0, active });
+    return Response.json({
+      likes: totalLikes,
+      reactionCount,
+      active,
+      reaction: safeReaction,
+    });
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return Response.json({ error: err.message }, { status: 413 });
     }
-
-    if (type === 'comment' && id) {
-      db.prepare('UPDATE comments SET likes = MAX(0, likes + ?) WHERE id = ?').run(delta, id);
-      const row = db.prepare('SELECT likes FROM comments WHERE id = ?').get(id) as { likes: number } | undefined;
-      return Response.json({ likes: row?.likes ?? 0, active });
-    }
-
-    const count = (
-      db
-        .prepare('SELECT COUNT(*) as c FROM reactions WHERE target_key = ? AND reaction = ?')
-        .get(computedKey, safeReaction) as { c: number }
-    ).c;
-
-    return Response.json({ likes: count, reactionCount: count, active, reaction: safeReaction });
-  } catch {
     return Response.json({ error: '请求解析失败' }, { status: 400 });
   }
 };

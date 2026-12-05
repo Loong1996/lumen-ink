@@ -6,7 +6,7 @@ import { db, getSettings, recordPageVisit } from '../lib/db';
 recordPageVisit(Astro.request, Astro.clientAddress);
 const settings = getSettings();
 
-interface FriendRow {
+type FriendRow = {
   id: number;
   name: string;
   url: string;

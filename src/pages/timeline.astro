@@ -4,7 +4,7 @@ import { db, recordPageVisit } from '../lib/db';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 
-interface TimelineRow {
+type TimelineRow = {
   id: number;
   date_label: string;
   title: string;
@@ -13,7 +13,7 @@ interface TimelineRow {
   created_at: string;
 }
 
-interface ArchivePost {
+type ArchivePost = {
   slug: string;
   title: string;
   category: string;

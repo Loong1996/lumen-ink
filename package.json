@@ -2,7 +2,7 @@
   "name": "lumen-ink",
   "description": "Lumen Ink (微明笔墨) — Full-stack personal publishing portal & AI lab built with Astro SSR and SQLite.",
   "type": "module",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "license": "AGPL-3.0-only",
   "repository": {
     "type": "git",
@@ -10,6 +10,7 @@
   },
   "scripts": {
     "dev": "astro dev --port 4321",
+    "check": "astro check",
     "build": "astro build",
     "preview": "node ./dist/server/entry.mjs",
     "start": "node ./dist/server/entry.mjs"
@@ -17,8 +18,15 @@
   "dependencies": {
     "@astrojs/node": "^9.0.0",
     "@tailwindcss/vite": "^4.1.0",
+    "@types/sanitize-html": "^2.16.2",
     "astro": "^5.5.0",
     "marked": "^15.0.0",
+    "sanitize-html": "^2.18.2",
     "tailwindcss": "^4.1.0"
+  },
+  "devDependencies": {
+    "@astrojs/check": "^0.9.12",
+    "@types/node": "^26.6.11",
+    "typescript": "^5.9.3"
   }
 }

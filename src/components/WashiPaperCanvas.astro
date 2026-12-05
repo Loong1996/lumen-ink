@@ -13,7 +13,12 @@
 ></canvas>
 
 <script>
+  let cleanupWashi: (() => void) | null = null;
+
   function initWashiCanvas() {
+    cleanupWashi?.();
+    cleanupWashi = null;
+
     const canvas = document.getElementById('lumen-washi-canvas') as HTMLCanvasElement | null;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
@@ -205,7 +210,7 @@
     // Scroll-linked subtle opacity boost: ultra-subtle at scrollY=0 (like innei.in hero), richer as you scroll into writing
     function syncScrollOpacity() {
       if (!canvas) return;
-      const ratio = window.location.search.includes('shot=portal') ? 1 : Math.min(1, window.scrollY / 420);
+      const ratio = Math.min(1, window.scrollY / 420);
       const base = 0.42 + ratio * 0.58;
       canvas.style.opacity = base.toFixed(3);
     }
@@ -213,15 +218,32 @@
     renderPaper();
     syncScrollOpacity();
 
-    window.addEventListener('resize', renderPaper, { passive: true });
-    window.addEventListener('scroll', syncScrollOpacity, { passive: true });
+    const abort = new AbortController();
+    let resizeTimer: ReturnType<typeof setTimeout>;
+    const onResize = () => {
+      clearTimeout(resizeTimer);
+      resizeTimer = setTimeout(renderPaper, 120);
+    };
+
+    window.addEventListener('resize', onResize, { passive: true, signal: abort.signal });
+    window.addEventListener('scroll', syncScrollOpacity, { passive: true, signal: abort.signal });
 
     const observer = new MutationObserver(() => renderPaper());
     observer.observe(document.documentElement, {
       attributes: true,
       attributeFilter: ['class', 'data-theme'],
     });
+
+    cleanupWashi = () => {
+      clearTimeout(resizeTimer);
+      abort.abort();
+      observer.disconnect();
+    };
   }
 
+  document.addEventListener('astro:before-swap', () => {
+    cleanupWashi?.();
+    cleanupWashi = null;
+  });
   document.addEventListener('astro:page-load', initWashiCanvas);
 </script>

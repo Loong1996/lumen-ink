@@ -1,0 +1,103 @@
+import { defineMiddleware } from 'astro:middleware';
+
+const DEFAULT_CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline'",
+  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+  "font-src 'self' https://fonts.gstatic.com data:",
+  "img-src 'self' https: http: data: blob:",
+  "connect-src 'self'",
+  "frame-ancestors 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "object-src 'none'",
+].join('; ');
+
+const UPLOAD_MAX_BYTES = 11 * 1024 * 1024; // 11 MB ceiling for /api/upload
+const STUDIO_MAX_BYTES = 512 * 1024; // 512 KB ceiling for long Markdown posts in /api/studio
+const PUBLIC_API_MAX_BYTES = 32 * 1024; // 32 KB ceiling for public JSON APIs
+
+function getAllowedOrigins(requestUrl: URL): Set<string> {
+  const allowed = new Set<string>([requestUrl.origin]);
+  const configured = (process.env.SITE_URL || '').trim();
+  if (configured) {
+    try {
+      allowed.add(new URL(configured).origin);
+    } catch {
+      // ignore invalid env URL
+    }
+  }
+  return allowed;
+}
+
+export const onRequest = defineMiddleware(async (context, next) => {
+  const { request, url } = context;
+  const method = request.method.toUpperCase();
+  const isApi = url.pathname.startsWith('/api/');
+
+  // 1. CSRF Origin check across all mutating API calls (including application/json)
+  if (isApi && !['GET', 'HEAD', 'OPTIONS'].includes(method)) {
+    const origin = request.headers.get('origin');
+    if (origin) {
+      const allowedOrigins = getAllowedOrigins(url);
+      if (!allowedOrigins.has(origin)) {
+        return new Response(
+          JSON.stringify({ ok: false, error: 'Cross-origin request forbidden' }),
+          {
+            status: 403,
+            headers: { 'Content-Type': 'application/json; charset=utf-8' },
+          }
+        );
+      }
+    }
+
+    // 2. Fast Content-Length body size gate before parsing
+    const contentLength = Number(request.headers.get('content-length') || '0');
+    const maxBytes =
+      url.pathname === '/api/upload'
+        ? UPLOAD_MAX_BYTES
+        : url.pathname === '/api/studio'
+          ? STUDIO_MAX_BYTES
+          : PUBLIC_API_MAX_BYTES;
+
+    if (Number.isFinite(contentLength) && contentLength > maxBytes) {
+      return new Response(
+        JSON.stringify({ ok: false, error: '请求体积超出安全上限' }),
+        {
+          status: 413,
+          headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        }
+      );
+    }
+  }
+
+  const response = await next();
+  const headers = new Headers(response.headers);
+
+  if (!headers.has('Content-Security-Policy')) {
+    headers.set('Content-Security-Policy', DEFAULT_CSP);
+  }
+  if (!headers.has('X-Content-Type-Options')) {
+    headers.set('X-Content-Type-Options', 'nosniff');
+  }
+  if (!headers.has('X-Frame-Options')) {
+    headers.set('X-Frame-Options', 'DENY');
+  }
+  if (!headers.has('Referrer-Policy')) {
+    headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  }
+  if (!headers.has('Permissions-Policy')) {
+    headers.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+  }
+
+  // Prevent browser/proxy caching of sensitive Studio pages & responses
+  if (url.pathname === '/studio' || url.pathname.startsWith('/api/studio')) {
+    headers.set('Cache-Control', 'private, no-store, max-age=0');
+  }
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+});

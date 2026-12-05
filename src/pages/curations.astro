@@ -5,7 +5,7 @@ import { db, recordPageVisit } from '../lib/db';
 recordPageVisit(Astro.request, Astro.clientAddress);
 const kindFilter = Astro.url.searchParams.get('kind') || '';
 
-interface CurationRow {
+type CurationRow = {
   id: number;
   kind: string;
   title: string;

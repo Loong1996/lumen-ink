@@ -194,10 +194,18 @@ const reactionsConfig = [
   </div>
 
   <script>
+    let essayAbort: AbortController | null = null;
+
     function bindEssayEnhancements() {
+      essayAbort?.abort();
+      const article = document.getElementById('essay-prose');
+      if (!article) return;
+
+      essayAbort = new AbortController();
+      const { signal } = essayAbort;
+
       // 1. Reading progress bar
       const bar = document.getElementById('reading-progress-bar');
-      const article = document.getElementById('essay-prose');
       const updateProgress = () => {
         if (!bar || !article) return;
         const rect = article.getBoundingClientRect();
@@ -205,13 +213,17 @@ const reactionsConfig = [
         const scrolled = Math.min(total, Math.max(0, -rect.top + window.innerHeight * 0.2));
         bar.style.width = `${Math.round((scrolled / total) * 100)}%`;
       };
-      window.addEventListener('scroll', updateProgress, { passive: true });
+      window.addEventListener('scroll', updateProgress, { passive: true, signal });
       updateProgress();
 
       // 2. Scroll to top button
-      document.getElementById('scroll-top-btn')?.addEventListener('click', () => {
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
+      document.getElementById('scroll-top-btn')?.addEventListener(
+        'click',
+        () => {
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        },
+        { signal }
+      );
 
       // 3. One-click Code Block Copy button injection
       document.querySelectorAll('#essay-prose pre').forEach((pre) => {
@@ -262,7 +274,7 @@ const reactionsConfig = [
             link.classList.toggle('text-neutral-6', !isMatch);
           });
         };
-        window.addEventListener('scroll', onScrollSpy, { passive: true });
+        window.addEventListener('scroll', onScrollSpy, { passive: true, signal });
         onScrollSpy();
       }
 
@@ -303,6 +315,10 @@ const reactionsConfig = [
       });
     }
 
+    document.addEventListener('astro:before-swap', () => {
+      essayAbort?.abort();
+      essayAbort = null;
+    });
     document.addEventListener('astro:page-load', bindEssayEnhancements);
   </script>
 </LumenLayout>

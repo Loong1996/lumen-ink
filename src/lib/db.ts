@@ -2,7 +2,11 @@ import { DatabaseSync } from 'node:sqlite';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { promisify } from 'node:util';
 import { marked } from 'marked';
+import sanitizeHtml from 'sanitize-html';
+
+const scryptAsync = promisify(crypto.scrypt);
 
 const DATA_DIR = path.join(process.cwd(), 'data');
 if (!fs.existsSync(DATA_DIR)) {
@@ -151,6 +155,11 @@ db.exec(`
     reaction TEXT NOT NULL DEFAULT 'like',
     created_at INTEGER NOT NULL,
     PRIMARY KEY (target_key, fingerprint, reaction)
+  );
+
+  CREATE TABLE IF NOT EXISTS rate_limits (
+    bucket_key TEXT PRIMARY KEY,
+    expires_at INTEGER NOT NULL
   );
 `);
 
@@ -568,14 +577,67 @@ export function updateSettings(partial: Record<string, string>) {
   }
 }
 
+export function sanitizeHttpUrl(raw: unknown): string {
+  const s = String(raw || '').trim().slice(0, 220);
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'http:' || u.protocol === 'https:') {
+      return u.toString();
+    }
+  } catch {
+    // invalid URL
+  }
+  return '';
+}
+
+export function sanitizeSiteUrlOrPath(raw: unknown): string {
+  const s = String(raw || '').trim().slice(0, 220);
+  if (!s) return '';
+  if (s.startsWith('/') && !s.startsWith('//')) {
+    return s;
+  }
+  return sanitizeHttpUrl(s);
+}
+
+export function sanitizeMailtoOrHttp(raw: unknown): string {
+  const s = String(raw || '').trim().slice(0, 220);
+  if (!s) return '';
+  try {
+    const u = new URL(s);
+    if (u.protocol === 'mailto:' || u.protocol === 'http:' || u.protocol === 'https:') {
+      return s;
+    }
+  } catch {
+    // invalid
+  }
+  return '';
+}
+
+export function sanitizeHexColor(raw: unknown, fallback = '#af5744'): string {
+  const s = String(raw || '').trim();
+  return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : fallback;
+}
+
 export function extractClientIp(request: Request, clientAddress?: string): string {
-  const raw =
-    request.headers.get('cf-connecting-ip') ||
-    request.headers.get('x-real-ip') ||
-    request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
-    clientAddress ||
-    '127.0.0.1';
-  return raw.replace(/^::ffff:/, '');
+  const trustProxy = (process.env.TRUST_PROXY || '').toLowerCase().trim();
+  let candidate = '';
+
+  if (trustProxy === 'cloudflare') {
+    candidate = request.headers.get('cf-connecting-ip') || '';
+  } else if (trustProxy === 'true' || trustProxy === '1') {
+    const xff = request.headers.get('x-forwarded-for');
+    if (xff) {
+      const hops = xff.split(',').map((h) => h.trim()).filter(Boolean);
+      candidate = hops[hops.length - 1] || '';
+    }
+    if (!candidate) {
+      candidate = request.headers.get('x-real-ip')?.trim() || '';
+    }
+  }
+
+  const raw = (candidate || clientAddress || '127.0.0.1').replace(/^::ffff:/, '').slice(0, 45);
+  return /^[0-9a-fA-F.:]+$/.test(raw) ? raw : '127.0.0.1';
 }
 
 export function parseUserAgentSummary(ua: string): string {
@@ -604,29 +666,30 @@ export function extractVisitorMeta(request: Request, clientAddress?: string, ove
   const ip = extractClientIp(request, clientAddress);
   const ua = (request.headers.get('user-agent') || '').slice(0, 260);
   const device = parseUserAgentSummary(ua);
-  const referer = (request.headers.get('referer') || '').slice(0, 200);
+  const referer = sanitizeHttpUrl(request.headers.get('referer') || '');
 
-  const country =
-    request.headers.get('cf-ipcountry') ||
-    request.headers.get('x-vercel-ip-country') ||
-    '';
-  const city =
-    request.headers.get('cf-ipcity') ||
-    request.headers.get('x-vercel-ip-city') ||
-    '';
+  const trustProxy = (process.env.TRUST_PROXY || '').toLowerCase().trim();
+  const country = trustProxy
+    ? (request.headers.get('cf-ipcountry') || request.headers.get('x-vercel-ip-country') || '').slice(0, 16)
+    : '';
+  const city = trustProxy
+    ? (request.headers.get('cf-ipcity') || request.headers.get('x-vercel-ip-city') || '').slice(0, 30)
+    : '';
 
-  let region = [country, city].filter(Boolean).join(' ');
+  let region = [country, city].filter(Boolean).join(' ').slice(0, 48);
   if (!region) {
     if (ip === '127.0.0.1' || ip === '::1') region = '本地回环';
     else if (/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip)) region = '局域网';
     else region = '直连访问';
   }
 
-  let pathname = overridePath || '/';
-  if (!overridePath) {
+  let pathname = '/';
+  if (overridePath && overridePath.startsWith('/')) {
+    pathname = overridePath.slice(0, 160);
+  } else {
     try {
       const u = new URL(request.url);
-      pathname = u.pathname + (u.search || '');
+      pathname = (u.pathname + (u.search || '')).slice(0, 160);
     } catch {
       pathname = '/';
     }
@@ -638,6 +701,52 @@ export function extractVisitorMeta(request: Request, clientAddress?: string, ove
 
 export function getVisitorFingerprint(request: Request, clientAddress?: string): string {
   return extractVisitorMeta(request, clientAddress).fingerprint;
+}
+
+export function isValidTargetKey(targetKey: string, mode: 'comment' | 'reaction'): boolean {
+  if (!targetKey || targetKey.length > 120) return false;
+  if (mode === 'comment') {
+    if (targetKey === 'guestbook' || targetKey === 'friends') return true;
+    if (targetKey.startsWith('post:')) {
+      const slug = targetKey.slice(5);
+      return Boolean(db.prepare('SELECT 1 FROM posts WHERE slug = ?').get(slug));
+    }
+    return false;
+  }
+
+  // reaction mode
+  if (targetKey.startsWith('post:')) {
+    const rest = targetKey.slice(5);
+    if (/^\d+$/.test(rest)) {
+      return Boolean(db.prepare('SELECT 1 FROM posts WHERE id = ?').get(Number(rest)));
+    }
+    return Boolean(db.prepare('SELECT 1 FROM posts WHERE slug = ?').get(rest));
+  }
+  if (targetKey.startsWith('note:')) {
+    const id = Number(targetKey.slice(5));
+    return Number.isInteger(id) && Boolean(db.prepare('SELECT 1 FROM notes WHERE id = ?').get(id));
+  }
+  if (targetKey.startsWith('comment:')) {
+    const id = Number(targetKey.slice(8));
+    return Number.isInteger(id) && Boolean(db.prepare('SELECT 1 FROM comments WHERE id = ?').get(id));
+  }
+  return false;
+}
+
+export function checkActionRateLimit(bucketKey: string, cooldownMs: number): boolean {
+  const now = Date.now();
+  db.prepare('DELETE FROM rate_limits WHERE expires_at <= ?').run(now);
+  const row = db
+    .prepare('SELECT expires_at FROM rate_limits WHERE bucket_key = ?')
+    .get(bucketKey) as { expires_at: number } | undefined;
+  if (row && row.expires_at > now) {
+    return false;
+  }
+  db.prepare(
+    `INSERT INTO rate_limits (bucket_key, expires_at) VALUES (?, ?)
+     ON CONFLICT(bucket_key) DO UPDATE SET expires_at = excluded.expires_at`
+  ).run(bucketKey, now + cooldownMs);
+  return true;
 }
 
 export function recordPageVisit(request?: Request, clientAddress?: string, overridePath?: string) {
@@ -682,9 +791,12 @@ export function recordPageVisit(request?: Request, clientAddress?: string, overr
        VALUES (?, ?, ?, ?, ?, ?, ?)`
     ).run(meta.ip, meta.region, meta.pathname, meta.referer, meta.device, meta.ua, nowStr);
 
-    // Keep latest 500 access logs to stay fast and compact
+    // Cap visit_logs at 500 and visitors at 10,000 rows to bound disk/memory growth
     db.prepare(
       'DELETE FROM visit_logs WHERE id NOT IN (SELECT id FROM visit_logs ORDER BY id DESC LIMIT 500)'
+    ).run();
+    db.prepare(
+      'DELETE FROM visitors WHERE fingerprint NOT IN (SELECT fingerprint FROM visitors ORDER BY last_seen DESC LIMIT 10000)'
     ).run();
   }
   return next;
@@ -696,14 +808,20 @@ export function incrementSiteViews(): number {
 
 export function getSiteStats() {
   const settings = getSettings();
-  const posts = db.prepare('SELECT content FROM posts').all() as { content: string }[];
-  const notes = db.prepare('SELECT content FROM notes').all() as { content: string }[];
+  const postAgg = db
+    .prepare(
+      "SELECT COUNT(*) as c, COALESCE(SUM(LENGTH(REPLACE(REPLACE(REPLACE(content, ' ', ''), char(10), ''), char(13), ''))), 0) as chars FROM posts"
+    )
+    .get() as { c: number; chars: number };
+  const noteAgg = db
+    .prepare(
+      "SELECT COUNT(*) as c, COALESCE(SUM(LENGTH(REPLACE(REPLACE(REPLACE(content, ' ', ''), char(10), ''), char(13), ''))), 0) as chars FROM notes"
+    )
+    .get() as { c: number; chars: number };
 
-  const postCount = posts.length;
-  const noteCount = notes.length;
-  const totalChars =
-    posts.reduce((acc, p) => acc + p.content.replace(/\s+/g, '').length, 0) +
-    notes.reduce((acc, n) => acc + n.content.replace(/\s+/g, '').length, 0);
+  const postCount = postAgg.c;
+  const noteCount = noteAgg.c;
+  const totalChars = postAgg.chars + noteAgg.chars;
 
   const wanWords = (totalChars / 10000).toFixed(1);
   const launch = new Date(settings.site_launch_date || '2026-06-01').getTime();
@@ -719,11 +837,6 @@ export function getSiteStats() {
     .prepare('SELECT COUNT(*) as c FROM visitors WHERE last_seen >= ?')
     .get(onlineCutoff) as { c: number };
 
-  // Seed baseline UV so fresh site has realistic cohesive stats alongside seeded PV
-  const uniqueVisitors = 86 + (uvRow?.c || 0);
-  const todayVisitors = Math.max(1, todayRow?.c || 1);
-  const onlineNow = Math.max(1, onlineRow?.c || 1);
-
   return {
     postCount,
     noteCount,
@@ -731,9 +844,9 @@ export function getSiteStats() {
     wanWords,
     days,
     totalViews: parseInt(settings.total_views || '0', 10) || 0,
-    uniqueVisitors,
-    todayVisitors,
-    onlineNow,
+    uniqueVisitors: Math.max(1, uvRow?.c || 1),
+    todayVisitors: Math.max(1, todayRow?.c || 1),
+    onlineNow: Math.max(1, onlineRow?.c || 1),
   };
 }
 
@@ -743,15 +856,55 @@ export interface TocHeading {
   level: number;
 }
 
+const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
+  allowedTags: [
+    'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
+    'p', 'blockquote', 'ul', 'ol', 'li',
+    'pre', 'code', 'strong', 'em', 'del', 'hr', 'br',
+    'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span',
+  ],
+  allowedAttributes: {
+    a: ['href', 'title', 'target', 'rel'],
+    img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
+    code: ['class'],
+    h2: ['id'],
+    h3: ['id'],
+    th: ['align'],
+    td: ['align'],
+  },
+  allowedSchemes: ['http', 'https', 'mailto'],
+  allowedSchemesByTag: {
+    img: ['http', 'https'],
+  },
+  allowProtocolRelative: false,
+  transformTags: {
+    a: (tagName, attribs) => {
+      const href = attribs.href || '';
+      if (href.startsWith('http://') || href.startsWith('https://')) {
+        return {
+          tagName,
+          attribs: {
+            ...attribs,
+            target: '_blank',
+            rel: 'noopener noreferrer',
+          },
+        };
+      }
+      return { tagName, attribs };
+    },
+  },
+};
+
 export function renderMarkdown(md: string): string {
-  return marked.parse(md || '', { async: false }) as string;
+  const raw = marked.parse(md || '', { async: false }) as string;
+  return sanitizeHtml(raw, SANITIZE_OPTIONS);
 }
 
 export function renderMarkdownWithToc(md: string): { html: string; toc: TocHeading[] } {
   const rawHtml = renderMarkdown(md);
   const toc: TocHeading[] = [];
   let idx = 0;
-  const html = rawHtml.replace(/<h([23])>([\s\S]*?)<\/h\1>/gi, (_match, lvlStr, inner) => {
+  const html = rawHtml.replace(/<h([23])(?:\s+[^>]*)?>([\s\S]*?)<\/h\1>/gi, (_match, lvlStr, inner) => {
     const level = Number(lvlStr);
     const plainText = inner.replace(/<[^>]+>/g, '').trim();
     const id = `sec-${idx++}`;
@@ -771,61 +924,92 @@ export function nowFormatted(): string {
 
 // --- Admin Auth & Brute-Force Protection Helpers ---
 
-const INITIAL_BOOTSTRAP_PASSWORD = 'lumen2026';
 export const SESSION_COOKIE = 'lumen_studio_session';
+export const BOOTSTRAP_PW_FILE = path.join(DATA_DIR, 'INITIAL_ADMIN_PASSWORD.txt');
 const MAX_LOGIN_FAILS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes lockout after 5 wrong attempts
 
-function hashPasswordScrypt(password: string, saltHex?: string): string {
+function hashPasswordScryptSync(password: string, saltHex?: string): string {
   const salt = saltHex || crypto.randomBytes(16).toString('hex');
   const derived = crypto.scryptSync(password, salt, 64).toString('hex');
   return `${salt}:${derived}`;
 }
 
-function verifyPasswordScrypt(password: string, stored: string): boolean {
+async function hashPasswordScryptAsync(password: string, saltHex?: string): Promise<string> {
+  const salt = saltHex || crypto.randomBytes(16).toString('hex');
+  const derived = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${salt}:${derived.toString('hex')}`;
+}
+
+async function verifyPasswordScryptAsync(password: string, stored: string): Promise<boolean> {
   const [salt, hashHex] = stored.split(':');
   if (!salt || !hashHex) return false;
-  const derived = crypto.scryptSync(password, salt, 64);
+  const derived = (await scryptAsync(password, salt, 64)) as Buffer;
   const expected = Buffer.from(hashHex, 'hex');
   if (derived.length !== expected.length) return false;
   return crypto.timingSafeEqual(derived, expected);
 }
 
+// Generate unique random initial password on first boot if none exists (zero hardcoded fallback!)
+function ensureBootstrapAdminPassword() {
+  if (process.env.ADMIN_PASSWORD) return;
+  const row = db
+    .prepare("SELECT value FROM site_settings WHERE key = 'admin_password_hash'")
+    .get() as { value: string } | undefined;
+  if (row?.value) return;
+
+  const generated = crypto.randomBytes(12).toString('base64url');
+  const hashed = hashPasswordScryptSync(generated);
+  updateSettings({ admin_password_hash: hashed });
+  fs.writeFileSync(
+    BOOTSTRAP_PW_FILE,
+    `Lumen Ink 首次启动随机管理口令（登录 /studio 修改口令后此文件会自动销毁）：\n${generated}\n`,
+    { mode: 0o600 }
+  );
+  console.warn(
+    `\n[Lumen Ink] 首次启动已生成随机管理口令，请查看本地文件 data/INITIAL_ADMIN_PASSWORD.txt\n`
+  );
+}
+
+ensureBootstrapAdminPassword();
+
 function hashSessionToken(rawToken: string): string {
   return crypto.createHash('sha256').update(rawToken).digest('hex');
 }
 
-export function hasCustomAdminPassword(): boolean {
-  if (process.env.ADMIN_PASSWORD) return true;
-  const row = db
-    .prepare("SELECT value FROM site_settings WHERE key = 'admin_password_hash'")
-    .get() as { value: string } | undefined;
-  return Boolean(row?.value);
+export function isEnvManagedPassword(): boolean {
+  return Boolean(process.env.ADMIN_PASSWORD);
 }
 
-export function verifyAdminPassword(pw: string): boolean {
-  if (!pw) return false;
+export function hasBootstrapPasswordFile(): boolean {
+  return !process.env.ADMIN_PASSWORD && fs.existsSync(BOOTSTRAP_PW_FILE);
+}
+
+export async function verifyAdminPassword(pw: string): Promise<boolean> {
+  if (!pw || pw.length > 256) return false;
   if (process.env.ADMIN_PASSWORD) {
-    const a = crypto.scryptSync(pw, 'env-salt', 32);
-    const b = crypto.scryptSync(process.env.ADMIN_PASSWORD, 'env-salt', 32);
+    const a = (await scryptAsync(pw, 'lumen-env-salt', 32)) as Buffer;
+    const b = (await scryptAsync(process.env.ADMIN_PASSWORD, 'lumen-env-salt', 32)) as Buffer;
     return crypto.timingSafeEqual(a, b);
   }
   const row = db
     .prepare("SELECT value FROM site_settings WHERE key = 'admin_password_hash'")
     .get() as { value: string } | undefined;
-  if (row?.value) {
-    return verifyPasswordScrypt(pw, row.value);
-  }
-  const a = crypto.scryptSync(pw, 'bootstrap-salt', 32);
-  const b = crypto.scryptSync(INITIAL_BOOTSTRAP_PASSWORD, 'bootstrap-salt', 32);
-  return crypto.timingSafeEqual(a, b);
+  if (!row?.value) return false;
+  return verifyPasswordScryptAsync(pw, row.value);
 }
 
-export function setCustomAdminPassword(newPassword: string) {
-  const hashed = hashPasswordScrypt(newPassword);
+export async function setCustomAdminPassword(newPassword: string): Promise<void> {
+  const hashed = await hashPasswordScryptAsync(newPassword);
   updateSettings({ admin_password_hash: hashed });
-  // Invalidate old sessions when password changes
   db.prepare('DELETE FROM sessions').run();
+  try {
+    if (fs.existsSync(BOOTSTRAP_PW_FILE)) {
+      fs.unlinkSync(BOOTSTRAP_PW_FILE);
+    }
+  } catch {
+    // ignore
+  }
 }
 
 export function checkLoginRateLimit(ip: string): { allowed: boolean; retryAfterSec: number } {

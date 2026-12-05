@@ -5,18 +5,26 @@ import {
   createAdminSession,
   db,
   destroyAdminSession,
+  extractClientIp,
+  isEnvManagedPassword,
   isValidAdminSession,
   nowFormatted,
   recordLoginFailure,
+  sanitizeHexColor,
+  sanitizeHttpUrl,
+  sanitizeMailtoOrHttp,
+  sanitizeSiteUrlOrPath,
   SESSION_COOKIE,
   setCustomAdminPassword,
   updateSettings,
   verifyAdminPassword,
 } from '../../lib/db';
+import { isRequestSecure, PayloadTooLargeError, readBoundedJson } from '../../lib/http';
 
 const ALLOWED_SETTING_KEYS = new Set([
   'owner_name',
   'brand_title',
+  'site_url',
   'hero_greeting',
   'hero_verb_1',
   'hero_italic',
@@ -39,13 +47,21 @@ const ALLOWED_SETTING_KEYS = new Set([
   'about_markdown',
 ]);
 
+const HTTP_SOCIAL_KEYS = new Set([
+  'site_url',
+  'social_github',
+  'social_x',
+  'social_music',
+  'social_bilibili',
+  'social_telegram',
+]);
+
 export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) => {
   try {
-    const body = await request.json();
+    const body = await readBoundedJson<Record<string, any>>(request, 512 * 1024);
     const action = String(body.action || '');
-    const forwarded = request.headers.get('cf-connecting-ip') || request.headers.get('x-forwarded-for');
-    const ip = (forwarded ? forwarded.split(',')[0].trim() : clientAddress) || 'local';
-    const isHttps = url.protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https';
+    const ip = extractClientIp(request, clientAddress);
+    const isHttps = isRequestSecure(request, url);
 
     if (action === 'login') {
       const limit = checkLoginRateLimit(ip);
@@ -58,8 +74,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
       }
 
       const pw = String(body.password || '');
-      if (!verifyAdminPassword(pw)) {
-        // Anti-brute-force delay
+      if (!(await verifyAdminPassword(pw))) {
         await new Promise((r) => setTimeout(r, 350));
         const failInfo = recordLoginFailure(ip);
         const msg = failInfo.locked
@@ -97,8 +112,22 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
       const raw = (body.settings || {}) as Record<string, string>;
       const filtered: Record<string, string> = {};
       for (const [k, v] of Object.entries(raw)) {
-        if (ALLOWED_SETTING_KEYS.has(k) && typeof v === 'string') {
-          filtered[k] = v;
+        if (!ALLOWED_SETTING_KEYS.has(k) || typeof v !== 'string') continue;
+        if (k === 'accent_color') {
+          filtered[k] = sanitizeHexColor(v);
+        } else if (k === 'social_email') {
+          filtered[k] = v.trim() ? sanitizeMailtoOrHttp(v) : '';
+        } else if (HTTP_SOCIAL_KEYS.has(k)) {
+          filtered[k] = v.trim() ? sanitizeHttpUrl(v) : '';
+        } else if (k === 'avatar_url') {
+          const trimmed = v.trim();
+          if (trimmed.startsWith('data:image/svg+xml;utf8,')) {
+            filtered[k] = trimmed.slice(0, 4096);
+          } else {
+            filtered[k] = trimmed ? sanitizeSiteUrlOrPath(trimmed) : '';
+          }
+        } else {
+          filtered[k] = v.slice(0, k === 'about_markdown' ? 50_000 : 500);
         }
       }
       updateSettings(filtered);
@@ -106,15 +135,21 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
     }
 
     if (action === 'change_password') {
+      if (isEnvManagedPassword()) {
+        return Response.json(
+          { error: '当前管理口令由环境变量 ADMIN_PASSWORD 托管，请直接修改环境变量并重启服务' },
+          { status: 400 }
+        );
+      }
       const currentPw = String(body.current_password || '');
       const newPw = String(body.new_password || '');
-      if (!verifyAdminPassword(currentPw)) {
+      if (!(await verifyAdminPassword(currentPw))) {
         return Response.json({ error: '当前口令验证未通过' }, { status: 401 });
       }
-      if (newPw.length < 8) {
-        return Response.json({ error: '新口令长度至少需要 8 位字符' }, { status: 400 });
+      if (newPw.length < 8 || newPw.length > 200) {
+        return Response.json({ error: '新口令长度需在 8 到 200 位字符之间' }, { status: 400 });
       }
-      setCustomAdminPassword(newPw);
+      await setCustomAdminPassword(newPw);
       const freshToken = createAdminSession();
       cookies.set(SESSION_COOKIE, freshToken, {
         path: '/',
@@ -128,15 +163,18 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
 
     if (action === 'save_post') {
       const id = body.id ? Number(body.id) : 0;
-      const title = String(body.title || '').trim();
+      const title = String(body.title || '').trim().slice(0, 180);
       const rawSlug = String(body.slug || '').trim();
-      const slug = (rawSlug || `post-${Date.now()}`)
+      const cleanedSlug = (rawSlug || `post-${Date.now()}`)
         .toLowerCase()
         .replace(/[^a-z0-9\u4e00-\u9fa5-_]/g, '-')
-        .replace(/-+/g, '-');
-      const summary = String(body.summary || '').trim() || title;
-      const category = String(body.category || '技术思考').trim();
-      const tags = String(body.tags || '').trim();
+        .replace(/-+/g, '-')
+        .replace(/^-+|-+$/g, '')
+        .slice(0, 100);
+      const slug = cleanedSlug || `post-${Date.now()}`;
+      const summary = (String(body.summary || '').trim() || title).slice(0, 400);
+      const category = String(body.category || '技术思考').trim().slice(0, 40);
+      const tags = String(body.tags || '').trim().slice(0, 160);
       const content = String(body.content || '').trim();
       const pinned = body.pinned ? 1 : 0;
 
@@ -145,15 +183,22 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
       }
 
       const now = nowFormatted();
-      if (id > 0) {
-        db.prepare(
-          `UPDATE posts SET slug=?, title=?, summary=?, category=?, tags=?, content=?, pinned=?, updated_at=? WHERE id=?`
-        ).run(slug, title, summary, category, tags, content, pinned, now, id);
-      } else {
-        db.prepare(
-          `INSERT INTO posts (slug, title, summary, category, tags, content, pinned, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-        ).run(slug, title, summary, category, tags, content, pinned, now, now);
+      try {
+        if (id > 0) {
+          db.prepare(
+            `UPDATE posts SET slug=?, title=?, summary=?, category=?, tags=?, content=?, pinned=?, updated_at=? WHERE id=?`
+          ).run(slug, title, summary, category, tags, content, pinned, now, id);
+        } else {
+          db.prepare(
+            `INSERT INTO posts (slug, title, summary, category, tags, content, pinned, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).run(slug, title, summary, category, tags, content, pinned, now, now);
+        }
+      } catch (err) {
+        if (String(err).includes('UNIQUE')) {
+          return Response.json({ error: `URL 别名 "${slug}" 已存在，请更换其他别名` }, { status: 409 });
+        }
+        throw err;
       }
       return Response.json({ ok: true, slug });
     }
@@ -166,10 +211,10 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
 
     if (action === 'save_note') {
       const kind = body.kind === 'thinking' ? 'thinking' : 'note';
-      const title = String(body.title || '').trim();
-      const mood = String(body.mood || '').trim();
-      const weather = String(body.weather || '').trim();
-      const location = String(body.location || '').trim();
+      const title = String(body.title || '').trim().slice(0, 120);
+      const mood = String(body.mood || '').trim().slice(0, 32);
+      const weather = String(body.weather || '').trim().slice(0, 32);
+      const location = String(body.location || '').trim().slice(0, 48);
       const content = String(body.content || '').trim();
       if (!content) {
         return Response.json({ error: '手记内容不能为空' }, { status: 400 });
@@ -188,14 +233,14 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
     }
 
     if (action === 'save_project') {
-      const name = String(body.name || '').trim();
-      const tagline = String(body.tagline || '').trim();
-      const description = String(body.description || '').trim();
+      const name = String(body.name || '').trim().slice(0, 80);
+      const tagline = String(body.tagline || '').trim().slice(0, 180);
+      const description = String(body.description || '').trim().slice(0, 1000);
       const status = ['running', 'experiment', 'shipped'].includes(body.status) ? body.status : 'running';
-      const techStack = String(body.tech_stack || '').trim();
-      const demoUrl = String(body.demo_url || '').trim();
-      const repoUrl = String(body.repo_url || '').trim();
-      const sortOrder = Number(body.sort_order || 0);
+      const techStack = String(body.tech_stack || '').trim().slice(0, 180);
+      const demoUrl = sanitizeSiteUrlOrPath(body.demo_url);
+      const repoUrl = sanitizeHttpUrl(body.repo_url);
+      const sortOrder = Number(body.sort_order || 0) || 0;
 
       if (!name || !tagline) {
         return Response.json({ error: '项目名称与一句话简介不能为空' }, { status: 400 });
@@ -214,10 +259,10 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
     }
 
     if (action === 'save_timeline') {
-      const dateLabel = String(body.date_label || '').trim();
-      const title = String(body.title || '').trim();
-      const description = String(body.description || '').trim();
-      const tag = String(body.tag || '纪事').trim();
+      const dateLabel = String(body.date_label || '').trim().slice(0, 32);
+      const title = String(body.title || '').trim().slice(0, 120);
+      const description = String(body.description || '').trim().slice(0, 600);
+      const tag = String(body.tag || '纪事').trim().slice(0, 24);
       if (!dateLabel || !title) {
         return Response.json({ error: '时间标签与标题不能为空' }, { status: 400 });
       }
@@ -242,9 +287,15 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
     if (action === 'reply_comment') {
       const parentId = Number(body.parent_id);
       const targetKey = String(body.target_key || '').trim();
-      const content = String(body.content || '').trim();
+      const content = String(body.content || '').trim().slice(0, 800);
       if (!parentId || !targetKey || !content) {
         return Response.json({ error: '回复内容不能为空' }, { status: 400 });
+      }
+      const parentExists = db
+        .prepare('SELECT 1 FROM comments WHERE id = ? AND target_key = ?')
+        .get(parentId, targetKey);
+      if (!parentExists) {
+        return Response.json({ error: '原评论不存在' }, { status: 404 });
       }
       const ownerRow = db
         .prepare("SELECT value FROM site_settings WHERE key = 'owner_name'")
@@ -258,12 +309,12 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
     }
 
     if (action === 'save_friend') {
-      const name = String(body.name || '').trim();
-      const urlStr = String(body.url || '').trim();
-      const avatar = String(body.avatar || '').trim();
-      const description = String(body.description || '').trim();
+      const name = String(body.name || '').trim().slice(0, 48);
+      const urlStr = sanitizeHttpUrl(body.url);
+      const avatar = body.avatar ? sanitizeSiteUrlOrPath(body.avatar) : '';
+      const description = String(body.description || '').trim().slice(0, 180);
       if (!name || !urlStr) {
-        return Response.json({ error: '友链名称与网址不能为空' }, { status: 400 });
+        return Response.json({ error: '友链名称与有效的 http(s):// 网址不能为空' }, { status: 400 });
       }
       db.prepare(
         'INSERT INTO friends (name, url, avatar, description, approved, created_at) VALUES (?, ?, ?, ?, 1, ?)'
@@ -285,13 +336,13 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
 
     if (action === 'save_curation') {
       const kind = ['book', 'screen', 'music', 'gear'].includes(body.kind) ? body.kind : 'book';
-      const title = String(body.title || '').trim();
-      const creator = String(body.creator || '').trim();
-      const status = String(body.status || '已阅').trim();
-      const rating = Math.min(5, Math.max(1, Number(body.rating || 5)));
-      const comment = String(body.comment || '').trim();
-      const link = String(body.link || '').trim();
-      const coverUrl = String(body.cover_url || '').trim();
+      const title = String(body.title || '').trim().slice(0, 120);
+      const creator = String(body.creator || '').trim().slice(0, 80);
+      const status = String(body.status || '已阅').trim().slice(0, 24);
+      const rating = Math.min(5, Math.max(1, Number(body.rating || 5) || 5));
+      const comment = String(body.comment || '').trim().slice(0, 1000);
+      const link = body.link ? sanitizeSiteUrlOrPath(body.link) : '';
+      const coverUrl = body.cover_url ? sanitizeSiteUrlOrPath(body.cover_url) : '';
       if (!title) {
         return Response.json({ error: '条目标题不能为空' }, { status: 400 });
       }
@@ -314,7 +365,10 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
     }
 
     return Response.json({ error: '未知操作' }, { status: 400 });
-  } catch {
+  } catch (err) {
+    if (err instanceof PayloadTooLargeError) {
+      return Response.json({ error: err.message }, { status: 413 });
+    }
     return Response.json({ error: '服务端处理失败' }, { status: 500 });
   }
 };

@@ -1,9 +1,24 @@
 import type { APIRoute } from 'astro';
-import { db, getSettings } from '../lib/db';
+import { db, getSettings, sanitizeHttpUrl } from '../lib/db';
+
+function resolveCanonicalOrigin(requestUrl: URL, configuredSiteUrl?: string): string {
+  const candidate = sanitizeHttpUrl(process.env.SITE_URL || configuredSiteUrl || '');
+  if (candidate) {
+    try {
+      return new URL(candidate).origin;
+    } catch {
+      // fall through
+    }
+  }
+  if (requestUrl.hostname === 'localhost' || requestUrl.hostname === '127.0.0.1') {
+    return requestUrl.origin;
+  }
+  return 'http://127.0.0.1:4321';
+}
 
 export const GET: APIRoute = ({ url }) => {
   const settings = getSettings();
-  const siteOrigin = url.origin;
+  const siteOrigin = resolveCanonicalOrigin(url, settings.site_url);
 
   const posts = db
     .prepare('SELECT slug, title, summary, created_at FROM posts ORDER BY id DESC LIMIT 20')
@@ -14,19 +29,21 @@ export const GET: APIRoute = ({ url }) => {
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&apos;');
 
   const itemsXml = posts
-    .map(
-      (p) => `
+    .map((p) => {
+      const safeSlug = encodeURIComponent(p.slug);
+      return `
     <item>
       <title>${escapeXml(p.title)}</title>
-      <link>${siteOrigin}/posts/${escapeXml(p.slug)}</link>
-      <guid>${siteOrigin}/posts/${escapeXml(p.slug)}</guid>
+      <link>${siteOrigin}/posts/${safeSlug}</link>
+      <guid>${siteOrigin}/posts/${safeSlug}</guid>
       <description>${escapeXml(p.summary)}</description>
       <pubDate>${new Date(p.created_at.replace(' ', 'T')).toUTCString()}</pubDate>
-    </item>`
-    )
+    </item>`;
+    })
     .join('');
 
   const xml = `<?xml version="1.0" encoding="UTF-8"?>

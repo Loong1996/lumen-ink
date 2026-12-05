@@ -48,7 +48,7 @@ _以微光探新知，留余白载笔墨。_
 - **免代码 Web 创作后台 (`/studio`)**：浏览器直接撰写/编辑 Markdown 文稿、发手记、管拾遗、一键审核点亮友链、直接以「作者」认证身份回复评论、配置底部 **ICP 备案号 / 公网安备号**。
 - **剪贴板截图粘贴直传图床**：在后台编辑器中直接按 `⌘V` / `Ctrl+V` 粘贴截图，自动上传至本地持久化图床 (`/uploads/*`) 并插入 Markdown 图片语法。
 - **多维访客统计与 IP 足迹审计**：精准统计 **独立访客 (UV)**、**总计阅览 (PV)**、**今日来访** 与 **实时在线人数**；后台专属「👣 访客 IP 与足迹」面板记录真实客户端 IP（兼容 Cloudflare / Nginx 反向代理头）、国家/网络归属、系统浏览器环境、访问路径与外部来源 (`Referer`)。
-- **生产级后台安全加固**：管理口令采用 `scrypt` 随机盐单向哈希 + `timingSafeEqual` 恒定时间比对；会话令牌经 `SHA-256` 二次哈希存储，Cookie 启用 `HttpOnly + SameSite=Strict`；内置**同 IP 连续输错 5 次自动封禁 15 分钟**的防暴力破解保护。
+- **生产级后台与全站安全加固**：零默认硬编码口令（首次启动自动生成密码学随机口令写入本地受保护文件，修改后自动销毁），口令采用异步 `scrypt` 随机盐单向哈希 + `timingSafeEqual` 恒定时间比对；会话令牌经 `SHA-256` 二次哈希存储，Cookie 启用 `HttpOnly + SameSite=Strict`；内置受控代理链的**真实客户端 IP 连续输错 5 次自动封禁 15 分钟**防暴力破解保护、全局 CSP 安全头、Markdown HTML 白名单净化与上传图片二进制文件头（Magic Bytes）校验。
 - **全局 `⌘K` 即时检索 & `/rss.xml` 订阅源**。
 
 ---
@@ -63,8 +63,10 @@ lumen-ink/
 │   ├── lumen.db                 # Node 原生 SQLite 单文件数据库
 │   └── uploads/                 # 后台粘贴与上传的图片资源
 ├── src/
+│   ├── middleware.ts            # 全局安全中间件（CSP、防点击劫持、Origin 防护、请求体积限制）
 │   ├── lib/
-│   │   └── db.ts                # 数据库 Schema、Markdown 目录解析、访客 IP 识别、scrypt 安全鉴权
+│   │   ├── db.ts                # 数据库 Schema、Markdown 净化解析、受控 IP 提取、异步 scrypt 鉴权
+│   │   └── http.ts              # 流式请求体积上限读取与安全连接判定
 │   ├── styles/
 │   │   └── lumen.css            # 明暗双色阶 Token、Web 字体引入、流光动画与排版契约
 │   ├── layouts/
@@ -106,19 +108,24 @@ npm run dev
 
 启动后访问：
 - **门户前台**：`http://127.0.0.1:4321`
-- **在线创作台**：`http://127.0.0.1:4321/studio`（本地首次启动初始口令为 `lumen2026`，登录后请前往「状态、备案与安全设置」底部修改为你的专属强口令）
+- **在线创作台**：`http://127.0.0.1:4321/studio`（首次启动无任何硬编码默认密码，系统会自动生成随机强口令并保存在本地 `data/INITIAL_ADMIN_PASSWORD.txt` 中；登录后前往「状态、备案与安全设置」底部修改为专属强口令，该临时文件即自动销毁）
 
-### 2. 生产环境构建与部署
+### 2. 类型检查与生产环境部署
 
 ```bash
+# 运行全量 Astro + TypeScript 静态类型检查
+npm run check
+
 # 构建服务端与客户端产物至 dist/
 npm run build
 
 # 启动生产服务器（默认监听 4321 端口）
-HOST=0.0.0.0 PORT=4321 npm run start
+SITE_URL=https://your-domain.com HOST=0.0.0.0 PORT=4321 npm run start
 ```
 
-> **Nginx / Cloudflare 反向代理提示**：若前置使用了 Nginx，请在反代配置中透传真实访客 IP 头（`proxy_set_header X-Real-IP $remote_addr;` 与 `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`），后台「访客 IP 与足迹」即可精准记录每一位外网访客的真实 IP。
+> **Nginx / Cloudflare 反向代理安全提示**：默认情况下系统忽略所有客户端请求头中的 `X-Forwarded-For` 以防伪造绕过限流。
+> - 若前置 **Nginx** 反代：请启动时设置 `TRUST_PROXY=true`，并在 Nginx 配置覆盖可信跳：`proxy_set_header X-Forwarded-For $remote_addr;`、`proxy_set_header X-Real-IP $remote_addr;` 与 `proxy_set_header X-Forwarded-Proto $scheme;`。
+> - 若前置 **Cloudflare**：请启动时设置 `TRUST_PROXY=cloudflare`。
 
 ### 3. 数据备份与迁移
 

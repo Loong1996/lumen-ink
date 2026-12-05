@@ -2,7 +2,7 @@
 import '../styles/lumen.css';
 import { ClientRouter } from 'astro:transitions';
 import WashiPaperCanvas from '../components/WashiPaperCanvas.astro';
-import { getSettings, getSiteStats } from '../lib/db';
+import { getSettings, getSiteStats, sanitizeHexColor } from '../lib/db';
 
 interface Props {
   title?: string;
@@ -20,11 +20,13 @@ const {
 } = Astro.props;
 
 const pageTitle = title ? `${title} · ${settings.brand_title}` : settings.brand_title;
-const lightAccent = settings.accent_color || '#af5744';
+const lightAccent = sanitizeHexColor(settings.accent_color, '#af5744');
 const darkAccent =
-  lightAccent.toLowerCase() === '#af5744'
+  lightAccent === '#af5744'
     ? '#e39382'
     : `color-mix(in srgb, ${lightAccent} 74%, #ffffff)`;
+const gfontsHref =
+  'https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..600;1,400..500&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600&family=Outfit:ital,wght@0,200..700;1,300..600&display=swap';
 
 const navItems = [
   { key: 'home', label: '首页', href: '/' },
@@ -58,11 +60,22 @@ const mobileMainNav = [
     <meta name="description" content={description} />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link id="lumen-gfonts" rel="stylesheet" href={gfontsHref} media="print" />
+    <noscript><link rel="stylesheet" href={gfontsHref} /></noscript>
     <link rel="alternate" type="application/rss+xml" title={`${settings.brand_title} RSS`} href="/rss.xml" />
     <ClientRouter />
 
     <script is:inline>
       (function applyTheme() {
+        function activateFonts(doc) {
+          const gf = doc.getElementById('lumen-gfonts');
+          if (!gf) return;
+          if (gf.sheet) {
+            gf.media = 'all';
+          } else {
+            gf.addEventListener('load', function () { gf.media = 'all'; }, { once: true });
+          }
+        }
         function resolveTheme() {
           const urlTheme = new URLSearchParams(window.location.search).get('theme');
           if (urlTheme === 'dark' || urlTheme === 'light') return urlTheme;
@@ -74,6 +87,7 @@ const mobileMainNav = [
           const t = resolveTheme();
           doc.documentElement.dataset.theme = t;
           doc.documentElement.classList.toggle('dark', t === 'dark');
+          activateFonts(doc);
         }
         setDocTheme(document);
         document.addEventListener('astro:before-swap', (ev) => {
@@ -470,7 +484,22 @@ const mobileMainNav = [
     </div>
 
     <script>
+      let uiAbort: AbortController | null = null;
+
+      function renderSearchMessage(container: HTMLElement, text: string, serif = false) {
+        const p = document.createElement('p');
+        p.className = serif
+          ? 'px-3 py-6 text-center font-serif text-label-12 text-neutral-6'
+          : 'px-3 py-6 text-center text-label-12 text-neutral-6';
+        p.textContent = text;
+        container.replaceChildren(p);
+      }
+
       function bindGlobalUI() {
+        uiAbort?.abort();
+        uiAbort = new AbortController();
+        const { signal } = uiAbort;
+
         const header = document.getElementById('site-header');
         const onScroll = () => {
           if (!header) return;
@@ -480,7 +509,7 @@ const mobileMainNav = [
             header.classList.remove('bg-paper/75', 'backdrop-blur-md');
           }
         };
-        window.addEventListener('scroll', onScroll, { passive: true });
+        window.addEventListener('scroll', onScroll, { passive: true, signal });
         onScroll();
 
         const toggleTheme = () => {
@@ -491,8 +520,8 @@ const mobileMainNav = [
           document.documentElement.classList.toggle('dark', next === 'dark');
         };
 
-        document.getElementById('theme-toggle-btn')?.addEventListener('click', toggleTheme);
-        document.getElementById('mob-theme-btn')?.addEventListener('click', toggleTheme);
+        document.getElementById('theme-toggle-btn')?.addEventListener('click', toggleTheme, { signal });
+        document.getElementById('mob-theme-btn')?.addEventListener('click', toggleTheme, { signal });
 
         // Mobile upward-expanding morphing capsule logic
         const capsule = document.getElementById('mobile-capsule');
@@ -536,11 +565,11 @@ const mobileMainNav = [
           setMobileOpen(!isOpen);
         };
 
-        mobBtn?.addEventListener('click', toggleMobile);
-        mobBrand?.addEventListener('click', toggleMobile);
-        scrim?.addEventListener('click', () => setMobileOpen(false));
+        mobBtn?.addEventListener('click', toggleMobile, { signal });
+        mobBrand?.addEventListener('click', toggleMobile, { signal });
+        scrim?.addEventListener('click', () => setMobileOpen(false), { signal });
 
-        // Search modal logic
+        // Search modal logic (Pure DOM creation — zero innerHTML XSS surface)
         const modal = document.getElementById('search-modal');
         const openBtn = document.getElementById('open-search-btn');
         const mobSearchBtn = document.getElementById('mob-search-btn');
@@ -559,74 +588,99 @@ const mobileMainNav = [
           modal?.classList.remove('flex');
         };
 
-        openBtn?.addEventListener('click', openModal);
-        mobSearchBtn?.addEventListener('click', openModal);
-        closeBtn?.addEventListener('click', closeModal);
-        modal?.addEventListener('click', (e) => {
-          if (e.target === modal) closeModal();
-        });
+        openBtn?.addEventListener('click', openModal, { signal });
+        mobSearchBtn?.addEventListener('click', openModal, { signal });
+        closeBtn?.addEventListener('click', closeModal, { signal });
+        modal?.addEventListener(
+          'click',
+          (e) => {
+            if (e.target === modal) closeModal();
+          },
+          { signal }
+        );
 
         let timer: ReturnType<typeof setTimeout>;
-        input?.addEventListener('input', () => {
-          clearTimeout(timer);
-          const q = input.value.trim();
-          if (!q) {
-            if (resultsBox) {
-              resultsBox.innerHTML = '<p class="px-3 py-6 text-center font-serif text-label-12 text-neutral-6">输入字词，寻访纸间旧墨</p>';
+        input?.addEventListener(
+          'input',
+          () => {
+            clearTimeout(timer);
+            const q = input.value.trim();
+            if (!q) {
+              if (resultsBox) renderSearchMessage(resultsBox, '输入字词，寻访纸间旧墨', true);
+              return;
             }
-            return;
-          }
-          timer = setTimeout(async () => {
-            try {
-              const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
-              const data = await res.json();
-              if (!resultsBox) return;
-              if (!data.items?.length) {
-                resultsBox.innerHTML = '<p class="px-3 py-6 text-center text-label-12 text-neutral-6">未找到匹配内容</p>';
-                return;
-              }
-              resultsBox.innerHTML = data.items
-                .map(
-                  (it: { type: string; title: string; snippet: string; url: string }) => `
-                  <a href="${it.url}" class="block rounded-lg px-3 py-2.5 transition-colors hover:bg-neutral-2/80">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="font-serif font-medium text-neutral-10">${it.title}</span>
-                      <span class="rounded bg-neutral-2 px-1.5 py-0.5 font-mono text-caption-10 text-neutral-7">${it.type}</span>
-                    </div>
-                    <p class="mt-0.5 line-clamp-1 text-label-12 text-neutral-7">${it.snippet}</p>
-                  </a>`
-                )
-                .join('');
-            } catch {
-              // ignore
-            }
-          }, 150);
-        });
+            timer = setTimeout(async () => {
+              try {
+                const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+                const data = await res.json();
+                if (!resultsBox) return;
+                if (!data.items?.length) {
+                  renderSearchMessage(resultsBox, '未找到匹配内容');
+                  return;
+                }
 
-        if (!(window as unknown as { __lumenKeyBound?: boolean }).__lumenKeyBound) {
-          (window as unknown as { __lumenKeyBound?: boolean }).__lumenKeyBound = true;
-          window.addEventListener('keydown', (e) => {
-            const m = document.getElementById('search-modal');
+                const frag = document.createDocumentFragment();
+                for (const it of data.items as { type: string; title: string; snippet: string; url: string }[]) {
+                  const link = document.createElement('a');
+                  const safeUrl =
+                    typeof it.url === 'string' && it.url.startsWith('/') && !it.url.startsWith('//') ? it.url : '/';
+                  link.href = safeUrl;
+                  link.className = 'block rounded-lg px-3 py-2.5 transition-colors hover:bg-neutral-2/80';
+
+                  const topRow = document.createElement('div');
+                  topRow.className = 'flex items-center justify-between gap-2';
+
+                  const titleEl = document.createElement('span');
+                  titleEl.className = 'font-serif font-medium text-neutral-10';
+                  titleEl.textContent = String(it.title || '');
+
+                  const badgeEl = document.createElement('span');
+                  badgeEl.className = 'rounded bg-neutral-2 px-1.5 py-0.5 font-mono text-caption-10 text-neutral-7';
+                  badgeEl.textContent = String(it.type || '');
+
+                  topRow.append(titleEl, badgeEl);
+
+                  const snippetEl = document.createElement('p');
+                  snippetEl.className = 'mt-0.5 line-clamp-1 text-label-12 text-neutral-7';
+                  snippetEl.textContent = String(it.snippet || '');
+
+                  link.append(topRow, snippetEl);
+                  frag.appendChild(link);
+                }
+                resultsBox.replaceChildren(frag);
+              } catch {
+                // ignore
+              }
+            }, 150);
+          },
+          { signal }
+        );
+
+        window.addEventListener(
+          'keydown',
+          (e) => {
             if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
               e.preventDefault();
-              if (m?.classList.contains('hidden')) {
-                m.classList.remove('hidden');
-                m.classList.add('flex');
-                setTimeout(() => (document.getElementById('search-input') as HTMLInputElement | null)?.focus(), 30);
+              if (modal?.classList.contains('hidden')) {
+                openModal();
               } else {
-                m?.classList.add('hidden');
-                m?.classList.remove('flex');
+                closeModal();
               }
             } else if (e.key === 'Escape') {
               setMobileOpen(false);
-              if (m && !m.classList.contains('hidden')) {
-                m.classList.add('hidden');
-                m.classList.remove('flex');
+              if (modal && !modal.classList.contains('hidden')) {
+                closeModal();
               }
             }
-          });
-        }
+          },
+          { signal }
+        );
       }
+
+      document.addEventListener('astro:before-swap', () => {
+        uiAbort?.abort();
+        uiAbort = null;
+      });
 
       document.addEventListener('astro:page-load', () => {
         bindGlobalUI();

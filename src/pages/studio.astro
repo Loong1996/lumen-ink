@@ -4,7 +4,8 @@ import {
   db,
   getSettings,
   getSiteStats,
-  hasCustomAdminPassword,
+  hasBootstrapPasswordFile,
+  isEnvManagedPassword,
   isValidAdminSession,
   SESSION_COOKIE,
 } from '../lib/db';
@@ -14,9 +15,10 @@ const isAuthed = isValidAdminSession(token);
 const settings = getSettings();
 const stats = getSiteStats();
 const isLocalhost = ['localhost', '127.0.0.1'].includes(Astro.url.hostname);
-const showBootstrapHint = isLocalhost && !hasCustomAdminPassword();
+const showBootstrapHint = isLocalhost && hasBootstrapPasswordFile();
+const envManagedPw = isEnvManagedPassword();
 
-interface PostRow {
+type PostRow = {
   id: number;
   slug: string;
   title: string;
@@ -30,7 +32,7 @@ interface PostRow {
   created_at: string;
 }
 
-interface NoteRow {
+type NoteRow = {
   id: number;
   kind: string;
   title: string;
@@ -41,7 +43,7 @@ interface NoteRow {
   created_at: string;
 }
 
-interface ProjectRow {
+type ProjectRow = {
   id: number;
   name: string;
   tagline: string;
@@ -49,7 +51,7 @@ interface ProjectRow {
   created_at: string;
 }
 
-interface CurationRow {
+type CurationRow = {
   id: number;
   kind: string;
   title: string;
@@ -58,7 +60,7 @@ interface CurationRow {
   rating: number;
 }
 
-interface FriendRow {
+type FriendRow = {
   id: number;
   name: string;
   url: string;
@@ -66,14 +68,14 @@ interface FriendRow {
   approved: number;
 }
 
-interface TimelineRow {
+type TimelineRow = {
   id: number;
   date_label: string;
   title: string;
   tag: string;
 }
 
-interface CommentRow {
+type CommentRow = {
   id: number;
   target_key: string;
   author: string;
@@ -84,7 +86,7 @@ interface CommentRow {
   created_at: string;
 }
 
-interface VisitorRow {
+type VisitorRow = {
   fingerprint: string;
   ip: string;
   region: string;
@@ -95,7 +97,7 @@ interface VisitorRow {
   last_seen: number;
 }
 
-interface VisitLogRow {
+type VisitLogRow = {
   id: number;
   ip: string;
   region: string;
@@ -158,7 +160,6 @@ const accentPresets = [
 <LumenLayout title="在线创作台" activeNav="studio">
   <div class="mx-auto max-w-5xl px-6 pt-10 lg:px-10">
     {!isAuthed ? (
-      <!-- Password Gate -->
       <div class="mx-auto mt-12 max-w-md rounded-2xl bg-neutral-2/70 p-7 ring-1 ring-border">
         <p class="font-mono text-caption-10 uppercase tracking-[1.5px] text-accent">LUMEN INK STUDIO</p>
         <h1 class="mt-1.5 font-serif text-title-24 font-medium text-neutral-10">进入在线创作台</h1>
@@ -179,7 +180,7 @@ const accentPresets = [
             />
             {showBootstrapHint && (
               <p class="mt-1.5 font-mono text-caption-10 text-neutral-6">
-                本地初始口令：lumen2026（登录后可在「状态与设置」底部修改为专属强口令，外网访问自动隐藏此提示）
+                首次启动已自动生成随机强口令，请查看项目本地文件 <code>data/INITIAL_ADMIN_PASSWORD.txt</code>（登录后修改口令会自动销毁该文件）
               </p>
             )}
           </div>
@@ -193,7 +194,6 @@ const accentPresets = [
         </form>
       </div>
     ) : (
-      <!-- Authenticated Studio Workspace -->
       <div>
         <header class="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
           <div>
@@ -262,7 +262,12 @@ const accentPresets = [
         </div>
 
         <!-- Shared Hidden Image File Picker -->
-        <input type="file" id="hidden-img-picker" accept="image/*" class="hidden" />
+        <input
+          type="file"
+          id="hidden-img-picker"
+          accept="image/png,image/jpeg,image/webp,image/gif"
+          class="hidden"
+        />
 
         <!-- TAB 1: Write / Edit Posts (With Paste & Upload Image Support!) -->
         <section id="tab-post" class="studio-panel grid grid-cols-1 gap-8 lg:grid-cols-[1.55fr_1fr]">
@@ -1199,7 +1204,9 @@ const accentPresets = [
             <div>
               <h3 class="font-serif text-title-20 font-medium text-neutral-10">🔒 安全中心 · 修改管理口令</h3>
               <p class="mt-1 text-label-12 text-neutral-7">
-                口令采用加盐 <code>scrypt</code> 单向哈希存储，并已启用同 IP 连续输错 5 次锁定 15 分钟的防暴力破解保护。
+                {envManagedPw
+                  ? '当前口令由服务器环境变量 ADMIN_PASSWORD 托管，如需修改请更新环境变量并重启服务。'
+                  : '口令采用异步加盐 scrypt 单向哈希存储，并已启用真实客户端 IP 连续输错 5 次锁定 15 分钟保护。'}
               </p>
             </div>
             <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
@@ -1625,7 +1632,8 @@ const accentPresets = [
           const hex = sw.getAttribute('data-hex') || '#af5744';
           const input = document.getElementById('accent-input') as HTMLInputElement | null;
           if (input) input.value = hex;
-          document.documentElement.style.setProperty('--color-accent', hex);
+          document.documentElement.style.setProperty('--custom-accent-light', hex);
+          document.documentElement.style.setProperty('--lumen-accent', hex);
         });
       });
 

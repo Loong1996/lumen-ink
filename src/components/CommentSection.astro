@@ -8,7 +8,7 @@ interface Props {
 
 const { targetKey, heading = '回响与留言' } = Astro.props;
 
-interface CommentRow {
+type CommentRow = {
   id: number;
   target_key: string;
   author: string;
@@ -156,11 +156,12 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
               <div>
                 <header class="mb-1 flex flex-wrap items-baseline justify-between gap-2">
                   <div class="flex flex-wrap items-baseline gap-2">
-                    {c.website ? (
+                    {c.website &&
+                    (c.website === '/' || c.website.startsWith('http://') || c.website.startsWith('https://')) ? (
                       <a
                         href={c.website}
-                        target="_blank"
-                        rel="noopener noreferrer"
+                        target={c.website === '/' ? undefined : '_blank'}
+                        rel={c.website === '/' ? undefined : 'noopener noreferrer'}
                         class="font-serif font-medium text-neutral-10 underline decoration-border underline-offset-4 hover:decoration-accent"
                       >
                         {c.author}

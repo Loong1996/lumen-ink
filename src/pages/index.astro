@@ -6,7 +6,7 @@ recordPageVisit(Astro.request, Astro.clientAddress);
 const settings = getSettings();
 const stats = getSiteStats();
 
-interface PostItem {
+type PostItem = {
   id: number;
   slug: string;
   title: string;
@@ -18,7 +18,7 @@ interface PostItem {
   created_at: string;
 }
 
-interface NoteItem {
+type NoteItem = {
   id: number;
   kind: string;
   title: string;
@@ -29,7 +29,7 @@ interface NoteItem {
   created_at: string;
 }
 
-interface ProjectItem {
+type ProjectItem = {
   id: number;
   name: string;
   tagline: string;
@@ -40,7 +40,7 @@ interface ProjectItem {
   repo_url: string;
 }
 
-interface CommentItem {
+type CommentItem = {
   author: string;
   content: string;
 }
@@ -61,7 +61,7 @@ const latestLetter = db
   .prepare('SELECT author, content FROM comments WHERE is_owner = 0 ORDER BY id DESC LIMIT 1')
   .get() as CommentItem | undefined;
 
-interface CurationMini {
+type CurationMini = {
   kind: string;
   title: string;
   status: string;
@@ -86,14 +86,13 @@ function chineseDateLabel(dateStr: string): string {
   const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
   return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日${weekdays[d.getDay()]}`;
 }
-const isPortalShot = Astro.url.searchParams.get('shot') === 'portal';
 ---
 
 <LumenLayout activeNav="home">
   <!-- ===================================================================== -->
   <!-- SCREEN 1: Strictly Full-Viewport Cover (Zero leaking of below-fold)   -->
   <!-- ===================================================================== -->
-  <section class:list={['relative mx-auto max-w-[1400px] px-6 lg:px-12 xl:px-16', isPortalShot && 'hidden']}>
+  <section class="relative mx-auto max-w-[1400px] px-6 lg:px-12 xl:px-16">
     <!-- Subtle Warm Center Glow behind Avatar & Headline -->
     <div
       aria-hidden="true"
@@ -283,11 +282,7 @@ const isPortalShot = Astro.url.searchParams.get('shot') === 'portal';
   <!-- ===================================================================== -->
   <div
     id="below-fold-portal"
-    data-force-show={isPortalShot ? '1' : '0'}
-    class:list={[
-      'transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]',
-      isPortalShot ? 'opacity-100 translate-y-0 pointer-events-auto' : 'pointer-events-none translate-y-6 opacity-0',
-    ]}
+    class="pointer-events-none translate-y-6 opacity-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
   >
     <!-- SCREEN 2: Ink-on-Washi Editorial Portal (近期笔墨 · 碎念 · 来信) -->
     <section class="mx-auto pt-12 max-w-[1240px] px-6 lg:px-12">
@@ -519,12 +514,16 @@ const isPortalShot = Astro.url.searchParams.get('shot') === 'portal';
   </div>
 
   <script>
+    let homeAbort: AbortController | null = null;
+
     function bindHomeScrollReveal() {
+      homeAbort?.abort();
       const portal = document.getElementById('below-fold-portal');
       if (!portal) return;
 
+      homeAbort = new AbortController();
       const syncReveal = () => {
-        if (portal.dataset.forceShow === '1' || window.scrollY > 18) {
+        if (window.scrollY > 18) {
           portal.classList.remove('opacity-0', 'translate-y-6', 'pointer-events-none');
           portal.classList.add('opacity-100', 'translate-y-0', 'pointer-events-auto');
         } else {
@@ -534,9 +533,13 @@ const isPortalShot = Astro.url.searchParams.get('shot') === 'portal';
       };
 
       syncReveal();
-      window.addEventListener('scroll', syncReveal, { passive: true });
+      window.addEventListener('scroll', syncReveal, { passive: true, signal: homeAbort.signal });
     }
 
+    document.addEventListener('astro:before-swap', () => {
+      homeAbort?.abort();
+      homeAbort = null;
+    });
     document.addEventListener('astro:page-load', bindHomeScrollReveal);
   </script>
 </LumenLayout>

@@ -1,13 +1,16 @@
 import type { APIRoute } from 'astro';
 import { db, extractVisitorMeta, getSiteStats, nowFormatted } from '../../lib/db';
+import { readBoundedJson } from '../../lib/http';
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
   let pagePath = '/';
   try {
-    const body = await request.json();
-    if (body?.path) pagePath = String(body.path).slice(0, 160);
+    const body = await readBoundedJson<{ path?: string }>(request, 4 * 1024);
+    if (body?.path && String(body.path).startsWith('/')) {
+      pagePath = String(body.path).slice(0, 160);
+    }
   } catch {
-    // ignore empty body
+    // ignore empty or non-JSON heartbeat body
   }
 
   const meta = extractVisitorMeta(request, clientAddress, pagePath);
@@ -37,6 +40,10 @@ export const POST: APIRoute = async ({ request, clientAddress }) => {
     now,
     today
   );
+
+  db.prepare(
+    'DELETE FROM visitors WHERE fingerprint NOT IN (SELECT fingerprint FROM visitors ORDER BY last_seen DESC LIMIT 10000)'
+  ).run();
 
   const stats = getSiteStats();
   return Response.json({

@@ -7,6 +7,23 @@ _以微光探新知，留余白载笔墨。_
 一套融合**手工洒金和纸美学**与 **AI 公开实验室门户**的全栈动态个人网站系统。  
 基于 **Astro 5 SSR + Tailwind CSS v4 + Node Native SQLite** 构建，零外部数据库依赖，开箱即用。
 
+<br />
+
+<img src="./docs/screenshots/hero-light.png" width="100%" alt="Lumen Ink 暖白宣纸首屏预览" />
+
+<table>
+  <tr>
+    <td width="50%">
+      <img src="./docs/screenshots/hero-dark.png" width="100%" alt="碳墨暗夜首屏模式" />
+      <p align="center"><sub>碳墨暗夜双主题自适应</sub></p>
+    </td>
+    <td width="50%">
+      <img src="./docs/screenshots/portal-light.png" width="100%" alt="下屏笔墨与碎念门户" />
+      <p align="center"><sub>向下滚动展开「近期笔墨 · 碎念 · 来信 · 造物」门户</sub></p>
+    </td>
+  </tr>
+</table>
+
 </div>
 
 ---

@@ -64,6 +64,8 @@ const mobileMainNav = [
     <script is:inline>
       (function applyTheme() {
         function resolveTheme() {
+          const urlTheme = new URLSearchParams(window.location.search).get('theme');
+          if (urlTheme === 'dark' || urlTheme === 'light') return urlTheme;
           const saved = localStorage.getItem('lumen-theme');
           if (saved === 'dark' || saved === 'light') return saved;
           return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';

@@ -205,7 +205,7 @@
     // Scroll-linked subtle opacity boost: ultra-subtle at scrollY=0 (like innei.in hero), richer as you scroll into writing
     function syncScrollOpacity() {
       if (!canvas) return;
-      const ratio = Math.min(1, window.scrollY / 420);
+      const ratio = window.location.search.includes('shot=portal') ? 1 : Math.min(1, window.scrollY / 420);
       const base = 0.42 + ratio * 0.58;
       canvas.style.opacity = base.toFixed(3);
     }

@@ -4,22 +4,22 @@
 
 _以微光探新知，留余白载笔墨。_
 
-一套融合**手工洒金和纸美学**与 **AI 公开实验室门户**的全栈动态个人网站系统。  
-基于 **Astro 5 SSR + Tailwind CSS v4 + Node Native SQLite** 构建，零外部数据库依赖，开箱即用。
+一套融合 **Lettra 电影级四幕 3D 意境世界（秋枫山坡 · 万里晴空 · 碧水锦鲤池 · 池面浮笺）** 与 **手工宣纸余白美学** 的全栈动态个人网站系统。  
+基于 **Astro 5 SSR + Three.js WebGL2 + Tailwind CSS v4 + Node Native SQLite** 构建，零外部数据库依赖，开箱即用。
 
 <br />
 
-<img src="./docs/screenshots/hero-light.png" width="100%" alt="Lumen Ink 暖白宣纸首屏预览" />
+<img src="./docs/screenshots/hero-light.png" width="100%" alt="Lumen Ink 3D 红枫坡与晴空首屏预览" />
 
 <table>
   <tr>
     <td width="50%">
-      <img src="./docs/screenshots/hero-dark.png" width="100%" alt="碳墨暗夜首屏模式" />
-      <p align="center"><sub>碳墨暗夜双主题自适应</sub></p>
+      <img src="./docs/screenshots/hero-dark.png" width="100%" alt="星夜深蓝 3D 首屏模式" />
+      <p align="center"><sub>晴空 / 星夜双色与「晴空 / 宣纸」双意境一键切换</sub></p>
     </td>
     <td width="50%">
-      <img src="./docs/screenshots/portal-light.png" width="100%" alt="下屏笔墨与碎念门户" />
-      <p align="center"><sub>向下滚动展开「近期笔墨 · 碎念 · 来信 · 造物」门户</sub></p>
+      <img src="./docs/screenshots/portal-light.png" width="100%" alt="碧水锦鲤池与池面漂浮信笺门户" />
+      <p align="center"><sub>向下漫游潜入 3D 锦鲤池与池面漂浮纸页门户</sub></p>
     </td>
   </tr>
 </table>
@@ -30,10 +30,10 @@ _以微光探新知，留余白载笔墨。_
 
 ## ✨ 设计与核心特性
 
-### 1. 纸墨视觉与双色主题
-- **首屏沉浸封面 + 滚屏渐显门户**：进入主页静止不动时，整屏仅呈现头像、字重混排宣言、`✦ AI Agents` 流光胶囊与呼吸光标；向下滚动时，「近期笔墨 · 碎念 · 来信 · 造物与实验 · 笔耕不辍」门户矩阵柔和浮现。
-- **全屏洒金花草和纸画布 (`WashiPaperCanvas`)**：底层 `<canvas>` 实时绘制蚕丝长纤维、洒金微粒、压花银杏叶与红枫花瓣，随滚动深度动态调节纸纹层次。
-- **暖白宣纸 / 碳墨暗夜自适应**：浅色模式采用象牙宣纸白 (`#fefdfa`) 配赤陶朱砂 (`#af5744`)，暗夜模式切换为碳墨灰 (`#1c1c1e`) 配珊瑚浅绯 (`#e39382`)，内置 5 款传统和色一键换肤。
+### 1. 四幕 3D 电影级滚屏世界与双意境切换
+- **四幕连续 3D 镜头叙事 (`LettraSceneCanvas` + `lettra-engine.ts`)**：基于 Three.js WebGL2 还原 `lettra.dev`（MIT License © JOYCO）原版 3D 场景与着色器——第一幕**秋枫山坡**（3D 红枫树干与 8×7 彩绘叶簇图集、15 块 3D 岩石、三维高度场秋草坡与随风立体翻滚的红枫落叶），第二幕**万里晴空**（3D 巨幅曲率叶脉特写与百叶迎风掠过），第三幕**碧水锦鲤池**（GPU Ping-Pong 二维波动方程实时水波纹、Voronoi 青瓷水光焦散、5 尾骨骼动画游动 3D 锦鲤与漂浮白梅 + `sheet-paper.webp` 池面浮笺），第四幕**墨印巨字页脚**（`#111111` 曜石底、斜体 `Roboto Serif` 巨幅签名与四瓣木刻花印）。
+- **液态桥接自适应胶囊顶栏 + 原版双轨自然白噪音**：居中悬浮三段式连接胶囊栏，在首屏晴空上呈现莹白折射毛玻璃态，滚入深处自动平滑切换为曜石黑胶囊；点击 `|||` 开启原版林间风声与环境配乐，轻点锦鲤池面即荡开真实涟漪与水滴声效。
+- **「晴空 / 宣纸」双意境与白昼 / 星夜自适应**：顶栏与 `/studio` 后台均支持一键切换 **3D 晴空秋叶 (`sky`)** 与 **传统手工宣纸 (`washi`)** 两种气质。
 - **移动端一体式变形胶囊导航**：窄屏底部常驻圆润胶囊栏，点击 `≡` 时卡片在按钮正上方丝滑展开完整导航抽屉。
 
 ### 2. 六大门户频道与沉浸阅读
@@ -63,17 +63,22 @@ lumen-ink/
 ├── data/                        # [Git 忽略] 运行时自动生成的持久化数据目录（备份全站只需复制此目录）
 │   ├── lumen.db                 # Node 原生 SQLite 单文件数据库
 │   └── uploads/                 # 后台粘贴与上传的图片资源
+├── public/
+│   └── lettra/                  # 本地化 Lettra MIT 3D 模型(GLB/Draco)、彩绘贴图(WebP)与自然环境音效
 ├── src/
 │   ├── middleware.ts            # 全局安全中间件（CSP、防点击劫持、Origin 防护、请求体积限制）
 │   ├── lib/
 │   │   ├── db.ts                # 数据库 Schema、Markdown 净化解析、受控 IP 提取、异步 scrypt 鉴权
-│   │   └── http.ts              # 流式请求体积上限读取与安全连接判定
+│   │   ├── http.ts              # 流式请求体积上限读取与安全连接判定
+│   │   ├── lettra-data.ts       # 三维山坡高度场、树冠剪影掩码、岩石坐标与图集元数据
+│   │   └── lettra-engine.ts     # Three.js WebGL2 四幕场景引擎与 GPU 二维水波纹物理模拟
 │   ├── styles/
-│   │   └── lumen.css            # 明暗双色阶 Token、Web 字体引入、流光动画与排版契约
+│   │   └── lumen.css            # 液态玻璃胶囊折射阴影、Roboto Serif 字体与双色阶 Token
 │   ├── layouts/
-│   │   └── LumenLayout.astro    # 全局外壳（手绘笔触顶栏、手机底部变形胶囊、⌘K 搜索、页脚统计与备案）
+│   │   └── LumenLayout.astro    # 全局外壳（自适应连接胶囊顶栏、原版环境音效引擎、⌘K 问答、墨印巨字页脚）
 │   ├── components/
-│   │   ├── WashiPaperCanvas.astro  # 全屏洒金花草和纸动态画布
+│   │   ├── LettraSceneCanvas.astro # 三层 3D WebGL2 + 宣纸切换画布挂载组件
+│   │   ├── WritingHeatmap.astro    # 年度笔耕热力图组件
 │   │   └── CommentSection.astro    # 楼中楼评论、快捷表情与防刷点赞组件
 │   └── pages/
 │       ├── index.astro          # 门户首页

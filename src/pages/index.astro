@@ -6,6 +6,7 @@ import { db, getSettings, getSiteStats, recordPageVisit } from '../lib/db';
 recordPageVisit(Astro.request, Astro.clientAddress);
 const settings = getSettings();
 const stats = getSiteStats();
+const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g, '');
 
 type PostItem = {
   id: number;
@@ -18,7 +19,7 @@ type PostItem = {
   pinned: number;
   access_password: string;
   created_at: string;
-}
+};
 
 type NoteItem = {
   id: number;
@@ -29,7 +30,7 @@ type NoteItem = {
   content: string;
   likes: number;
   created_at: string;
-}
+};
 
 type ProjectItem = {
   id: number;
@@ -40,35 +41,41 @@ type ProjectItem = {
   tech_stack: string;
   demo_url: string;
   repo_url: string;
-}
+};
 
 type CommentItem = {
   author: string;
   content: string;
-}
-
-const recentPosts = db
-  .prepare('SELECT id, slug, title, summary, category, views, likes, pinned, access_password, created_at FROM posts WHERE draft = 0 ORDER BY pinned DESC, id DESC LIMIT 5')
-  .all() as PostItem[];
-
-const recentNotes = db
-  .prepare('SELECT id, kind, title, mood, location, content, likes, created_at FROM notes WHERE is_private = 0 ORDER BY id DESC LIMIT 3')
-  .all() as NoteItem[];
-
-const featuredProjects = db
-  .prepare('SELECT id, name, tagline, description, status, tech_stack, demo_url, repo_url FROM projects ORDER BY sort_order ASC, id DESC LIMIT 3')
-  .all() as ProjectItem[];
-
-const latestLetter = db
-  .prepare('SELECT author, content FROM comments WHERE is_owner = 0 ORDER BY id DESC LIMIT 1')
-  .get() as CommentItem | undefined;
+};
 
 type CurationMini = {
   kind: string;
   title: string;
   status: string;
   created_at: string;
-}
+};
+
+const recentPosts = db
+  .prepare(
+    'SELECT id, slug, title, summary, category, views, likes, pinned, access_password, created_at FROM posts WHERE draft = 0 ORDER BY pinned DESC, id DESC LIMIT 5'
+  )
+  .all() as PostItem[];
+
+const recentNotes = db
+  .prepare(
+    'SELECT id, kind, title, mood, location, content, likes, created_at FROM notes WHERE is_private = 0 ORDER BY id DESC LIMIT 3'
+  )
+  .all() as NoteItem[];
+
+const featuredProjects = db
+  .prepare(
+    'SELECT id, name, tagline, description, status, tech_stack, demo_url, repo_url FROM projects ORDER BY sort_order ASC, id DESC LIMIT 3'
+  )
+  .all() as ProjectItem[];
+
+const latestLetter = db
+  .prepare('SELECT author, content FROM comments WHERE is_owner = 0 ORDER BY id DESC LIMIT 1')
+  .get() as CommentItem | undefined;
 
 const recentCurations = db
   .prepare('SELECT kind, title, status, created_at FROM curations ORDER BY id DESC LIMIT 2')
@@ -86,226 +93,277 @@ function chineseDateLabel(dateStr: string): string {
   const d = new Date(dateStr.replace(' ', 'T'));
   if (Number.isNaN(d.getTime())) return dateStr.slice(0, 10);
   const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日${weekdays[d.getDay()]}`;
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${weekdays[d.getDay()]}`;
 }
 ---
 
 <LumenLayout activeNav="home">
+  <!-- Left-Edge 5-Stop Vertical Scene Scrubber Rail (Lettra.dev signature) -->
+  <nav
+    id="lettra-scene-rail"
+    aria-label="四幕场景定位"
+    class="fixed top-1/2 left-4 z-30 hidden -translate-y-1/2 flex-col items-center gap-2.5 md:flex lg:left-5"
+  >
+    {[
+      { id: 'scene-hero', label: '第一幕 · 秋枫山坡' },
+      { id: 'scene-sky', label: '第二幕 · 万里晴空' },
+      { id: 'scene-pond', label: '第三幕 · 碧水锦鲤' },
+      { id: 'scene-sheet', label: '浮笺 · 近期笔墨' },
+      { id: 'scene-footer', label: '终章 · 墨印页脚' },
+    ].map((sc, idx) => (
+      <button
+        type="button"
+        data-scene-jump={sc.id}
+        title={sc.label}
+        aria-label={sc.label}
+        class:list={[
+          'scene-dot cursor-pointer rounded-full transition-all duration-300',
+          idx === 0
+            ? 'h-8 w-2 bg-white shadow-[0_0_12px_rgba(0,0,0,0.22)]'
+            : 'size-2 bg-white/55 hover:bg-white/95',
+        ]}
+      />
+    ))}
+  </nav>
+
   <!-- ===================================================================== -->
-  <!-- SCREEN 1: Strictly Full-Viewport Cover (Zero leaking of below-fold)   -->
+  <!-- ACT I: Autumn Maple Hill (Left) + Giant Roboto Serif Hero (Right)     -->
   <!-- ===================================================================== -->
-  <section class="relative mx-auto max-w-[1400px] px-6 lg:px-12 xl:px-16">
-    <!-- Subtle Warm Center Glow behind Avatar & Headline -->
-    <div
-      aria-hidden="true"
-      class="pointer-events-none absolute left-1/2 top-[43%] -z-10 size-[280px] -translate-x-1/2 -translate-y-1/2 rounded-full lg:size-[480px]"
-      style="background: var(--hero-glow);"
-    ></div>
+  <section id="scene-hero" class="relative mx-auto max-w-[1440px] px-6 md:px-10 lg:px-14 xl:px-20">
+    <div class="relative flex min-h-[100svh] flex-col justify-between pt-22 pb-22 md:pt-24 md:pb-10 lg:pt-28 lg:pb-12">
+      <div class="my-auto grid grid-cols-1 items-center gap-8 md:grid-cols-[0.82fr_1.18fr] lg:grid-cols-[0.92fr_1.08fr]">
+        <!-- Left Reserve Space for Painted Autumn Maple Tree & Russet Hillside -->
+        <div aria-hidden="true" class="hidden min-h-[300px] md:block lg:min-h-[340px]"></div>
 
-    <div class="flex min-h-[100svh] flex-col items-center justify-center pt-10 pb-24 lg:min-h-[calc(100svh-4.5rem)] lg:py-14">
-      <div class="flex-1"></div>
+        <!-- Right Sculptural Lettra Hero Column (3D Maple Leaves pass behind AND in front!) -->
+        <div id="hero-stage" class="max-w-2xl transition-transform duration-200 ease-out md:pl-4 lg:pl-6">
+          <div class="lumen-reveal mb-5 inline-flex items-center gap-2.5 rounded-full border border-white/45 bg-white/18 px-3.5 py-1.5 backdrop-blur-md dark:border-white/15 dark:bg-black/25">
+            <span class="lumen-squircle inline-flex size-5 overflow-hidden ring-1 ring-white/50">
+              <img src={settings.avatar_url} alt={settings.owner_name} width="20" height="20" class="size-full object-cover" />
+            </span>
+            <span class="lettra-hero-sub font-mono text-[11.5px] tracking-[0.06em]">
+              {settings.hero_greeting} {settings.owner_name} · {settings.status_emoji || '✦'} {settings.status_text || settings.brand_title}
+            </span>
+          </div>
 
-      <!-- Avatar -->
-      <div class="lumen-reveal mb-8">
-        <div class="size-22 overflow-hidden rounded-full bg-neutral-2 ring-1 ring-black/[0.06] dark:ring-white/[0.1] lg:size-28">
-          <img
-            src={settings.avatar_url}
-            alt={`${settings.owner_name} 头像`}
-            width="112"
-            height="112"
-            class="block size-full object-cover"
-          />
+          <h1
+            class="lettra-display lettra-hero-text lumen-reveal lumen-delay-1 font-normal tracking-[-0.03em] text-neutral-10"
+            style="font-size: clamp(3.15rem, 6.2vw, 5.5rem); line-height: 0.98;"
+          >
+            Ideas,
+            <br />
+            <span class="italic font-light lettra-hero-accent">unbound.</span>
+          </h1>
+
+          <p
+            style="font-family: var(--font-lettra-serif);"
+            class="lettra-hero-sub lumen-reveal lumen-delay-2 mt-6 max-w-xl text-[1.08rem] leading-[1.7] text-neutral-8 lg:text-[1.22rem]"
+          >
+            {settings.hero_verb_1}{' '}
+            <em class="font-medium not-italic underline decoration-white/45 underline-offset-4">
+              {settings.hero_italic}
+            </em>{' '}
+            {settings.hero_verb_2} —— {settings.hero_subtitle}
+          </p>
+
+          <!-- Exact Lettra Hero Command Box (#ededdf warm ivory-sage + black action button) -->
+          <div class="lumen-reveal lumen-delay-3 mt-8 flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              id="hero-cmd-pill"
+              title="点击唤起全站检索与 AI 知识库问答 (⌘K)"
+              class="lettra-command-box group inline-flex h-12 cursor-pointer items-center gap-3.5 rounded-2xl px-5 font-mono text-[12.5px] transition-transform hover:scale-[1.015]"
+            >
+              <span class="opacity-65">$</span>
+              <span>lumen-ink · {settings.hero_badge}</span>
+              <span class="ml-1 inline-flex size-7 items-center justify-center rounded-full bg-[#191919] text-[10.5px] text-white transition-transform group-hover:scale-105 dark:bg-white dark:text-[#191919]">
+                ⌘K
+              </span>
+            </button>
+
+            <a
+              href="/posts"
+              aria-label="进入文稿目录"
+              title="阅读最新长文"
+              class="lettra-pill inline-flex size-11 items-center justify-center rounded-full text-white/90 transition-transform hover:scale-105 hover:text-white"
+            >
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M5 12h14"></path>
+                <path d="m12 5 7 7-7 7"></path>
+              </svg>
+            </a>
+
+            <!-- Subtle Social Capsules -->
+            {settings.social_github && (
+              <a
+                href={settings.social_github}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label="GitHub"
+                title="GitHub"
+                class="lettra-frosted-pill inline-flex size-11 items-center justify-center rounded-full transition-transform hover:scale-105"
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85">
+                  <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path>
+                  <path d="M9 18c-4.51 2-5-2-7-2"></path>
+                </svg>
+              </a>
+            )}
+            <a
+              href="/rss.xml"
+              aria-label="RSS 订阅"
+              title="RSS 订阅"
+              class="lettra-frosted-pill inline-flex size-11 items-center justify-center rounded-full transition-transform hover:scale-105"
+            >
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85">
+                <rect width="18" height="18" x="3" y="3" rx="3.5"></rect>
+                <path d="M7.5 12.5a4 4 0 0 1 4 4"></path>
+                <path d="M7.5 8.5a8 8 0 0 1 8 8"></path>
+                <circle cx="8" cy="16" r="0.85" fill="currentColor"></circle>
+              </svg>
+            </a>
+          </div>
         </div>
       </div>
 
-      <!-- Outfit / Sans 300 + 560 + Sans Italic + Shimmer Pill + Blinking Cursor -->
-      <h1 class="lumen-reveal lumen-delay-1 text-center text-title-24 font-normal leading-relaxed text-neutral-9 lg:text-[2.55rem] lg:leading-[1.36]">
-        <span style="font-weight: 300; opacity: 0.82;">{settings.hero_greeting} </span>
-        <span
-          style="font-weight: 560; letter-spacing: -0.03em; text-shadow: 0 0 28px color-mix(in srgb, var(--color-accent) 22%, transparent);"
-          class="text-accent"
+      <!-- Bottom Center Connected Frosted Double-Pill: [ Scroll Down ][ v ] -->
+      <div class="lumen-reveal lumen-delay-3 flex justify-center pt-6">
+        <button
+          type="button"
+          id="hero-scroll-btn"
+          class="group inline-flex cursor-pointer items-center gap-1"
         >
-          {settings.owner_name}
-        </span>
-        <span
-          style="font-weight: 300; display: inline-block; transform: rotate(-8deg) translateY(-0.03em); margin-left: 0.14em;"
-        >
-          👋
-        </span>
-        <br />
-        <span style="font-weight: 300; opacity: 0.78;">{settings.hero_verb_1} </span>
-        <span
-          style="font-weight: 520; letter-spacing: -0.02em; font-style: italic;"
-          class="text-accent"
-        >
-          {settings.hero_italic}
-        </span>
-        <span style="font-weight: 300; opacity: 0.78;"> {settings.hero_verb_2} </span>
-        <span class="lumen-twinkle mx-1.5">✦</span>
-        <code class="lumen-shimmer-pill">{settings.hero_badge}</code>
-        <span class="lumen-cursor" aria-hidden="true"></span>
-      </h1>
-
-      <!-- Uppercase Subtitle -->
-      <div class="lumen-reveal lumen-delay-2 mt-4 max-w-xl text-center text-caption-10 uppercase tracking-[1.3px] text-neutral-6 lg:text-label-12 lg:tracking-[1.5px]">
-        {settings.hero_subtitle}
-      </div>
-
-      <div class="flex-[1.35]"></div>
-
-      <!-- Poetic Noto Serif SC Quote + 3-Part Minimal Stats -->
-      <div class="lumen-reveal lumen-delay-3 text-center">
-        <div class="max-w-[65ch] font-serif text-label-12 italic text-neutral-6 lg:text-copy-13">
-          {settings.hero_quote}
-        </div>
-        <div class="mt-2.5 flex flex-wrap justify-center gap-3 text-caption-10 tracking-wide text-neutral-5">
-          <span>{stats.postCount + stats.noteCount} 篇</span>
-          <span>·</span>
-          <span>{stats.wanWords} 万字</span>
-          <span>·</span>
-          <span>{stats.uniqueVisitors} 位访客</span>
-          <span>·</span>
-          <span>{stats.days} 天</span>
-        </div>
-      </div>
-
-      <!-- Complete 7-Icon Lumen Ink Social Row (X, RSS, Email, GitHub, 网易云音乐, 哔哩哔哩, Telegram) -->
-      <div class="lumen-reveal lumen-delay-3 mt-7 flex flex-wrap items-center justify-center gap-2 sm:gap-3">
-        {settings.social_x && (
-          <a
-            href={settings.social_x}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="X"
-            title="X / Twitter"
-            class="flex size-10 items-center justify-center rounded-full text-neutral-6 transition-colors duration-200 hover:bg-neutral-2/80 hover:text-neutral-9"
+          <span
+            style="font-family: var(--font-lettra-serif);"
+            class="lettra-frosted-pill inline-flex h-10 items-center rounded-full px-5 text-[13px] tracking-[0.02em] transition-transform group-hover:scale-[1.02]"
           >
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"></path>
+            Scroll Down · 向下漫游
+          </span>
+          <span class="lettra-frosted-pill inline-flex size-10 items-center justify-center rounded-full transition-transform group-hover:translate-y-0.5">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m6 9 6 6 6-6"></path>
             </svg>
-          </a>
-        )}
-
-        <a
-          href="/rss.xml"
-          aria-label="RSS"
-          title="RSS 订阅"
-          class="flex size-10 items-center justify-center rounded-full text-neutral-6 transition-colors duration-200 hover:bg-neutral-2/80 hover:text-neutral-9"
-        >
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-            <rect width="18" height="18" x="3" y="3" rx="3.5"></rect>
-            <path d="M7.5 12.5a4 4 0 0 1 4 4"></path>
-            <path d="M7.5 8.5a8 8 0 0 1 8 8"></path>
-            <circle cx="8" cy="16" r="0.85" fill="currentColor"></circle>
-          </svg>
-        </a>
-
-        {settings.social_email && (
-          <a
-            href={settings.social_email}
-            aria-label="Email"
-            title="发送邮件"
-            class="flex size-10 items-center justify-center rounded-full text-neutral-6 transition-colors duration-200 hover:bg-neutral-2/80 hover:text-neutral-9"
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-              <rect width="18" height="14" x="3" y="5" rx="2.2"></rect>
-              <path d="m3 7 9 6 9-6"></path>
-            </svg>
-          </a>
-        )}
-
-        {settings.social_github && (
-          <a
-            href={settings.social_github}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="GitHub"
-            title="GitHub"
-            class="flex size-10 items-center justify-center rounded-full text-neutral-6 transition-colors duration-200 hover:bg-neutral-2/80 hover:text-neutral-9"
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-              <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path>
-              <path d="M9 18c-4.51 2-5-2-7-2"></path>
-            </svg>
-          </a>
-        )}
-
-        {settings.social_music && (
-          <a
-            href={settings.social_music}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="网易云音乐"
-            title="网易云音乐"
-            class="flex size-10 items-center justify-center rounded-full text-neutral-6 transition-colors duration-200 hover:bg-neutral-2/80 hover:text-neutral-9"
-          >
-            <!-- Exact MingCute NetEase Cloud Music SVG from innei.in -->
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M10.422 11.375c-.294 1.028.012 2.065.784 2.653c1.061.81 2.565.3 2.874-.995c.08-.337.103-.722.027-1.056c-.23-1.001-.521-1.988-.792-2.996c-1.33.154-2.543 1.172-2.893 2.394Zm5.548-.287c.273 1.012.285 2.017-.127 3c-1.128 2.69-4.722 3.14-6.573.826c-1.302-1.627-1.28-3.961.06-5.734c.78-1.032 1.804-1.707 3.048-2.054l.379-.104c-.084-.415-.188-.816-.243-1.224c-.176-1.317.512-2.503 1.744-3.04c1.226-.535 2.708-.216 3.53.76c.406.479.395 1.08-.025 1.464c-.412.377-.997.346-1.435-.09c-.247-.246-.51-.44-.877-.436c-.525.006-.987.418-.945.937c.037.468.172.93.3 1.386c.022.078.216.135.338.153c1.333.197 2.504.731 3.472 1.676c2.558 2.493 2.861 6.531.672 9.44c-1.529 2.032-3.61 3.169-6.127 3.409c-4.621.44-8.664-2.53-9.7-7.127C2.29 9.575 5.013 4.86 9.812 3.633c.546-.14 1.082.182 1.22.728c.138.545-.186 1.084-.732 1.224c-3.83 0.98-6.002 4.74-5.162 8.587c.83 3.797 4.167 6.245 7.98 5.882c1.99-.19 3.64-1.09 4.85-2.697c1.622-2.155 1.397-5.146-.5-6.993c-.645-.63-1.418-1.01-2.3-1.158l.802 2.882Z" />
-            </svg>
-          </a>
-        )}
-
-        {settings.social_bilibili && (
-          <a
-            href={settings.social_bilibili}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="哔哩哔哩"
-            title="哔哩哔哩 Bilibili"
-            class="flex size-10 items-center justify-center rounded-full text-neutral-6 transition-colors duration-200 hover:bg-neutral-2/80 hover:text-neutral-9"
-          >
-            <!-- Exact MingCute Bilibili TV SVG from innei.in -->
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-              <path d="M7.172 2.757L10.414 6h3.171l3.243-3.242a1 1 0 1 1 1.415 1.414L16.414 6H18.5A3.5 3.5 0 0 1 22 9.5v8a3.5 3.5 0 0 1-3.5 3.5h-13A3.5 3.5 0 0 1 2 17.5v-8A3.5 3.5 0 0 1 5.5 6h2.085L5.757 4.171a1 1 0 0 1 1.415-1.414ZM18.5 8h-13a1.5 1.5 0 0 0-1.493 1.355L4 9.5v8a1.5 1.5 0 0 0 1.356 1.493L5.5 19h13a1.5 1.5 0 0 0 1.493-1.356L20 17.5v-8A1.5 1.5 0 0 0 18.5 8ZM8 11a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1Zm8 0a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1Z" />
-            </svg>
-          </a>
-        )}
-
-        {settings.social_telegram && (
-          <a
-            href={settings.social_telegram}
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Telegram"
-            title="Telegram"
-            class="flex size-10 items-center justify-center rounded-full text-neutral-6 transition-colors duration-200 hover:bg-neutral-2/80 hover:text-neutral-9"
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path d="m21.5 4.5-18 7 6.5 2.5 2.5 6.5 3-4 4.5 3.5 1.5-15.5Z"></path>
-              <path d="m10 14 11.5-9.5"></path>
-            </svg>
-          </a>
-        )}
+          </span>
+        </button>
       </div>
     </div>
   </section>
 
   <!-- ===================================================================== -->
-  <!-- BELOW-THE-FOLD PORTAL: Hidden at scroll=0, smoothly reveals on scroll -->
+  <!-- ACT II: Open Cerulean Sky & Multi-Depth 3D Leaves ("From every angle")-->
   <!-- ===================================================================== -->
-  <div
-    id="below-fold-portal"
-    class="pointer-events-none translate-y-6 opacity-0 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)]"
-  >
-    <!-- SCREEN 2: Ink-on-Washi Editorial Portal (近期笔墨 · 碎念 · 来信) -->
-    <section class="mx-auto pt-12 max-w-[1240px] px-6 lg:px-12">
-      <div class="grid grid-cols-1 gap-14 lg:grid-cols-[1.58fr_1fr] lg:gap-12">
+  <section id="scene-sky" class="relative mx-auto flex min-h-[88svh] max-w-[1200px] items-center justify-center px-6 py-24 text-center lg:px-14">
+    <div class="max-w-3xl">
+      <p class="lettra-hero-sub font-mono text-[11px] uppercase tracking-[0.26em] opacity-85">
+        ACT II · OPEN SKY &amp; LIVING INK
+      </p>
+      <h2
+        class="lettra-display lettra-hero-text mt-4 font-normal text-neutral-10"
+        style="font-size: clamp(2.6rem, 5.4vw, 4.7rem); line-height: 1.03;"
+      >
+        From every <span class="italic font-light lettra-hero-accent">angle.</span>
+      </h2>
+      <p
+        style="font-family: var(--font-lettra-serif);"
+        class="lettra-hero-sub mx-auto mt-6 max-w-2xl text-[1.12rem] italic leading-[1.85] text-neutral-7 lg:text-[1.32rem]"
+      >
+        「{cleanHeroQuote}」
+      </p>
+
+      <div class="lettra-pill mt-8 inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-full px-5 py-2 font-mono text-[11.5px] text-white/90">
+        <span>{stats.postCount} 篇长文</span>
+        <span class="opacity-45">·</span>
+        <span>{stats.noteCount} 则手记</span>
+        <span class="opacity-45">·</span>
+        <span>{stats.wanWords} 万字馆藏</span>
+        <span class="opacity-45">·</span>
+        <span>已笔耕 {stats.days} 天</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================================================================== -->
+  <!-- ACT III: Top-Down Emerald Koi Pond + Floating Cream Editorial Sheet   -->
+  <!-- ===================================================================== -->
+  <section id="scene-pond" class="relative mx-auto max-w-[1240px] px-4 pt-24 pb-10 sm:px-8 lg:px-14 lg:pt-32">
+    <!-- Water-Refracted Jade-Mint Display Heading over Swimming Koi Fish -->
+    <div class="mb-12 max-w-2xl px-2 lg:mb-16">
+      <p class="lettra-pond-sub font-mono text-[11px] uppercase tracking-[0.24em]">
+        ACT III · EMERALD KOI POND
+      </p>
+      <h2
+        class="lettra-display lettra-pond-heading mt-3 font-normal"
+        style="font-size: clamp(2.85rem, 5.8vw, 5.1rem); line-height: 1.0;"
+      >
+        Notes from
+        <br />
+        <span class="italic font-light">the pond.</span>
+      </h2>
+      <p
+        style="font-family: var(--font-lettra-serif);"
+        class="lettra-pond-sub mt-4 max-w-lg text-copy-15 leading-relaxed"
+      >
+        一页漂浮于碧水锦鲤池上的温润信笺——收录近期长文、读书观影拾遗、读者来信与正在打磨的造物实验。
+      </p>
+
+      <!-- Connected Frosted Double-Pill CTA: [ + ][ 展阅全部笔墨 ] -->
+      <div class="mt-7 flex flex-wrap items-center gap-3">
+        <a href="/posts" class="group inline-flex items-center gap-1">
+          <span class="lettra-frosted-pill inline-flex size-10 items-center justify-center rounded-full font-mono text-[16px] transition-transform group-hover:rotate-90">
+            +
+          </span>
+          <span
+            style="font-family: var(--font-lettra-serif);"
+            class="lettra-frosted-pill inline-flex h-10 items-center rounded-full px-5 text-[13.5px] transition-transform group-hover:translate-x-0.5"
+          >
+            展阅全部文稿
+          </span>
+        </a>
+
+        <a
+          href="/notes"
+          style="font-family: var(--font-lettra-serif);"
+          class="lettra-frosted-pill inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13px] transition-transform hover:scale-[1.02]"
+        >
+          <span>吉光片羽 · 手记</span>
+          <span>→</span>
+        </a>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- THE "LOST PAGE" FLOATING PAPER SHEET ON THE KOI POND                -->
+    <!-- =================================================================== -->
+    <div
+      id="scene-sheet"
+      class="lumen-floating-sheet lumen-inner-sheet lumen-tilt-sheet mx-auto max-w-[1140px] rounded-[26px] px-6 py-10 sm:px-11 sm:py-13 lg:px-16 lg:py-16"
+    >
+      <!-- Sheet Masthead Folio Line -->
+      <div class="mb-10 flex flex-wrap items-center justify-between gap-3 border-b border-hair pb-5 font-mono text-[11px] uppercase tracking-[0.18em] text-neutral-6">
+        <span>✿ LUMEN INK · FLOATING FOLIO</span>
+        <span>{settings.owner_name.toUpperCase()} · {stats.postCount + stats.noteCount} ENTRIES</span>
+      </div>
+
+      <!-- Part 1: Two-Column Editorial Split (Recent Essays + Musings & Guestbook) -->
+      <div class="grid grid-cols-1 gap-14 lg:grid-cols-[1.56fr_1fr] lg:gap-12">
         <!-- Left Main Column: RECENT WRITING / 近期笔墨 -->
         <div>
           <div class="mb-7">
-            <p class="font-serif text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
+            <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
               RECENT WRITING
             </p>
-            <h2 class="mt-1.5 font-serif text-title-24 font-normal tracking-[2px] text-neutral-8">
+            <h3
+              style="font-family: var(--font-lettra-serif);"
+              class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
+            >
               近期笔墨
-            </h2>
+            </h3>
           </div>
 
           <div class="relative pl-1">
             <span
               aria-hidden="true"
-              class="pointer-events-none absolute left-[15px] top-2 h-[72%] w-[1.5px] bg-gradient-to-b from-accent/85 via-accent/30 to-transparent"
+              class="pointer-events-none absolute left-[15px] top-2 h-[76%] w-[1.5px] bg-gradient-to-b from-accent/85 via-accent/30 to-transparent"
             ></span>
 
             <div class="space-y-7">
@@ -316,9 +374,9 @@ function chineseDateLabel(dateStr: string): string {
                   <a href={`/posts/${post.slug}`} class="group relative grid grid-cols-[26px_1fr_auto] items-baseline gap-x-4">
                     <span
                       class:list={[
-                        'relative z-[1] inline-flex h-[18px] w-[22px] items-center justify-center rounded-[2px] font-mono text-[10px]',
+                        'relative z-[1] inline-flex h-[18px] w-[22px] items-center justify-center rounded-[3px] font-mono text-[10px]',
                         isFirst
-                          ? 'bg-neutral-9 text-paper font-medium'
+                          ? 'bg-neutral-10 font-medium text-paper'
                           : 'bg-paper text-neutral-6 ring-1 ring-border',
                       ]}
                     >
@@ -327,18 +385,28 @@ function chineseDateLabel(dateStr: string): string {
 
                     <div>
                       {isFirst && (
-                        <div class="mb-1 font-serif text-label-12 text-neutral-6">
+                        <div class="mb-1 font-mono text-[11px] text-neutral-6">
                           {post.category} · {relativeTimeLabel(post.created_at)}
+                          {post.access_password ? ' · 🔒 私密口令' : ''}
                         </div>
                       )}
-                      <h3
+                      <h4
+                        style="font-family: var(--font-lettra-serif);"
                         class:list={[
-                          'font-serif font-normal text-neutral-9 transition-colors duration-200 group-hover:text-accent',
+                          'font-normal text-neutral-10 transition-colors duration-200 group-hover:text-accent',
                           isFirst ? 'text-title-20 leading-snug' : 'text-copy-16 leading-snug',
                         ]}
                       >
                         {post.title}
-                      </h3>
+                        {!isFirst && post.access_password && (
+                          <span class="ml-1.5 text-label-12 text-neutral-5" title="口令保护">🔒</span>
+                        )}
+                      </h4>
+                      {isFirst && post.summary && (
+                        <p class="mt-2 line-clamp-2 font-serif text-copy-13 leading-relaxed text-neutral-7">
+                          {post.summary}
+                        </p>
+                      )}
                       {!isFirst && (
                         <div class="mt-1 font-serif text-label-12 text-neutral-6">
                           文稿 · {post.category}
@@ -347,7 +415,7 @@ function chineseDateLabel(dateStr: string): string {
                     </div>
 
                     {!isFirst && (
-                      <span class="font-serif text-label-12 text-neutral-6">
+                      <span class="font-mono text-[11px] text-neutral-6">
                         {relativeTimeLabel(post.created_at)}
                       </span>
                     )}
@@ -358,39 +426,42 @@ function chineseDateLabel(dateStr: string): string {
           </div>
         </div>
 
-        <!-- Right Sidebar Column: MUSINGS (碎念) + LETTERS (来信) -->
+        <!-- Right Sidebar Column: MUSINGS (碎念与拾遗) + LETTERS (来信) -->
         <div class="lg:border-l lg:border-hair lg:pl-12">
           <div>
-            <p class="font-serif text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
-              MUSINGS
+            <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
+              MUSINGS &amp; CURATIONS
             </p>
-            <h2 class="mt-1.5 font-serif text-title-24 font-normal tracking-[2px] text-neutral-8">
-              碎念
-            </h2>
+            <h3
+              style="font-family: var(--font-lettra-serif);"
+              class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
+            >
+              碎念与拾遗
+            </h3>
 
             <div class="mt-6 space-y-5">
               {recentCurations.map((cur) => (
-                <div class="border-l border-accent/50 pl-4">
+                <div class="border-l-2 border-accent/55 pl-4">
                   <a
                     href="/curations"
-                    class="font-serif text-copy-14 leading-relaxed text-neutral-8 transition-colors hover:text-accent"
+                    class="font-serif text-copy-14 leading-relaxed text-neutral-9 transition-colors hover:text-accent"
                   >
                     {cur.status} · {cur.title}
                   </a>
-                  <div class="mt-1 font-serif text-label-12 text-neutral-6">
+                  <div class="mt-1 font-mono text-[11px] text-neutral-6">
                     {chineseDateLabel(cur.created_at + ' 12:00')}
                   </div>
                 </div>
               ))}
               {recentNotes.slice(0, 2).map((note) => (
-                <div class="border-l border-neutral-4/70 pl-4">
+                <div class="border-l border-neutral-4/80 pl-4">
                   <a
                     href="/notes"
                     class="line-clamp-2 font-serif text-copy-14 leading-relaxed text-neutral-8 transition-colors hover:text-accent"
                   >
                     {note.title ? `「${note.title}」 — ` : ''}{note.content}
                   </a>
-                  <div class="mt-1 font-serif text-label-12 text-neutral-6">
+                  <div class="mt-1 font-mono text-[11px] text-neutral-6">
                     {chineseDateLabel(note.created_at)}
                   </div>
                 </div>
@@ -402,12 +473,15 @@ function chineseDateLabel(dateStr: string): string {
             <div class="mt-10 border-t border-hair pt-8">
               <div class="flex items-baseline justify-between">
                 <div>
-                  <p class="font-serif text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
+                  <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
                     LETTERS
                   </p>
-                  <h2 class="mt-1.5 font-serif text-title-24 font-normal tracking-[2px] text-neutral-8">
+                  <h3
+                    style="font-family: var(--font-lettra-serif);"
+                    class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
+                  >
                     来信
-                  </h2>
+                  </h3>
                 </div>
                 <a href="/about#guestbook" class="font-serif text-label-12 text-neutral-6 hover:text-accent">
                   投递一封 →
@@ -415,12 +489,11 @@ function chineseDateLabel(dateStr: string): string {
               </div>
 
               {latestLetter ? (
-                <blockquote class="mt-5 pl-2">
-                  <p class="font-serif text-copy-14 leading-relaxed text-neutral-8">
-                    <span class="mr-1.5 font-serif text-title-20 text-neutral-5">“</span>
-                    {latestLetter.content}
+                <blockquote class="mt-5 rounded-xl bg-neutral-2/55 p-4 ring-1 ring-border">
+                  <p class="font-serif text-copy-14 italic leading-relaxed text-neutral-8">
+                    “{latestLetter.content}”
                   </p>
-                  <footer class="mt-3 text-right font-serif text-label-12 text-neutral-6">
+                  <footer class="mt-2.5 text-right font-mono text-[11px] text-neutral-6">
                     — {latestLetter.author}
                   </footer>
                 </blockquote>
@@ -431,125 +504,178 @@ function chineseDateLabel(dateStr: string): string {
           )}
         </div>
       </div>
-    </section>
 
-    <!-- SCREEN 3: PUBLIC LAB (造物与实验) + 笔耕不辍时间轴 -->
-    <section class="mx-auto mt-24 max-w-[1240px] px-6 lg:px-12">
-      <div class="mb-8 flex items-end justify-between">
-        <div>
-          <p class="font-serif text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
-            CRAFT &amp; EXPERIMENTS
-          </p>
-          <h2 class="mt-1.5 font-serif text-title-24 font-normal tracking-[2px] text-neutral-8">
-            造物与实验
-          </h2>
+      <!-- Part 2: Craft & Experiments Inside the Floating Pond Sheet -->
+      <div class="mt-14 border-t border-hair pt-12">
+        <div class="mb-7 flex items-end justify-between">
+          <div>
+            <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
+              CRAFT &amp; EXPERIMENTS
+            </p>
+            <h3
+              style="font-family: var(--font-lettra-serif);"
+              class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
+            >
+              造物与实验
+            </h3>
+          </div>
+          <a href="/projects" class="font-serif text-label-12 text-neutral-6 transition-colors hover:text-accent">
+            翻阅全部造物 →
+          </a>
         </div>
-        <a href="/projects" class="font-serif text-label-12 text-neutral-6 transition-colors hover:text-accent">
-          翻阅全部造物 →
-        </a>
-      </div>
 
-      <div class="grid grid-cols-1 gap-10 md:grid-cols-3">
-        {featuredProjects.map((proj, idx) => {
-          const stacks = proj.tech_stack ? proj.tech_stack.split(',').map((s) => s.trim()).filter(Boolean) : [];
-          return (
-            <article class="group border-t border-border pt-5">
-              <div class="flex items-center justify-between font-mono text-caption-10 text-neutral-6">
-                <span>0{idx + 1} · {proj.status.toUpperCase()}</span>
-                {proj.repo_url && (
-                  <a href={proj.repo_url} target="_blank" rel="noopener noreferrer" class="hover:text-accent">
-                    SOURCE ↗
-                  </a>
-                )}
-              </div>
-              <h3 class="mt-2.5 font-serif text-title-20 font-normal text-neutral-9 transition-colors group-hover:text-accent">
-                {proj.demo_url && proj.demo_url !== '#' ? (
-                  <a href={proj.demo_url}>{proj.name}</a>
-                ) : (
-                  proj.name
-                )}
-              </h3>
-              <p class="mt-1 font-serif text-copy-13 text-neutral-7">{proj.tagline}</p>
-              <p class="mt-2.5 text-copy-13 leading-relaxed text-neutral-6">{proj.description}</p>
-              {stacks.length > 0 && (
-                <div class="mt-3.5 flex flex-wrap gap-2 font-mono text-caption-10 text-neutral-6">
-                  {stacks.map((s) => (
-                    <span>#{s}</span>
-                  ))}
+        <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+          {featuredProjects.map((proj, idx) => {
+            const stacks = proj.tech_stack
+              ? proj.tech_stack.split(',').map((s) => s.trim()).filter(Boolean)
+              : [];
+            return (
+              <article class="group flex flex-col justify-between rounded-2xl bg-neutral-2/55 p-5 ring-1 ring-border transition-colors hover:bg-neutral-2">
+                <div>
+                  <div class="flex items-center justify-between font-mono text-caption-10 text-neutral-6">
+                    <span>0{idx + 1} · {proj.status.toUpperCase()}</span>
+                    {proj.repo_url && (
+                      <a href={proj.repo_url} target="_blank" rel="noopener noreferrer" class="hover:text-accent">
+                        SOURCE ↗
+                      </a>
+                    )}
+                  </div>
+                  <h4
+                    style="font-family: var(--font-lettra-serif);"
+                    class="mt-2.5 text-title-20 font-normal text-neutral-10 transition-colors group-hover:text-accent"
+                  >
+                    {proj.demo_url && proj.demo_url !== '#' ? (
+                      <a href={proj.demo_url}>{proj.name}</a>
+                    ) : (
+                      proj.name
+                    )}
+                  </h4>
+                  <p class="mt-1 font-serif text-copy-13 text-neutral-8">{proj.tagline}</p>
+                  <p class="mt-2 text-copy-13 leading-relaxed text-neutral-6">{proj.description}</p>
                 </div>
-              )}
-            </article>
-          );
-        })}
-      </div>
-    </section>
 
-    <!-- 笔耕不辍 Seasonal Horizon -->
-    <section class="mx-auto mt-24 max-w-[1100px] px-6 text-center lg:px-12">
-      <h2 class="font-serif text-title-24 font-normal tracking-[2px] text-neutral-8">笔耕不辍</h2>
-
-      <div class="relative mx-auto mt-10 max-w-4xl">
-        <div class="h-px w-full bg-border"></div>
-        <div class="relative -mt-[5px] flex justify-between px-[10%]">
-          {['冬', '春', '夏', '秋'].map((season, i) => (
-            <div class="flex flex-col items-center">
-              <span
-                class:list={[
-                  'size-2.5 rounded-full transition-transform hover:scale-125',
-                  i === 0 ? 'bg-accent ring-4 ring-accent/15' : 'bg-neutral-5/70',
-                ]}
-              />
-              <span class="mt-3.5 font-serif text-label-12 text-neutral-6">{season}</span>
-            </div>
-          ))}
+                {stacks.length > 0 && (
+                  <div class="mt-4 flex flex-wrap gap-2 border-t border-hair pt-3 font-mono text-caption-10 text-neutral-6">
+                    {stacks.map((s) => (
+                      <span>#{s}</span>
+                    ))}
+                  </div>
+                )}
+              </article>
+            );
+          })}
         </div>
       </div>
 
-      <div class="mx-auto mt-10 max-w-3xl text-left">
+      <!-- Part 3: Seasonal Cadence & Writing Heatmap Strip -->
+      <div class="mt-12 border-t border-hair pt-10">
+        <div class="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+          <div>
+            <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
+              WRITING CADENCE
+            </p>
+            <h3
+              style="font-family: var(--font-lettra-serif);"
+              class="mt-1 text-title-20 font-normal text-neutral-10"
+            >
+              笔耕不辍 · 岁时热力
+            </h3>
+          </div>
+          <a href="/timeline" class="font-serif text-label-12 text-neutral-6 transition-colors hover:text-accent">
+            翻阅完整时间线 →
+          </a>
+        </div>
+
         <WritingHeatmap compact />
       </div>
-
-      <div class="mt-8 font-serif text-copy-13 text-neutral-7">
-        {recentPosts[0] && (
-          <span>
-            近作 · <a href={`/posts/${recentPosts[0].slug}`} class="underline decoration-border underline-offset-4 hover:text-accent hover:decoration-accent">{recentPosts[0].title}</a>
-          </span>
-        )}
-        <span class="mx-2.5 text-neutral-5">·</span>
-        <a href="/timeline" class="text-neutral-6 transition-colors hover:text-accent">
-          翻阅完整时间线 →
-        </a>
-      </div>
-    </section>
-  </div>
+    </div>
+  </section>
 
   <script>
     let homeAbort: AbortController | null = null;
 
-    function bindHomeScrollReveal() {
+    function bindHomeInteractions() {
       homeAbort?.abort();
-      const portal = document.getElementById('below-fold-portal');
-      if (!portal) return;
-
       homeAbort = new AbortController();
-      const syncReveal = () => {
-        if (window.scrollY > 18) {
-          portal.classList.remove('opacity-0', 'translate-y-6', 'pointer-events-none');
-          portal.classList.add('opacity-100', 'translate-y-0', 'pointer-events-auto');
-        } else {
-          portal.classList.add('opacity-0', 'translate-y-6', 'pointer-events-none');
-          portal.classList.remove('opacity-100', 'translate-y-0', 'pointer-events-auto');
-        }
+      const { signal } = homeAbort;
+
+      // 1. Scroll down button -> smooth glide to Act II Open Sky
+      document.getElementById('hero-scroll-btn')?.addEventListener(
+        'click',
+        () => {
+          document.getElementById('scene-sky')?.scrollIntoView({ behavior: 'smooth' });
+        },
+        { signal }
+      );
+
+      // 2. Hero Command Pill -> opens the global Cmd+K Search & AI Knowledge Modal
+      document.getElementById('hero-cmd-pill')?.addEventListener(
+        'click',
+        () => {
+          document.getElementById('open-search-btn')?.click();
+        },
+        { signal }
+      );
+
+      // 3. Subtle 3D Cursor Parallax on Hero Typography Stage
+      const heroStage = document.getElementById('hero-stage');
+      window.addEventListener(
+        'pointermove',
+        (e) => {
+          if (!heroStage || window.scrollY > window.innerHeight * 0.7) return;
+          const nx = e.clientX / Math.max(1, window.innerWidth) - 0.5;
+          const ny = e.clientY / Math.max(1, window.innerHeight) - 0.5;
+          heroStage.style.transform = `translate3d(${(nx * -10).toFixed(1)}px, ${(ny * -7).toFixed(1)}px, 0)`;
+        },
+        { passive: true, signal }
+      );
+
+      // 4. Left-Edge 5-Stop Lettra Scene Scrubber Dots
+      const sceneIds = ['scene-hero', 'scene-sky', 'scene-pond', 'scene-sheet', 'scene-footer'];
+      const dotBtns = Array.from(document.querySelectorAll<HTMLElement>('.scene-dot'));
+
+      dotBtns.forEach((btn) => {
+        btn.addEventListener(
+          'click',
+          () => {
+            const id = btn.getAttribute('data-scene-jump') || '';
+            document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+          },
+          { signal }
+        );
+      });
+
+      const syncSceneDots = () => {
+        const isWashi = document.documentElement.dataset.scene === 'washi';
+        let activeIdx = 0;
+        const triggerY = window.innerHeight * 0.45;
+        sceneIds.forEach((id, idx) => {
+          const el = document.getElementById(id);
+          if (el && el.getBoundingClientRect().top <= triggerY) {
+            activeIdx = idx;
+          }
+        });
+
+        dotBtns.forEach((btn, idx) => {
+          const active = idx === activeIdx;
+          btn.className = active
+            ? isWashi
+              ? 'scene-dot h-8 w-2 cursor-pointer rounded-full bg-accent transition-all duration-300'
+              : 'scene-dot h-8 w-2 cursor-pointer rounded-full bg-white shadow-[0_0_12px_rgba(0,0,0,0.28)] transition-all duration-300'
+            : isWashi
+              ? 'scene-dot size-2 cursor-pointer rounded-full bg-neutral-5/45 hover:bg-accent transition-all duration-300'
+              : 'scene-dot size-2 cursor-pointer rounded-full bg-white/55 hover:bg-white/95 transition-all duration-300';
+        });
       };
 
-      syncReveal();
-      window.addEventListener('scroll', syncReveal, { passive: true, signal: homeAbort.signal });
+      syncSceneDots();
+      window.addEventListener('scroll', syncSceneDots, { passive: true, signal });
     }
 
     document.addEventListener('astro:before-swap', () => {
       homeAbort?.abort();
       homeAbort = null;
     });
-    document.addEventListener('astro:page-load', bindHomeScrollReveal);
+    document.addEventListener('astro:page-load', bindHomeInteractions);
   </script>
 </LumenLayout>

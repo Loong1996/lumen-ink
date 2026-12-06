@@ -56,6 +56,8 @@ const ALLOWED_SETTING_KEYS = new Set([
   'sponsor_wechat_qr',
   'sponsor_alipay_qr',
   'enable_ai_assistant',
+  'enable_ambient_sound',
+  'scene_style',
   'ai_base_url',
   'ai_api_key',
   'ai_model',
@@ -69,6 +71,7 @@ const BOOLEAN_SETTING_KEYS = new Set([
   'enable_visitor_stats',
   'enable_sponsor',
   'enable_ai_assistant',
+  'enable_ambient_sound',
 ]);
 
 const HTTP_SOCIAL_KEYS = new Set([
@@ -140,6 +143,8 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
         if (!ALLOWED_SETTING_KEYS.has(k) || typeof v !== 'string') continue;
         if (BOOLEAN_SETTING_KEYS.has(k)) {
           filtered[k] = v === '0' ? '0' : '1';
+        } else if (k === 'scene_style') {
+          filtered[k] = v === 'washi' ? 'washi' : 'sky';
         } else if (k === 'accent_color') {
           filtered[k] = sanitizeHexColor(v);
         } else if (k === 'social_email') {

@@ -251,6 +251,8 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   sponsor_wechat_qr: '',
   sponsor_alipay_qr: '',
   enable_ai_assistant: '1',
+  enable_ambient_sound: '1',
+  scene_style: 'sky',
   ai_base_url: 'https://api.openai.com/v1',
   ai_api_key: '',
   ai_model: 'gpt-4o-mini',
@@ -586,6 +588,8 @@ export interface SiteSettings {
   sponsor_wechat_qr: string;
   sponsor_alipay_qr: string;
   enable_ai_assistant: string;
+  enable_ambient_sound: string;
+  scene_style: string;
   ai_base_url: string;
   ai_api_key: string;
   ai_model: string;

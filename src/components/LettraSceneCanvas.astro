@@ -1,0 +1,79 @@
+---
+/**
+ * LettraSceneCanvas — Mounts the real Lettra 3D WebGL2 World (hero-tree.glb, hero-rocks.glb,
+ * koi.glb, leaf-clumps.webp, hero-clouds-v2.webp, voronoi-tiled.webp, 2D GPU wave simulation)
+ * plus the 1-click switchable Washi paper layer.
+ */
+interface Props {
+  isHome?: boolean;
+}
+
+const { isHome = false } = Astro.props;
+---
+
+<!-- Switchable Handmade Washi Paper Layer (visible only when data-scene="washi") -->
+<canvas
+  id="lettra-washi-canvas"
+  aria-hidden="true"
+  data-is-home={isHome ? '1' : '0'}
+  class="pointer-events-none fixed inset-0 z-0 h-full w-full opacity-0 transition-opacity duration-500"
+></canvas>
+
+<!-- Primary 3D WebGL2 World Canvas (Sky, Clouds, 3D Maple Tree, 3D Rocks, Falling Leaves, Koi Pond) -->
+<canvas
+  id="lettra-webgl-back"
+  aria-hidden="true"
+  class="pointer-events-none fixed inset-0 z-0 h-full w-full transition-opacity duration-500"
+></canvas>
+
+<!-- Close-up Foreground 3D Falling Leaves Canvas (passes IN FRONT OF Hero & Sky typography!) -->
+<canvas
+  id="lettra-webgl-front"
+  aria-hidden="true"
+  class="pointer-events-none fixed inset-0 z-20 h-full w-full transition-opacity duration-500"
+></canvas>
+
+<script>
+  import { mountLettra3DWorld, type LettraEngineHandle } from '../lib/lettra-engine';
+
+  let engine: LettraEngineHandle | null = null;
+  let themeObserver: MutationObserver | null = null;
+
+  function bootScene() {
+    engine?.dispose();
+    engine = null;
+    themeObserver?.disconnect();
+    themeObserver = null;
+
+    const washiCanvas = document.getElementById('lettra-washi-canvas') as HTMLCanvasElement | null;
+    const backCanvas = document.getElementById('lettra-webgl-back') as HTMLCanvasElement | null;
+    const frontCanvas = document.getElementById('lettra-webgl-front') as HTMLCanvasElement | null;
+    if (!washiCanvas || !backCanvas || !frontCanvas) return;
+
+    const isHome = washiCanvas.dataset.isHome === '1';
+
+    engine = mountLettra3DWorld(backCanvas, frontCanvas, washiCanvas, isHome, {
+      onRippleSound() {
+        const win = window as unknown as { __lumenPlaySfx?: (kind: string) => void };
+        win.__lumenPlaySfx?.('ripple');
+      },
+    });
+
+    themeObserver = new MutationObserver(() => {
+      engine?.syncThemeAndMode();
+    });
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme', 'data-scene'],
+    });
+  }
+
+  document.addEventListener('astro:before-swap', () => {
+    themeObserver?.disconnect();
+    themeObserver = null;
+    engine?.dispose();
+    engine = null;
+  });
+
+  document.addEventListener('astro:page-load', bootScene);
+</script>

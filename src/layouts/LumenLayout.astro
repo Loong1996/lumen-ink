@@ -1,7 +1,7 @@
 ---
 import '../styles/lumen.css';
 import { ClientRouter } from 'astro:transitions';
-import WashiPaperCanvas from '../components/WashiPaperCanvas.astro';
+import LettraSceneCanvas from '../components/LettraSceneCanvas.astro';
 import { getSettings, getSiteStats, sanitizeHexColor } from '../lib/db';
 
 interface Props {
@@ -20,13 +20,15 @@ const {
 } = Astro.props;
 
 const pageTitle = title ? `${title} · ${settings.brand_title}` : settings.brand_title;
+const defaultScene = settings.scene_style === 'washi' ? 'washi' : 'sky';
+const ambientSoundEnabled = settings.enable_ambient_sound !== '0';
 const lightAccent = sanitizeHexColor(settings.accent_color, '#af5744');
 const darkAccent =
   lightAccent === '#af5744'
     ? '#e39382'
     : `color-mix(in srgb, ${lightAccent} 74%, #ffffff)`;
 const gfontsHref =
-  'https://fonts.googleapis.com/css2?family=EB+Garamond:ital,wght@0,400..600;1,400..500&family=JetBrains+Mono:wght@400;500;600&family=Noto+Serif+SC:wght@400;500;600&family=Outfit:ital,wght@0,200..700;1,300..600&display=swap';
+  'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600&family=Outfit:ital,wght@0,200..700;1,300..600&family=Roboto+Mono:wght@400;500&family=Roboto+Serif:ital,opsz,wght@0,8..144,300..600;1,8..144,300..600&display=swap';
 
 const navItems = [
   { key: 'home', label: '首页', href: '/' },
@@ -51,6 +53,7 @@ const mobileMainNav = [
 <!doctype html>
 <html
   lang="zh-CN"
+  data-default-scene={defaultScene}
   style={`--custom-accent-light: ${lightAccent}; --custom-accent-dark: ${darkAccent};`}
 >
   <head>
@@ -76,16 +79,27 @@ const mobileMainNav = [
             gf.addEventListener('load', function () { gf.media = 'all'; }, { once: true });
           }
         }
-        function resolveTheme() {
+        function resolveScene(doc) {
+          const urlScene = new URLSearchParams(window.location.search).get('scene');
+          if (urlScene === 'sky' || urlScene === 'washi') return urlScene;
+          const saved = localStorage.getItem('lumen-scene');
+          if (saved === 'sky' || saved === 'washi') return saved;
+          return doc.documentElement.dataset.defaultScene === 'washi' ? 'washi' : 'sky';
+        }
+        function resolveTheme(scene) {
           const urlTheme = new URLSearchParams(window.location.search).get('theme');
           if (urlTheme === 'dark' || urlTheme === 'light') return urlTheme;
           const saved = localStorage.getItem('lumen-theme');
           if (saved === 'dark' || saved === 'light') return saved;
+          // In Lettra Sky mode, default to vibrant daylight cerulean sky unless user explicitly toggles night mode!
+          if (scene === 'sky') return 'light';
           return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
         function setDocTheme(doc) {
-          const t = resolveTheme();
+          const s = resolveScene(doc);
+          const t = resolveTheme(s);
           doc.documentElement.dataset.theme = t;
+          doc.documentElement.dataset.scene = s;
           doc.documentElement.classList.toggle('dark', t === 'dark');
           activateFonts(doc);
         }
@@ -98,152 +112,157 @@ const mobileMainNav = [
   </head>
 
   <body class="relative flex min-h-screen flex-col selection:bg-accent/20">
-    <!-- Authentic Handmade Japanese Washi Paper Canvas -->
-    <WashiPaperCanvas />
+    <!-- Dual-Layer Immersive Scene Canvas (Lettra 3D Autumn Sky & Leaves / Handmade Washi) -->
+    <LettraSceneCanvas isHome={activeNav === 'home'} />
 
-    <!-- Desktop Transparent Lumen Ink Header (lg and up) -->
+    <!-- Desktop & Tablet Lettra.dev Connected Liquid-Bridge Multi-Pill Top Dock (md and up) -->
     <header
       id="site-header"
-      class="sticky top-0 z-30 hidden h-[4.5rem] transition-colors duration-300 lg:block"
+      data-is-home={activeNav === 'home' ? '1' : '0'}
+      data-tone={activeNav === 'home' && defaultScene === 'sky' ? 'glass' : 'ink'}
+      class="lettra-dock pointer-events-none fixed inset-x-0 top-4 z-40 hidden justify-center px-3 md:flex lg:top-5 lg:px-4"
     >
-      <div class="mx-auto flex h-full max-w-7xl items-center justify-between gap-8 px-8">
-        <!-- Left: 30px Squircle Avatar + EB Garamond Logotype + Subtle Hover Presence -->
-        <div class="group relative flex min-w-0 items-center gap-3">
-          <a href="/" class="flex items-center gap-3 outline-none">
-            <span class="lumen-squircle relative inline-flex size-[32px] shrink-0 overflow-hidden bg-neutral-2 ring-1 ring-black/[0.08] transition-transform duration-200 group-hover:scale-105 dark:ring-white/[0.12]">
-              <img
-                src={settings.avatar_url}
-                alt={settings.owner_name}
-                width="32"
-                height="32"
-                class="block size-full object-cover"
-              />
-            </span>
-            <span
-              style="font-family: var(--font-logo-latin);"
-              class="text-[19.5px] tracking-[0.02em] text-neutral-9"
-            >
-              {settings.brand_title}
-            </span>
-          </a>
+      <div class="lettra-dock-bridge pointer-events-auto">
+        <!-- Pill 1: Brand Emblem + Italic Roboto Serif Wordmark -->
+        <a
+          href="/"
+          title={settings.status_text ? `${settings.status_emoji || '🟢'} ${settings.status_text}` : settings.brand_title}
+          class="lettra-dock-pill group z-[1] inline-flex h-10 items-center gap-2.5 rounded-full px-4 hover:scale-[1.02]"
+        >
+          <span class="lumen-squircle relative inline-flex size-[22px] shrink-0 overflow-hidden ring-1 ring-white/35">
+            <img
+              src={settings.avatar_url}
+              alt={settings.owner_name}
+              width="22"
+              height="22"
+              class="block size-full object-cover"
+            />
+          </span>
+          <span
+            style="font-family: var(--font-lettra-serif);"
+            class="text-[16.5px] italic tracking-[-0.01em]"
+          >
+            {settings.brand_title}
+          </span>
+        </a>
 
-          {settings.status_text && (
-            <span class="pointer-events-none ml-1 inline-flex items-center gap-1.5 rounded-full bg-paper/75 px-2.5 py-0.5 text-label-12 text-neutral-7 opacity-0 ring-1 ring-border backdrop-blur-md transition-opacity duration-200 group-hover:opacity-100">
-              <span class="text-[10px]">{settings.status_emoji || '🟢'}</span>
-              <span>{settings.status_text}</span>
-            </span>
+        <span aria-hidden="true" class="lettra-dock-neck"></span>
+
+        <!-- Pill 2: Connected Editorial Channels -->
+        <nav aria-label="主导航" class="lettra-dock-pill z-[1] flex h-10 items-center rounded-full px-1.5">
+          <ul class="flex list-none items-center gap-0.5" style="font-family: var(--font-lettra-serif);">
+            {navItems.map((item) => {
+              const isActive = activeNav === item.key;
+              return (
+                <li>
+                  <a
+                    href={item.href}
+                    class:list={[
+                      'inline-flex h-7 items-center rounded-full px-2.5 text-[12.5px] transition-all duration-200 lg:px-3 lg:text-[13px]',
+                      isActive
+                        ? 'bg-white/22 font-medium text-white shadow-2xs'
+                        : 'opacity-85 hover:bg-white/12 hover:opacity-100',
+                    ]}
+                  >
+                    {item.label}
+                  </a>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+
+        <span aria-hidden="true" class="lettra-dock-neck"></span>
+
+        <!-- Pill 3: Ambient Soundscape (|||) + Scene Vibe + Search + Theme + Studio -->
+        <div class="lettra-dock-pill z-[1] flex h-10 items-center gap-1 rounded-full px-2.5">
+          {ambientSoundEnabled && (
+            <button
+              type="button"
+              id="ambient-sound-btn"
+              data-playing="false"
+              aria-label="开启或关闭秋风林间白噪音"
+              title="秋风与风铃环境白噪音"
+              class="inline-flex size-7 items-center justify-center rounded-full opacity-90 transition-colors hover:bg-white/14 hover:opacity-100"
+            >
+              <span class="inline-flex h-3.5 items-center gap-[2.5px]">
+                <span class="eq-bar-1 inline-block h-[6px] w-[1.8px] rounded-full bg-current transition-all"></span>
+                <span class="eq-bar-2 inline-block h-[11px] w-[1.8px] rounded-full bg-current transition-all"></span>
+                <span class="eq-bar-3 inline-block h-[7px] w-[1.8px] rounded-full bg-current transition-all"></span>
+              </span>
+            </button>
           )}
-        </div>
 
-        <!-- Right: Clean Nav with Hand-Drawn Brush Underline + Hairline Divider + Action Circle -->
-        <div class="flex shrink-0 items-center gap-[20px]">
-          <nav aria-label="主导航">
-            <ul class="flex list-none items-center">
-              {navItems.map((item) => {
-                const isActive = activeNav === item.key;
-                return (
-                  <li>
-                    <a
-                      href={item.href}
-                      class:list={[
-                        'relative inline-flex items-center px-3.5 py-1.5 text-[15px] font-normal transition-colors duration-200',
-                        isActive
-                          ? 'font-medium text-neutral-10'
-                          : 'text-neutral-7 hover:text-neutral-10',
-                      ]}
-                    >
-                      <span class="relative inline-block">
-                        {item.label}
-                        {isActive && (
-                          <svg
-                            aria-hidden="true"
-                            class="pointer-events-none absolute -left-[4px] top-[calc(100%+1px)] w-[calc(100%+8px)] text-accent"
-                            height="8"
-                            preserveAspectRatio="none"
-                            viewBox="0 0 38 8"
-                            transition:name="nav-brush"
-                          >
-                            <path
-                              d="M2 5.2 C 9 3.4, 17 6.2, 25 4.1 S 33 3.6, 36 3"
-                              fill="none"
-                              opacity="0.92"
-                              stroke="currentColor"
-                              stroke-linecap="round"
-                              stroke-width="2.4"
-                              vector-effect="non-scaling-stroke"
-                            />
-                          </svg>
-                        )}
-                      </span>
-                    </a>
-                  </li>
-                );
-              })}
-            </ul>
-          </nav>
+          <button
+            type="button"
+            id="scene-toggle-btn"
+            aria-label="切换晴空秋叶 / 宣纸余白意境"
+            title="切换意境：晴空秋叶 / 宣纸余白"
+            class="inline-flex h-7 items-center gap-1 rounded-full px-2 font-serif text-[11.5px] opacity-90 transition-colors hover:bg-white/14 hover:opacity-100"
+          >
+            <span id="scene-toggle-label">晴空</span>
+          </button>
 
-          <div class="flex h-6 items-center gap-1.5 border-l border-border pl-[18px]">
-            <button
-              type="button"
-              id="open-search-btn"
-              aria-label="全站搜索 (⌘K)"
-              title="全站检索 (⌘K)"
-              class="inline-flex size-8 items-center justify-center rounded-full text-neutral-7 transition-colors hover:bg-neutral-2/80 hover:text-neutral-10"
-            >
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-                <circle cx="11" cy="11" r="7"></circle>
-                <path d="m20 20-3.5-3.5"></path>
-              </svg>
-            </button>
+          <button
+            type="button"
+            id="open-search-btn"
+            aria-label="全站搜索 (⌘K)"
+            title="全站检索与知识库问答 (⌘K)"
+            class="inline-flex size-7 items-center justify-center rounded-full opacity-90 transition-colors hover:bg-white/14 hover:opacity-100"
+          >
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85">
+              <circle cx="11" cy="11" r="7"></circle>
+              <path d="m20 20-3.5-3.5"></path>
+            </svg>
+          </button>
 
-            <button
-              type="button"
-              id="theme-toggle-btn"
-              aria-label="切换暖白/碳黑主题"
-              title="切换暖白和纸 / 碳墨暗夜"
-              class="inline-flex size-8 items-center justify-center rounded-full text-neutral-7 transition-colors hover:bg-neutral-2/80 hover:text-neutral-10"
-            >
-              <svg class="block dark:hidden" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-                <circle cx="12" cy="12" r="4.5"></circle>
-                <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
-              </svg>
-              <svg class="hidden dark:block" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75">
-                <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"></path>
-              </svg>
-            </button>
+          <button
+            type="button"
+            id="theme-toggle-btn"
+            aria-label="切换明暗主题"
+            title="切换白昼 / 星夜"
+            class="inline-flex size-7 items-center justify-center rounded-full opacity-90 transition-colors hover:bg-white/14 hover:opacity-100"
+          >
+            <svg class="block dark:hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85">
+              <circle cx="12" cy="12" r="4.5"></circle>
+              <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+            </svg>
+            <svg class="hidden dark:block" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85">
+              <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"></path>
+            </svg>
+          </button>
 
-            <a
-              href="/studio"
-              aria-label="在线创作台"
-              title="进入在线创作台 (/studio)"
-              class:list={[
-                'inline-flex size-8 items-center justify-center rounded-full transition-colors',
-                activeNav === 'studio'
-                  ? 'bg-accent text-white'
-                  : 'bg-neutral-2/80 text-neutral-8 ring-1 ring-border hover:bg-neutral-3/80 hover:text-neutral-10',
-              ]}
-            >
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                <path d="M12 20h9"></path>
-                <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
-              </svg>
-            </a>
-          </div>
+          <a
+            href="/studio"
+            aria-label="在线创作台"
+            title="进入在线创作台 (/studio)"
+            class:list={[
+              'inline-flex size-7 items-center justify-center rounded-full transition-colors',
+              activeNav === 'studio'
+                ? 'bg-accent text-white'
+                : 'bg-white/16 hover:bg-white/26',
+            ]}
+          >
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+              <path d="M12 20h9"></path>
+              <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+            </svg>
+          </a>
         </div>
       </div>
     </header>
 
     <!-- ===================================================================== -->
-    <!-- Mobile Authentic Bottom-Anchored Morphing Capsule Sheet (< lg)        -->
+    <!-- Mobile Authentic Bottom-Anchored Morphing Capsule Sheet (< md)        -->
     <!-- ===================================================================== -->
     <div
       id="mobile-scrim"
-      class="pointer-events-none fixed inset-0 z-30 bg-black/[0.08] opacity-0 transition-opacity duration-300 dark:bg-black/[0.38] lg:hidden"
+      class="pointer-events-none fixed inset-0 z-30 bg-black/[0.08] opacity-0 transition-opacity duration-300 dark:bg-black/[0.38] md:hidden"
     ></div>
 
     <div
       role="banner"
-      class="pointer-events-none fixed inset-x-3.5 z-40 lg:hidden"
+      class="pointer-events-none fixed inset-x-3.5 z-40 md:hidden"
       style="bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px));"
     >
       <div
@@ -295,7 +314,7 @@ const mobileMainNav = [
 
               <!-- Utility + Studio Action Row -->
               <div class="flex items-center justify-between border-t border-black/[0.05] pt-3 pb-2 dark:border-white/[0.06]">
-                <div class="flex items-center gap-3 text-label-12 text-neutral-7">
+                <div class="flex flex-wrap items-center gap-2.5 text-label-12 text-neutral-7">
                   <button type="button" id="mob-search-btn" class="inline-flex items-center gap-1 hover:text-neutral-10">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                       <circle cx="11" cy="11" r="7"></circle>
@@ -304,9 +323,21 @@ const mobileMainNav = [
                     <span>检索</span>
                   </button>
                   <span>·</span>
-                  <button type="button" id="mob-theme-btn" class="hover:text-neutral-10">
-                    切换明暗
+                  <button type="button" id="mob-scene-btn" class="hover:text-neutral-10">
+                    晴空/宣纸
                   </button>
+                  <span>·</span>
+                  <button type="button" id="mob-theme-btn" class="hover:text-neutral-10">
+                    明暗
+                  </button>
+                  {ambientSoundEnabled && (
+                    <>
+                      <span>·</span>
+                      <button type="button" id="mob-sound-btn" class="hover:text-accent">
+                        风声
+                      </button>
+                    </>
+                  )}
                 </div>
 
                 <a href="/studio" class="text-copy-13 font-medium text-accent">
@@ -377,92 +408,168 @@ const mobileMainNav = [
       </div>
     </div>
 
-    <!-- Main Content -->
-    <main class="relative z-[1] flex-1">
-      <slot />
+    <!-- Main Content (Inner pages float inside a serene Editorial Sheet when in Sky mode) -->
+    <main class:list={['relative z-10 flex-1', activeNav !== 'home' && 'px-3 pt-18 lg:px-6 lg:pt-22']}>
+      {activeNav === 'home' ? (
+        <slot />
+      ) : (
+        <div class="lumen-floating-sheet lumen-inner-sheet mx-auto max-w-[74rem] rounded-[28px] pb-14">
+          <slot />
+        </div>
+      )}
     </main>
 
-    <!-- Poetic Paper Footer + Optional ICP & Public Security Filing -->
-    <footer class="relative z-[1] mt-28 pb-24 pt-8 lg:pb-12">
-      <div class="mx-auto max-w-5xl border-t border-hair px-6 pt-8 text-label-12 text-neutral-6 lg:px-12">
-        <div class="flex flex-col items-center justify-between gap-3 sm:flex-row">
-          <div class="flex flex-wrap items-center justify-center gap-2.5 font-serif sm:justify-start">
-            <span class="text-neutral-8">© {new Date().getFullYear()} {settings.owner_name}</span>
-            <span>·</span>
-            <span>留余白以载所思</span>
-            {settings.status_text && (
-              <>
-                <span>·</span>
-                <span class="font-sans text-neutral-6">{settings.status_emoji} {settings.status_text}</span>
-              </>
-            )}
+    <!-- Act IV: Lettra.dev Matte Obsidian Giant Italic Serif Footer (#111111) + Woodcut Blossom Stamp -->
+    <footer id="scene-footer" class="lettra-obsidian-footer relative z-10 mt-20 px-6 pt-18 pb-28 lg:px-14 lg:pt-24 lg:pb-14">
+      <div class="mx-auto max-w-[1280px]">
+        <!-- Giant Centered Italic Roboto Serif Display Wordmark -->
+        <div class="border-b border-white/10 pb-14 text-center lg:pb-18">
+          <a
+            href="/"
+            class="lettra-display inline-block font-light italic text-[#f6f4ee] transition-opacity hover:opacity-85"
+            style="font-size: clamp(4.2rem, 11.5vw, 9.2rem);"
+          >
+            {settings.owner_name}
+          </a>
+          <p
+            style="font-family: var(--font-lettra-serif);"
+            class="mt-3 text-copy-14 tracking-[0.06em] text-white/58"
+          >
+            {settings.brand_title} · 留余白以载所思
+            {settings.status_text ? ` · ${settings.status_emoji || '✦'} ${settings.status_text}` : ''}
+          </p>
+        </div>
+
+        <!-- 4-Column Blossom Index + Right Woodcut Linocut 4-Petal Stamp (real Lettra bullet.svg & stamp.webp) -->
+        <div class="grid grid-cols-2 gap-10 py-12 sm:grid-cols-4 lg:grid-cols-[1fr_1fr_1fr_1fr_auto] lg:items-start lg:gap-12">
+          <div>
+            <div class="mb-4 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-white/56">
+              <img src="/lettra/ui/bullet.svg" alt="" width="12" height="12" class="size-3 rotate-[8deg] opacity-70" />
+              <span>频道 · Channels</span>
+            </div>
+            <ul class="space-y-2.5 text-copy-14 text-white/82" style="font-family: var(--font-lettra-serif);">
+              <li><a href="/posts" class="transition-colors hover:text-white">文稿 · Essays</a></li>
+              <li><a href="/notes" class="transition-colors hover:text-white">手记 · Notes</a></li>
+              <li><a href="/curations" class="transition-colors hover:text-white">拾遗 · Curations</a></li>
+              <li><a href="/projects" class="transition-colors hover:text-white">造物 · Projects</a></li>
+            </ul>
           </div>
-          <div class="flex items-center gap-3.5 font-serif">
-            <a href="/friends" class="transition-colors hover:text-accent">邻里</a>
-            <span>·</span>
-            <a href="/curations" class="transition-colors hover:text-accent">拾遗</a>
-            {settings.enable_comments !== '0' && (
-              <>
-                <span>·</span>
-                <a href="/about#guestbook" class="transition-colors hover:text-accent">来信</a>
-              </>
-            )}
-            <span>·</span>
-            <a href="/rss.xml" class="transition-colors hover:text-accent">订阅</a>
-            <span>·</span>
-            <a href="/studio" class="transition-colors hover:text-accent">笔墨台</a>
+
+          <div>
+            <div class="mb-4 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-white/56">
+              <img src="/lettra/ui/bullet.svg" alt="" width="12" height="12" class="size-3 rotate-[22deg] opacity-70" />
+              <span>探索 · Explore</span>
+            </div>
+            <ul class="space-y-2.5 text-copy-14 text-white/82" style="font-family: var(--font-lettra-serif);">
+              <li><a href="/friends" class="transition-colors hover:text-white">邻里 · Friends</a></li>
+              <li><a href="/timeline" class="transition-colors hover:text-white">时光 · Timeline</a></li>
+              <li><a href="/about" class="transition-colors hover:text-white">关于 · About</a></li>
+              <li><a href="/studio" class="transition-colors hover:text-white">笔墨台 · Studio</a></li>
+            </ul>
+          </div>
+
+          <div>
+            <div class="mb-4 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-white/56">
+              <img src="/lettra/ui/bullet.svg" alt="" width="12" height="12" class="size-3 scale-105 rotate-[30deg] opacity-80" />
+              <span>场景 · Scenes</span>
+            </div>
+            <ul class="space-y-2.5 text-copy-14 text-white/82" style="font-family: var(--font-lettra-serif);">
+              <li><a href="/#scene-hero" class="transition-colors hover:text-white">秋枫山坡 ↑</a></li>
+              <li><a href="/#scene-sky" class="transition-colors hover:text-white">万里晴空 ↑</a></li>
+              <li><a href="/#scene-pond" class="transition-colors hover:text-white">碧水锦鲤 ↑</a></li>
+              <li>
+                <button type="button" id="footer-scene-btn" class="cursor-pointer text-left text-white/82 transition-colors hover:text-white">
+                  切换晴空 / 宣纸
+                </button>
+              </li>
+            </ul>
+          </div>
+
+          <div>
+            <div class="mb-4 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-white/56">
+              <img src="/lettra/ui/bullet.svg" alt="" width="12" height="12" class="size-3 rotate-[14deg] opacity-60" />
+              <span>联络 · Connect</span>
+            </div>
+            <ul class="space-y-2.5 text-copy-14 text-white/82" style="font-family: var(--font-lettra-serif);">
+              {settings.social_github && (
+                <li>
+                  <a href={settings.social_github} target="_blank" rel="noopener noreferrer" class="transition-colors hover:text-white">
+                    GitHub ↗
+                  </a>
+                </li>
+              )}
+              {settings.social_email && (
+                <li><a href={settings.social_email} class="transition-colors hover:text-white">电子书信 ↗</a></li>
+              )}
+              {settings.enable_comments !== '0' && (
+                <li><a href="/about#guestbook" class="transition-colors hover:text-white">投递来信 →</a></li>
+              )}
+              <li><a href="/rss.xml" class="transition-colors hover:text-white">RSS 订阅 ↗</a></li>
+            </ul>
+          </div>
+
+          <!-- Signature 4-Petal Woodcut Flower Stamp (exact Lettra flower-stamp.png mask!) -->
+          <div class="col-span-2 flex justify-center pt-2 sm:col-span-4 lg:col-span-1 lg:justify-end lg:pt-0">
+            <span
+              aria-hidden="true"
+              title="Lumen Ink · 四瓣花印"
+              class="inline-block bg-white/92"
+              style="width: 44px; height: 46px; -webkit-mask: url('/lettra/ui/flower-stamp.png') 0 0 / 600% 100% no-repeat; mask: url('/lettra/ui/flower-stamp.png') 0 0 / 600% 100% no-repeat;"
+            ></span>
           </div>
         </div>
 
-        <!-- Real-Time Visitor Counter Strip (UV / PV / Online Now) -->
-        {(settings.enable_visitor_stats !== '0' || settings.icp_beian || settings.gongan_beian) && (
-          <div class="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 font-mono text-caption-10 text-neutral-5 sm:justify-between">
-            {settings.enable_visitor_stats !== '0' ? (
-              <div class="flex flex-wrap items-center gap-2.5">
-                <span>总阅览 <strong id="ft-pv" class="font-normal text-neutral-7">{stats.totalViews}</strong> 次</span>
+        <!-- Bottom Meta Strip: Copyright + Live Visitor Counter + ICP/Public Security Filing -->
+        <div class="flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 font-mono text-[11px] text-white/46 sm:flex-row">
+          <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:justify-start">
+            <span>© {new Date().getFullYear()} {settings.owner_name}</span>
+            {settings.enable_visitor_stats !== '0' && (
+              <>
                 <span>·</span>
-                <span>独立访客 <strong id="ft-uv" class="font-normal text-neutral-7">{stats.uniqueVisitors}</strong> 人</span>
+                <span>总阅览 <strong id="ft-pv" class="font-normal text-white/78">{stats.totalViews}</strong></span>
                 <span>·</span>
-                <span>今日来访 <strong id="ft-today" class="font-normal text-neutral-7">{stats.todayVisitors}</strong> 人</span>
+                <span>访客 <strong id="ft-uv" class="font-normal text-white/78">{stats.uniqueVisitors}</strong></span>
                 <span>·</span>
-                <span class="inline-flex items-center gap-1">
-                  <span class="size-1.5 rounded-full bg-success"></span>
-                  <span>当前在线 <strong id="ft-online" class="font-normal text-neutral-7">{stats.onlineNow}</strong> 人</span>
+                <span>今日 <strong id="ft-today" class="font-normal text-white/78">{stats.todayVisitors}</strong></span>
+                <span>·</span>
+                <span class="inline-flex items-center gap-1.5">
+                  <span class="size-1.5 rounded-full bg-[#6cd995]"></span>
+                  <span>在线 <strong id="ft-online" class="font-normal text-white/78">{stats.onlineNow}</strong></span>
                 </span>
-              </div>
-            ) : (
-              <div></div>
-            )}
-
-            {(settings.icp_beian || settings.gongan_beian) && (
-              <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-sans text-caption-10 text-neutral-5">
-                {settings.icp_beian && (
-                  <a
-                    href="https://beian.miit.gov.cn/"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="transition-colors hover:text-neutral-8"
-                  >
-                    {settings.icp_beian}
-                  </a>
-                )}
-                {settings.gongan_beian && (
-                  <a
-                    href={`https://beian.mps.gov.cn/#/query/webSearch?code=${settings.gongan_beian.replace(/\D/g, '')}`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    class="inline-flex items-center gap-1 transition-colors hover:text-neutral-8"
-                  >
-                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="text-accent/80">
-                      <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-                    </svg>
-                    <span>{settings.gongan_beian}</span>
-                  </a>
-                )}
-              </div>
+              </>
             )}
           </div>
-        )}
+
+          {(settings.icp_beian || settings.gongan_beian) ? (
+            <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-sans text-[11px] text-white/48">
+              {settings.icp_beian && (
+                <a
+                  href="https://beian.miit.gov.cn/"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="transition-colors hover:text-white/85"
+                >
+                  {settings.icp_beian}
+                </a>
+              )}
+              {settings.gongan_beian && (
+                <a
+                  href={`https://beian.mps.gov.cn/#/query/webSearch?code=${settings.gongan_beian.replace(/\D/g, '')}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 transition-colors hover:text-white/85"
+                >
+                  <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="text-white/70">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                  </svg>
+                  <span>{settings.gongan_beian}</span>
+                </a>
+              )}
+            </div>
+          ) : (
+            <span class="font-mono text-[11px] text-white/40">Crafted with Lumen Ink</span>
+          )}
+        </div>
       </div>
     </footer>
 
@@ -542,22 +649,94 @@ const mobileMainNav = [
         container.replaceChildren(p);
       }
 
+      interface LumenAmbientEngine {
+        score: HTMLAudioElement;
+        breeze: HTMLAudioElement;
+        playing: boolean;
+        sfx: Record<string, HTMLAudioElement>;
+      }
+
+      function ensureAmbientEngine(): LumenAmbientEngine {
+        const win = window as unknown as {
+          __lumenAmbient?: LumenAmbientEngine;
+          __lumenPlaySfx?: (kind: string) => void;
+        };
+        if (!win.__lumenAmbient) {
+          const score = new Audio('/lettra/audio/score-base.mp3');
+          score.loop = true;
+          score.volume = 0.34;
+          score.preload = 'auto';
+
+          const breeze = new Audio('/lettra/audio/hero-breeze.mp3');
+          breeze.loop = true;
+          breeze.volume = 0.28;
+          breeze.preload = 'auto';
+
+          const makeSfx = (url: string, vol: number) => {
+            const a = new Audio(url);
+            a.volume = vol;
+            a.preload = 'auto';
+            return a;
+          };
+
+          const sfx: Record<string, HTMLAudioElement> = {
+            ripple: makeSfx('/lettra/audio/water-ripple.mp3', 0.38),
+            hover: makeSfx('/lettra/audio/ui-hover.mp3', 0.16),
+            press: makeSfx('/lettra/audio/ui-press.mp3', 0.24),
+            on: makeSfx('/lettra/audio/toggle-on.mp3', 0.28),
+            off: makeSfx('/lettra/audio/toggle-off.mp3', 0.28),
+          };
+
+          win.__lumenAmbient = { score, breeze, playing: false, sfx };
+          win.__lumenPlaySfx = (kind: string) => {
+            const eng = win.__lumenAmbient;
+            if (!eng) return;
+            // Toggle clicks play immediately; ambient hover/ripple SFX respect sound toggle!
+            if (!eng.playing && kind !== 'on' && kind !== 'off') return;
+            const clip = eng.sfx[kind];
+            if (!clip) return;
+            try {
+              clip.currentTime = 0;
+              clip.play().catch(() => {});
+            } catch {
+              // ignore autoplay restriction
+            }
+          };
+        }
+        return win.__lumenAmbient;
+      }
+
+      function toggleAmbientSoundscape(): boolean {
+        const eng = ensureAmbientEngine();
+        const win = window as unknown as { __lumenPlaySfx?: (kind: string) => void };
+        eng.playing = !eng.playing;
+        if (eng.playing) {
+          win.__lumenPlaySfx?.('on');
+          eng.score.play().catch(() => {});
+          eng.breeze.play().catch(() => {});
+        } else {
+          win.__lumenPlaySfx?.('off');
+          eng.score.pause();
+          eng.breeze.pause();
+        }
+        return eng.playing;
+      }
+
       function bindGlobalUI() {
         uiAbort?.abort();
         uiAbort = new AbortController();
         const { signal } = uiAbort;
 
-        const header = document.getElementById('site-header');
-        const onScroll = () => {
-          if (!header) return;
-          if (window.scrollY > 36) {
-            header.classList.add('bg-paper/75', 'backdrop-blur-md');
-          } else {
-            header.classList.remove('bg-paper/75', 'backdrop-blur-md');
-          }
+        const siteHeader = document.getElementById('site-header');
+        const syncDockTone = () => {
+          if (!siteHeader) return;
+          const isHomeHeader = siteHeader.dataset.isHome === '1';
+          const isSky = document.documentElement.dataset.scene !== 'washi';
+          const isDark = document.documentElement.classList.contains('dark');
+          // Frosted white-rimmed glass over bright cerulean sky in Act I; matte obsidian ink pill elsewhere!
+          const useGlass = isHomeHeader && isSky && !isDark && window.scrollY < window.innerHeight * 0.68;
+          siteHeader.dataset.tone = useGlass ? 'glass' : 'ink';
         };
-        window.addEventListener('scroll', onScroll, { passive: true, signal });
-        onScroll();
 
         const toggleTheme = () => {
           const isDark = document.documentElement.classList.contains('dark');
@@ -565,10 +744,92 @@ const mobileMainNav = [
           localStorage.setItem('lumen-theme', next);
           document.documentElement.dataset.theme = next;
           document.documentElement.classList.toggle('dark', next === 'dark');
+          syncDockTone();
         };
 
         document.getElementById('theme-toggle-btn')?.addEventListener('click', toggleTheme, { signal });
         document.getElementById('mob-theme-btn')?.addEventListener('click', toggleTheme, { signal });
+
+        // Scene Vibe Switcher (Lettra Sky <-> Handmade Washi)
+        const sceneLabel = document.getElementById('scene-toggle-label');
+        const syncSceneLabel = () => {
+          const cur = document.documentElement.dataset.scene === 'washi' ? 'washi' : 'sky';
+          if (sceneLabel) sceneLabel.textContent = cur === 'sky' ? '晴空' : '宣纸';
+          syncDockTone();
+        };
+        syncSceneLabel();
+        window.addEventListener('scroll', syncDockTone, { passive: true, signal });
+
+        const toggleScene = () => {
+          const cur = document.documentElement.dataset.scene === 'washi' ? 'washi' : 'sky';
+          const next = cur === 'sky' ? 'washi' : 'sky';
+          localStorage.setItem('lumen-scene', next);
+          document.documentElement.dataset.scene = next;
+          syncSceneLabel();
+        };
+        document.getElementById('scene-toggle-btn')?.addEventListener('click', toggleScene, { signal });
+        document.getElementById('mob-scene-btn')?.addEventListener('click', toggleScene, { signal });
+        document.getElementById('footer-scene-btn')?.addEventListener('click', toggleScene, { signal });
+
+        // Ambient Soundscape Button Sync
+        const soundBtn = document.getElementById('ambient-sound-btn');
+        const mobSoundBtn = document.getElementById('mob-sound-btn');
+        const winAmb = (window as unknown as { __lumenAmbient?: LumenAmbientEngine }).__lumenAmbient;
+        if (soundBtn) soundBtn.dataset.playing = winAmb?.playing ? 'true' : 'false';
+        if (mobSoundBtn) mobSoundBtn.textContent = winAmb?.playing ? '风声 ●' : '风声';
+
+        const handleSoundToggle = () => {
+          const playing = toggleAmbientSoundscape();
+          if (soundBtn) soundBtn.dataset.playing = playing ? 'true' : 'false';
+          if (mobSoundBtn) mobSoundBtn.textContent = playing ? '风声 ●' : '风声';
+        };
+        soundBtn?.addEventListener('click', handleSoundToggle, { signal });
+        mobSoundBtn?.addEventListener('click', handleSoundToggle, { signal });
+
+        // Tactile Lettra UI Hover & Press SFX when soundscape is active
+        document
+          .querySelectorAll<HTMLElement>('.lettra-dock-pill a, .lettra-dock-pill button, .lettra-frosted-pill, .lettra-command-box')
+          .forEach((el) => {
+            el.addEventListener(
+              'pointerenter',
+              () => {
+                (window as unknown as { __lumenPlaySfx?: (k: string) => void }).__lumenPlaySfx?.('hover');
+              },
+              { passive: true, signal }
+            );
+            el.addEventListener(
+              'pointerdown',
+              () => {
+                (window as unknown as { __lumenPlaySfx?: (k: string) => void }).__lumenPlaySfx?.('press');
+              },
+              { passive: true, signal }
+            );
+          });
+
+        // Interactive 3D Tilt Physics for Floating Paper Sheets (.lumen-tilt-sheet)
+        document.querySelectorAll<HTMLElement>('.lumen-tilt-sheet').forEach((card) => {
+          card.addEventListener(
+            'pointermove',
+            (e) => {
+              const rect = card.getBoundingClientRect();
+              const nx = (e.clientX - rect.left) / Math.max(1, rect.width) - 0.5;
+              const ny = (e.clientY - rect.top) / Math.max(1, rect.height) - 0.5;
+              card.style.setProperty('--rx', `${(-ny * 2.4).toFixed(2)}deg`);
+              card.style.setProperty('--ry', `${(nx * 2.4).toFixed(2)}deg`);
+              card.style.setProperty('--ty', '-2px');
+            },
+            { passive: true, signal }
+          );
+          card.addEventListener(
+            'pointerleave',
+            () => {
+              card.style.setProperty('--rx', '0deg');
+              card.style.setProperty('--ry', '0deg');
+              card.style.setProperty('--ty', '0px');
+            },
+            { passive: true, signal }
+          );
+        });
 
         // Mobile upward-expanding morphing capsule logic
         const capsule = document.getElementById('mobile-capsule');

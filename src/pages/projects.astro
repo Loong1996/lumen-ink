@@ -40,7 +40,7 @@ const statusLabels: Record<string, { text: string; cls: string }> = {
         const st = statusLabels[p.status] || statusLabels.running;
         const stacks = p.tech_stack ? p.tech_stack.split(',').map((s) => s.trim()).filter(Boolean) : [];
         return (
-          <article class="flex flex-col justify-between rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border transition-colors hover:bg-neutral-2">
+          <article class="lumen-tilt-sheet flex flex-col justify-between rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border transition-colors hover:bg-neutral-2">
             <div>
               <div class="flex items-center justify-between gap-3">
                 <span class={`rounded-full border px-2.5 py-0.5 font-mono text-caption-10 ${st.cls}`}>

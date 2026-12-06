@@ -1333,6 +1333,11 @@ const sidebarGroups = [
                     title: '⌘K 站内知识库 AI 问答',
                     desc: '控制全局搜索框右上角是否开放「✦ 问知识库」问答入口',
                   },
+                  {
+                    key: 'enable_ambient_sound',
+                    title: '顶栏秋风与风铃白噪音',
+                    desc: '控制悬浮胶囊坞是否显示「|||」自然环境白噪音按钮',
+                  },
                 ].map((sw) => {
                   const enabled = settings[sw.key] !== '0';
                   return (
@@ -1553,7 +1558,17 @@ const sidebarGroups = [
               </div>
             </div>
 
-            <div class="grid grid-cols-1 gap-4 rounded-lg bg-paper p-4 ring-1 ring-border sm:grid-cols-[110px_1fr]">
+            <div class="grid grid-cols-1 gap-4 rounded-lg bg-paper p-4 ring-1 ring-border sm:grid-cols-[180px_110px_1fr]">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">默认首屏视觉意境</label>
+                <select
+                  name="scene_style"
+                  class="w-full rounded-md bg-neutral-2/60 px-2.5 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                >
+                  <option value="sky" selected={settings.scene_style !== 'washi'}>🌤 晴空流云 · 秋叶 (Lettra)</option>
+                  <option value="washi" selected={settings.scene_style === 'washi'}>📜 宣纸余白 · 传统笔墨</option>
+                </select>
+              </div>
               <div>
                 <label class="mb-1 block text-label-12 text-neutral-7">状态图标</label>
                 <input

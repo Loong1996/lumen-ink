@@ -3,6 +3,7 @@ import {
   checkActionRateLimit,
   db,
   extractClientIp,
+  getSettings,
   nowFormatted,
   sanitizeHttpUrl,
 } from '../../lib/db';
@@ -10,6 +11,9 @@ import { PayloadTooLargeError, readBoundedJson } from '../../lib/http';
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
   try {
+    if (getSettings().enable_friend_apply === '0') {
+      return Response.json({ error: '当前站点暂未开放友链自助申请' }, { status: 403 });
+    }
     const ip = extractClientIp(request, clientAddress);
     const body = await readBoundedJson<Record<string, unknown>>(request, 16 * 1024);
 

@@ -19,15 +19,15 @@ type PostItem = {
 }
 
 const allCategories = (
-  db.prepare('SELECT DISTINCT category FROM posts ORDER BY category ASC').all() as { category: string }[]
+  db.prepare('SELECT DISTINCT category FROM posts WHERE draft = 0 ORDER BY category ASC').all() as { category: string }[]
 ).map((r) => r.category);
 
 const posts = (
   selectedCat
     ? db
-        .prepare('SELECT * FROM posts WHERE category = ? ORDER BY pinned DESC, id DESC')
+        .prepare('SELECT * FROM posts WHERE draft = 0 AND category = ? ORDER BY pinned DESC, id DESC')
         .all(selectedCat)
-    : db.prepare('SELECT * FROM posts ORDER BY pinned DESC, id DESC').all()
+    : db.prepare('SELECT * FROM posts WHERE draft = 0 ORDER BY pinned DESC, id DESC').all()
 ) as PostItem[];
 ---
 

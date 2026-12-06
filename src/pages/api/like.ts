@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { db, getVisitorFingerprint, isValidTargetKey } from '../../lib/db';
+import { db, getSettings, getVisitorFingerprint, isValidTargetKey } from '../../lib/db';
 import { PayloadTooLargeError, readBoundedJson } from '../../lib/http';
 
 export const GET: APIRoute = ({ url, request, clientAddress }) => {
@@ -28,6 +28,9 @@ export const GET: APIRoute = ({ url, request, clientAddress }) => {
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
   try {
+    if (getSettings().enable_reactions === '0') {
+      return Response.json({ error: '当前站点已关闭点赞与共鸣互动' }, { status: 403 });
+    }
     const body = await readBoundedJson<{
       type?: string;
       id?: number;

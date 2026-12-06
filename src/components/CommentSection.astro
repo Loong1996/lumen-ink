@@ -1,5 +1,5 @@
 ---
-import { db, getVisitorFingerprint } from '../lib/db';
+import { db, getSettings, getVisitorFingerprint } from '../lib/db';
 
 interface Props {
   targetKey: string;
@@ -7,6 +7,9 @@ interface Props {
 }
 
 const { targetKey, heading = '回响与留言' } = Astro.props;
+const settings = getSettings();
+const commentsEnabled = settings.enable_comments !== '0';
+const reactionsEnabled = settings.enable_reactions !== '0';
 
 type CommentRow = {
   id: number;
@@ -30,11 +33,13 @@ const likedCommentKeys = new Set(
   ).map((r) => r.target_key)
 );
 
-const allRows = db
-  .prepare(
-    'SELECT id, target_key, author, email, website, content, is_owner, parent_id, likes, created_at FROM comments WHERE target_key = ? ORDER BY id ASC'
-  )
-  .all(targetKey) as CommentRow[];
+const allRows = commentsEnabled
+  ? (db
+      .prepare(
+        'SELECT id, target_key, author, email, website, content, is_owner, parent_id, likes, created_at FROM comments WHERE target_key = ? ORDER BY id ASC'
+      )
+      .all(targetKey) as CommentRow[])
+  : [];
 
 const topLevel = allRows.filter((r) => !r.parent_id);
 const repliesByParent = new Map<number, CommentRow[]>();
@@ -49,6 +54,7 @@ for (const r of allRows) {
 const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '🎉'];
 ---
 
+{commentsEnabled && (
 <section class="mt-16 border-t border-border pt-10" id="comments-section" data-target-key={targetKey}>
   <div class="mb-6 flex items-baseline justify-between">
     <div>
@@ -182,17 +188,19 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
                 <p class="whitespace-pre-line text-copy-14 leading-relaxed text-neutral-9">{c.content}</p>
 
                 <footer class="mt-2 flex items-center gap-4">
-                  <button
-                    type="button"
-                    data-comment-id={c.id}
-                    class:list={[
-                      'comment-like-btn inline-flex items-center gap-1 font-mono text-caption-10 transition-colors hover:text-accent',
-                      isLiked ? 'text-accent font-medium' : 'text-neutral-6',
-                    ]}
-                  >
-                    <span>♥</span>
-                    <span class="c-likes">{c.likes || 0}</span>
-                  </button>
+                  {reactionsEnabled && (
+                    <button
+                      type="button"
+                      data-comment-id={c.id}
+                      class:list={[
+                        'comment-like-btn inline-flex items-center gap-1 font-mono text-caption-10 transition-colors hover:text-accent',
+                        isLiked ? 'text-accent font-medium' : 'text-neutral-6',
+                      ]}
+                    >
+                      <span>♥</span>
+                      <span class="c-likes">{c.likes || 0}</span>
+                    </button>
+                  )}
                   <button
                     type="button"
                     data-reply-id={c.id}
@@ -229,19 +237,21 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
                       <span class="font-mono text-caption-10 text-neutral-5">{rep.created_at}</span>
                     </header>
                     <p class="whitespace-pre-line text-copy-14 leading-relaxed text-neutral-9">{rep.content}</p>
-                    <footer class="mt-1.5">
-                      <button
-                        type="button"
-                        data-comment-id={rep.id}
-                        class:list={[
-                          'comment-like-btn inline-flex items-center gap-1 font-mono text-caption-10 transition-colors hover:text-accent',
-                          repLiked ? 'text-accent font-medium' : 'text-neutral-6',
-                        ]}
-                      >
-                        <span>♥</span>
-                        <span class="c-likes">{rep.likes || 0}</span>
-                      </button>
-                    </footer>
+                    {reactionsEnabled && (
+                      <footer class="mt-1.5">
+                        <button
+                          type="button"
+                          data-comment-id={rep.id}
+                          class:list={[
+                            'comment-like-btn inline-flex items-center gap-1 font-mono text-caption-10 transition-colors hover:text-accent',
+                            repLiked ? 'text-accent font-medium' : 'text-neutral-6',
+                          ]}
+                        >
+                          <span>♥</span>
+                          <span class="c-likes">{rep.likes || 0}</span>
+                        </button>
+                      </footer>
+                    )}
                   </div>
                 </article>
               );
@@ -252,6 +262,7 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
     )}
   </div>
 </section>
+)}
 
 <script>
   function bindComments() {

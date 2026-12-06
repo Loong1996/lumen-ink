@@ -21,7 +21,7 @@ export const GET: APIRoute = ({ url }) => {
   const siteOrigin = resolveCanonicalOrigin(url, settings.site_url);
 
   const posts = db
-    .prepare('SELECT slug, title, summary, created_at FROM posts ORDER BY id DESC LIMIT 20')
+    .prepare('SELECT slug, title, summary, created_at FROM posts WHERE draft = 0 ORDER BY id DESC LIMIT 20')
     .all() as { slug: string; title: string; summary: string; created_at: string }[];
 
   const escapeXml = (str: string) =>

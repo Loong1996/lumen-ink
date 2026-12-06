@@ -48,6 +48,9 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
     }
 
     const settings = getSettings();
+    if (!isOwner && settings.enable_comments === '0') {
+      return Response.json({ error: '当前站点已关闭评论与留言功能' }, { status: 403 });
+    }
     const author =
       isOwner && !String(body.author || '').trim()
         ? settings.owner_name

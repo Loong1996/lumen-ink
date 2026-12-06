@@ -4,6 +4,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
 import { marked } from 'marked';
+import hljs from 'highlight.js';
 import sanitizeHtml from 'sanitize-html';
 
 const scryptAsync = promisify(crypto.scrypt);
@@ -164,6 +165,9 @@ db.exec(`
 `);
 
 const safeMigrations = [
+  'ALTER TABLE posts ADD COLUMN draft INTEGER NOT NULL DEFAULT 0',
+  'CREATE INDEX IF NOT EXISTS idx_posts_pub ON posts(draft, pinned, id)',
+  'CREATE INDEX IF NOT EXISTS idx_comments_target ON comments(target_key, id)',
   'ALTER TABLE comments ADD COLUMN likes INTEGER NOT NULL DEFAULT 0',
   "ALTER TABLE comments ADD COLUMN ip TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE visitors ADD COLUMN ip TEXT NOT NULL DEFAULT ''",
@@ -234,6 +238,15 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   social_telegram: 'https://t.me',
   icp_beian: '',
   gongan_beian: '',
+  enable_comments: '1',
+  enable_reactions: '1',
+  enable_friend_apply: '1',
+  enable_visitor_stats: '1',
+  enable_sponsor: '1',
+  sponsor_title: '杯水微光 · 赞赏支持',
+  sponsor_desc: '若这篇文字曾带来片刻启发，欢迎请作者喝一杯清茶。',
+  sponsor_wechat_qr: '',
+  sponsor_alipay_qr: '',
   about_markdown: `## 关于这座数字空间
 
 这里是一座基于 **Lumen Ink（微明笔墨）** 与 **Astro SSR** 构建的个人数字门户。
@@ -556,6 +569,15 @@ export interface SiteSettings {
   social_telegram: string;
   icp_beian: string;
   gongan_beian: string;
+  enable_comments: string;
+  enable_reactions: string;
+  enable_friend_apply: string;
+  enable_visitor_stats: string;
+  enable_sponsor: string;
+  sponsor_title: string;
+  sponsor_desc: string;
+  sponsor_wechat_qr: string;
+  sponsor_alipay_qr: string;
   about_markdown: string;
   [key: string]: string;
 }
@@ -713,7 +735,7 @@ export function isValidTargetKey(targetKey: string, mode: 'comment' | 'reaction'
     if (targetKey === 'guestbook' || targetKey === 'friends') return true;
     if (targetKey.startsWith('post:')) {
       const slug = targetKey.slice(5);
-      return Boolean(db.prepare('SELECT 1 FROM posts WHERE slug = ?').get(slug));
+      return Boolean(db.prepare('SELECT 1 FROM posts WHERE slug = ? AND draft = 0').get(slug));
     }
     return false;
   }
@@ -722,9 +744,9 @@ export function isValidTargetKey(targetKey: string, mode: 'comment' | 'reaction'
   if (targetKey.startsWith('post:')) {
     const rest = targetKey.slice(5);
     if (/^\d+$/.test(rest)) {
-      return Boolean(db.prepare('SELECT 1 FROM posts WHERE id = ?').get(Number(rest)));
+      return Boolean(db.prepare('SELECT 1 FROM posts WHERE id = ? AND draft = 0').get(Number(rest)));
     }
-    return Boolean(db.prepare('SELECT 1 FROM posts WHERE slug = ?').get(rest));
+    return Boolean(db.prepare('SELECT 1 FROM posts WHERE slug = ? AND draft = 0').get(rest));
   }
   if (targetKey.startsWith('note:')) {
     const id = Number(targetKey.slice(5));
@@ -814,7 +836,7 @@ export function getSiteStats() {
   const settings = getSettings();
   const postAgg = db
     .prepare(
-      "SELECT COUNT(*) as c, COALESCE(SUM(LENGTH(REPLACE(REPLACE(REPLACE(content, ' ', ''), char(10), ''), char(13), ''))), 0) as chars FROM posts"
+      "SELECT COUNT(*) as c, COALESCE(SUM(LENGTH(REPLACE(REPLACE(REPLACE(content, ' ', ''), char(10), ''), char(13), ''))), 0) as chars FROM posts WHERE draft = 0"
     )
     .get() as { c: number; chars: number };
   const noteAgg = db
@@ -860,6 +882,31 @@ export interface TocHeading {
   level: number;
 }
 
+const markdownRenderer = new marked.Renderer();
+markdownRenderer.code = ({ text, lang }: { text: string; lang?: string }) => {
+  const cleanLang = (lang || '')
+    .trim()
+    .split(/\s+/)[0]
+    .toLowerCase()
+    .replace(/[^a-z0-9+#-]/g, '');
+  let highlighted = '';
+  try {
+    if (cleanLang && hljs.getLanguage(cleanLang)) {
+      highlighted = hljs.highlight(text, { language: cleanLang, ignoreIllegals: true }).value;
+    } else {
+      highlighted = hljs.highlightAuto(text).value;
+    }
+  } catch {
+    highlighted = text
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;');
+  }
+  const langAttr = cleanLang || 'code';
+  const cls = cleanLang ? `hljs language-${cleanLang}` : 'hljs';
+  return `<pre data-lang="${langAttr}"><code class="${cls}">${highlighted}</code></pre>`;
+};
+
 const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
@@ -870,11 +917,17 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedAttributes: {
     a: ['href', 'title', 'target', 'rel'],
     img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
+    pre: ['data-lang'],
     code: ['class'],
+    span: ['class'],
     h2: ['id'],
     h3: ['id'],
     th: ['align'],
     td: ['align'],
+  },
+  allowedClasses: {
+    code: ['hljs', /^language-[a-z0-9+#-]+$/],
+    span: [/^hljs(-[a-z0-9_-]+)*$/],
   },
   allowedSchemes: ['http', 'https', 'mailto'],
   allowedSchemesByTag: {
@@ -900,7 +953,7 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
 };
 
 export function renderMarkdown(md: string): string {
-  const raw = marked.parse(md || '', { async: false }) as string;
+  const raw = marked.parse(md || '', { async: false, renderer: markdownRenderer }) as string;
   return sanitizeHtml(raw, SANITIZE_OPTIONS);
 }
 

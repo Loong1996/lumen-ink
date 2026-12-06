@@ -71,8 +71,13 @@ const friends = db
       ))}
     </div>
 
-    <!-- Self Site Card + Apply Form -->
-    <section class="mt-14 grid grid-cols-1 gap-6 border-t border-border pt-10 md:grid-cols-[1fr_1.35fr]">
+    <!-- Self Site Card + Optional Apply Form -->
+    <section
+      class:list={[
+        'mt-14 grid grid-cols-1 gap-6 border-t border-border pt-10',
+        settings.enable_friend_apply !== '0' && 'md:grid-cols-[1fr_1.35fr]',
+      ]}
+    >
       <div class="rounded-xl bg-neutral-2/45 p-5 ring-1 ring-border">
         <h3 class="font-serif text-copy-16 font-medium text-neutral-10">本站友链信息</h3>
         <div class="mt-3 space-y-2 font-mono text-label-12 text-neutral-7">
@@ -81,50 +86,54 @@ const friends = db
           <div><span class="text-neutral-5">简介：</span>留余白以载所思</div>
         </div>
         <p class="mt-4 font-serif text-label-12 leading-relaxed text-neutral-6">
-          欢迎内容持续更新的独立个人站交换连接。右侧提交后将在创作台审核点亮。
+          {settings.enable_friend_apply !== '0'
+            ? '欢迎内容持续更新的独立个人站交换连接。右侧提交后将在创作台审核点亮。'
+            : '欢迎独立个人站常来串门交流（当前暂未开放自助申请表单）。'}
         </p>
       </div>
 
-      <form id="friend-apply-form" class="space-y-3 rounded-xl bg-neutral-2/60 p-5 ring-1 ring-border">
-        <h3 class="font-serif text-copy-16 font-medium text-neutral-10">自助投递友链</h3>
-        <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <input
-            type="text"
-            name="name"
-            required
-            placeholder="站点名称 *"
-            class="rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
-          />
+      {settings.enable_friend_apply !== '0' && (
+        <form id="friend-apply-form" class="space-y-3 rounded-xl bg-neutral-2/60 p-5 ring-1 ring-border">
+          <h3 class="font-serif text-copy-16 font-medium text-neutral-10">自助投递友链</h3>
+          <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <input
+              type="text"
+              name="name"
+              required
+              placeholder="站点名称 *"
+              class="rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+            />
+            <input
+              type="url"
+              name="url"
+              required
+              placeholder="站点地址 https://... *"
+              class="rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+            />
+          </div>
           <input
             type="url"
-            name="url"
-            required
-            placeholder="站点地址 https://... *"
-            class="rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+            name="avatar"
+            placeholder="头像图片链接 https://...（选填）"
+            class="w-full rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
           />
-        </div>
-        <input
-          type="url"
-          name="avatar"
-          placeholder="头像图片链接 https://...（选填）"
-          class="w-full rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
-        />
-        <input
-          type="text"
-          name="description"
-          placeholder="一句话站点简介"
-          class="w-full rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
-        />
-        <div class="flex items-center justify-between pt-1">
-          <span id="friend-apply-msg" class="text-label-12 text-neutral-6"></span>
-          <button
-            type="submit"
-            class="rounded-lg bg-accent px-4 py-1.5 font-serif text-copy-13 font-medium text-white hover:opacity-90"
-          >
-            提交申请
-          </button>
-        </div>
-      </form>
+          <input
+            type="text"
+            name="description"
+            placeholder="一句话站点简介"
+            class="w-full rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+          />
+          <div class="flex items-center justify-between pt-1">
+            <span id="friend-apply-msg" class="text-label-12 text-neutral-6"></span>
+            <button
+              type="submit"
+              class="rounded-lg bg-accent px-4 py-1.5 font-serif text-copy-13 font-medium text-white hover:opacity-90"
+            >
+              提交申请
+            </button>
+          </div>
+        </form>
+      )}
     </section>
 
     <CommentSection targetKey="friends" heading="邻里茶叙" />

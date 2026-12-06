@@ -1,8 +1,10 @@
 ---
 import LumenLayout from '../layouts/LumenLayout.astro';
-import { db, getVisitorFingerprint, recordPageVisit } from '../lib/db';
+import { db, getSettings, getVisitorFingerprint, recordPageVisit } from '../lib/db';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
+const settings = getSettings();
+const reactionsEnabled = settings.enable_reactions !== '0';
 const kindFilter = Astro.url.searchParams.get('kind') || '';
 const fp = getVisitorFingerprint(Astro.request, Astro.clientAddress);
 const likedNotes = new Set(
@@ -86,21 +88,23 @@ const notes = (
             )}
             <p class="whitespace-pre-line text-copy-15 leading-relaxed text-neutral-9">{n.content}</p>
 
-            <div class="mt-4 flex justify-end">
-              <button
-                type="button"
-                data-note-id={n.id}
-                class:list={[
-                  'note-like-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-label-12 ring-1 transition-colors',
-                  likedNotes.has(`note:${n.id}`)
-                    ? 'bg-accent/14 font-medium text-accent ring-accent'
-                    : 'bg-paper text-neutral-7 ring-border hover:text-accent hover:ring-accent/40',
-                ]}
-              >
-                <span>♥</span>
-                <span class="cnt">{n.likes}</span>
-              </button>
-            </div>
+            {reactionsEnabled && (
+              <div class="mt-4 flex justify-end">
+                <button
+                  type="button"
+                  data-note-id={n.id}
+                  class:list={[
+                    'note-like-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1 font-mono text-label-12 ring-1 transition-colors',
+                    likedNotes.has(`note:${n.id}`)
+                      ? 'bg-accent/14 font-medium text-accent ring-accent'
+                      : 'bg-paper text-neutral-7 ring-border hover:text-accent hover:ring-accent/40',
+                  ]}
+                >
+                  <span>♥</span>
+                  <span class="cnt">{n.likes}</span>
+                </button>
+              </div>
+            )}
           </div>
         </article>
       ))}

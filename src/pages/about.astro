@@ -29,19 +29,21 @@ const aboutHtml = renderMarkdown(settings.about_markdown);
     </header>
 
     <!-- Lumen Ink Stat Grid (UV / PV / Online / Writing) -->
-    <div class="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {[
-        { label: '独立访客 (UV)', val: `${stats.uniqueVisitors} 人` },
-        { label: '总计阅览 (PV)', val: `${stats.totalViews} 次` },
-        { label: '累计书写', val: `${stats.wanWords} 万字` },
-        { label: '当前在线', val: `${stats.onlineNow} 人` },
-      ].map((s) => (
-        <div class="rounded-xl bg-neutral-2/60 p-4 ring-1 ring-border">
-          <div class="font-serif text-label-12 text-neutral-6">{s.label}</div>
-          <div class="mt-1 font-mono text-title-20 font-medium text-neutral-10">{s.val}</div>
-        </div>
-      ))}
-    </div>
+    {settings.enable_visitor_stats !== '0' && (
+      <div class="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
+        {[
+          { label: '独立访客 (UV)', val: `${stats.uniqueVisitors} 人` },
+          { label: '总计阅览 (PV)', val: `${stats.totalViews} 次` },
+          { label: '累计书写', val: `${stats.wanWords} 万字` },
+          { label: '当前在线', val: `${stats.onlineNow} 人` },
+        ].map((s) => (
+          <div class="rounded-xl bg-neutral-2/60 p-4 ring-1 ring-border">
+            <div class="font-serif text-label-12 text-neutral-6">{s.label}</div>
+            <div class="mt-1 font-mono text-title-20 font-medium text-neutral-10">{s.val}</div>
+          </div>
+        ))}
+      </div>
+    )}
 
     <div class="lumen-prose" set:html={aboutHtml} />
 

@@ -22,7 +22,7 @@ type ArchivePost = {
 
 const milestones = db.prepare('SELECT * FROM timeline ORDER BY created_at DESC, id DESC').all() as TimelineRow[];
 const archivePosts = db
-  .prepare('SELECT slug, title, category, created_at FROM posts ORDER BY created_at DESC, id DESC')
+  .prepare('SELECT slug, title, category, created_at FROM posts WHERE draft = 0 ORDER BY created_at DESC, id DESC')
   .all() as ArchivePost[];
 ---
 

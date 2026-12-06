@@ -46,7 +46,7 @@ type CommentItem = {
 }
 
 const recentPosts = db
-  .prepare('SELECT id, slug, title, summary, category, views, likes, pinned, created_at FROM posts ORDER BY pinned DESC, id DESC LIMIT 5')
+  .prepare('SELECT id, slug, title, summary, category, views, likes, pinned, created_at FROM posts WHERE draft = 0 ORDER BY pinned DESC, id DESC LIMIT 5')
   .all() as PostItem[];
 
 const recentNotes = db
@@ -396,35 +396,37 @@ function chineseDateLabel(dateStr: string): string {
             </div>
           </div>
 
-          <div class="mt-10 border-t border-hair pt-8">
-            <div class="flex items-baseline justify-between">
-              <div>
-                <p class="font-serif text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
-                  LETTERS
-                </p>
-                <h2 class="mt-1.5 font-serif text-title-24 font-normal tracking-[2px] text-neutral-8">
-                  来信
-                </h2>
+          {settings.enable_comments !== '0' && (
+            <div class="mt-10 border-t border-hair pt-8">
+              <div class="flex items-baseline justify-between">
+                <div>
+                  <p class="font-serif text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
+                    LETTERS
+                  </p>
+                  <h2 class="mt-1.5 font-serif text-title-24 font-normal tracking-[2px] text-neutral-8">
+                    来信
+                  </h2>
+                </div>
+                <a href="/about#guestbook" class="font-serif text-label-12 text-neutral-6 hover:text-accent">
+                  投递一封 →
+                </a>
               </div>
-              <a href="/about#guestbook" class="font-serif text-label-12 text-neutral-6 hover:text-accent">
-                投递一封 →
-              </a>
-            </div>
 
-            {latestLetter ? (
-              <blockquote class="mt-5 pl-2">
-                <p class="font-serif text-copy-14 leading-relaxed text-neutral-8">
-                  <span class="mr-1.5 font-serif text-title-20 text-neutral-5">“</span>
-                  {latestLetter.content}
-                </p>
-                <footer class="mt-3 text-right font-serif text-label-12 text-neutral-6">
-                  — {latestLetter.author}
-                </footer>
-              </blockquote>
-            ) : (
-              <p class="mt-4 font-serif text-copy-13 text-neutral-6">尚无来信，静候佳音。</p>
-            )}
-          </div>
+              {latestLetter ? (
+                <blockquote class="mt-5 pl-2">
+                  <p class="font-serif text-copy-14 leading-relaxed text-neutral-8">
+                    <span class="mr-1.5 font-serif text-title-20 text-neutral-5">“</span>
+                    {latestLetter.content}
+                  </p>
+                  <footer class="mt-3 text-right font-serif text-label-12 text-neutral-6">
+                    — {latestLetter.author}
+                  </footer>
+                </blockquote>
+              ) : (
+                <p class="mt-4 font-serif text-copy-13 text-neutral-6">尚无来信，静候佳音。</p>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </section>

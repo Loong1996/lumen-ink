@@ -12,7 +12,7 @@ export const GET: APIRoute = ({ url }) => {
 
   const posts = db
     .prepare(
-      "SELECT slug, title, summary FROM posts WHERE title LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\' ORDER BY id DESC LIMIT 6"
+      "SELECT slug, title, summary FROM posts WHERE draft = 0 AND (title LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\') ORDER BY id DESC LIMIT 6"
     )
     .all(pattern, pattern, pattern) as { slug: string; title: string; summary: string }[];
 

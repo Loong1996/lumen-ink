@@ -28,6 +28,7 @@ type PostRow = {
   tags: string;
   content: string;
   pinned: number;
+  draft: number;
   views: number;
   likes: number;
   created_at: string;
@@ -125,7 +126,7 @@ const timelines = isAuthed
   ? (db.prepare('SELECT id, date_label, title, tag FROM timeline ORDER BY created_at DESC, id DESC').all() as TimelineRow[])
   : [];
 const comments = isAuthed
-  ? (db.prepare('SELECT id, target_key, author, content, is_owner, likes, ip, created_at FROM comments ORDER BY id DESC LIMIT 40').all() as CommentRow[])
+  ? (db.prepare('SELECT id, target_key, author, content, is_owner, likes, ip, created_at FROM comments ORDER BY id DESC LIMIT 200').all() as CommentRow[])
   : [];
 const visitorProfiles = isAuthed
   ? (db
@@ -148,6 +149,7 @@ function formatTs(ts: number): string {
 }
 
 const pendingFriendsCount = friends.filter((f) => f.approved === 0).length;
+const postCategories = Array.from(new Set(posts.map((p) => p.category).filter(Boolean)));
 
 const accentPresets = [
   { name: '赤陶朱砂 (原版默认)', hex: '#af5744' },
@@ -184,7 +186,7 @@ const sidebarGroups = [
   {
     group: '系统配置',
     items: [
-      { id: 'tab-profile', icon: '🖼️', label: '头像、备案与安全', badge: '', alert: false },
+      { id: 'tab-profile', icon: '🎛️', label: '头像、开关与赞赏', badge: '', alert: false },
     ],
   },
 ];
@@ -416,10 +418,14 @@ const sidebarGroups = [
                   class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
                 />
               </div>
-              <div class="flex items-end pb-2">
-                <label class="inline-flex cursor-pointer items-center gap-2 text-copy-13 text-neutral-9">
+              <div class="flex flex-wrap items-end gap-4 pb-2">
+                <label class="inline-flex cursor-pointer items-center gap-1.5 text-copy-13 text-neutral-9">
                   <input type="checkbox" name="pinned" id="post-pinned" class="accent-accent" />
-                  <span>首页置顶推荐</span>
+                  <span>首页置顶</span>
+                </label>
+                <label class="inline-flex cursor-pointer items-center gap-1.5 text-copy-13 text-neutral-9">
+                  <input type="checkbox" name="draft" id="post-draft" class="accent-accent" />
+                  <span>存为草稿</span>
                 </label>
               </div>
             </div>
@@ -468,20 +474,69 @@ const sidebarGroups = [
             </div>
           </form>
 
-          <!-- Existing Posts List -->
+          <!-- Existing Posts List (With Search, Category/Draft Filter & Pagination) -->
           <div class="rounded-xl bg-neutral-2/40 p-5 ring-1 ring-border">
-            <h3 class="mb-4 font-serif text-title-20 font-medium text-neutral-10">已发布文稿 ({posts.length})</h3>
-            <div class="divide-y divide-border">
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <h3 class="font-serif text-title-20 font-medium text-neutral-10">文稿管理 ({posts.length})</h3>
+              <span class="font-mono text-caption-10 text-neutral-5">
+                已发 {posts.filter((p) => p.draft === 0).length} · 草稿 {posts.filter((p) => p.draft === 1).length}
+              </span>
+            </div>
+
+            <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_118px]">
+              <input
+                type="search"
+                id="post-filter-q"
+                placeholder="搜索标题 / 别名 / 标签..."
+                class="w-full rounded-md bg-paper px-2.5 py-1.5 text-label-12 text-neutral-9 ring-1 ring-border outline-none focus:ring-accent"
+              />
+              <select
+                id="post-filter-status"
+                class="w-full rounded-md bg-paper px-2 py-1.5 text-label-12 text-neutral-8 ring-1 ring-border outline-none"
+              >
+                <option value="">全部文稿</option>
+                <option value="status:pub">仅已发布</option>
+                <option value="status:draft">仅草稿箱</option>
+                {postCategories.map((cat) => (
+                  <option value={`cat:${cat}`}>分类 · {cat}</option>
+                ))}
+              </select>
+            </div>
+
+            <div id="post-list-box" class="divide-y divide-border">
               {posts.map((p) => (
-                <div class="py-3">
+                <div
+                  class="filter-row py-3"
+                  data-search={`${p.title} ${p.slug} ${p.tags} ${p.category}`.toLowerCase()}
+                  data-status={p.draft === 1 ? 'draft' : 'pub'}
+                  data-cat={p.category}
+                >
                   <div class="flex items-start justify-between gap-2">
-                    <a href={`/posts/${p.slug}`} class="font-serif text-copy-14 font-medium text-neutral-10 hover:text-accent">
-                      {p.pinned === 1 ? '📌 ' : ''}{p.title}
+                    <a
+                      href={`/posts/${p.slug}`}
+                      target="_blank"
+                      class="font-serif text-copy-14 font-medium text-neutral-10 hover:text-accent"
+                    >
+                      {p.pinned === 1 ? '📌 ' : ''}
+                      {p.title}
                     </a>
+                    {p.draft === 1 && (
+                      <span class="shrink-0 rounded bg-warning/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-warning">
+                        草稿
+                      </span>
+                    )}
                   </div>
-                  <div class="mt-1.5 flex items-center justify-between text-label-12 text-neutral-6">
+                  <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-label-12 text-neutral-6">
                     <span>{p.category} · {p.views} 阅 · {p.likes} 赞</span>
-                    <div class="flex gap-2.5">
+                    <div class="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        class="toggle-draft-btn text-neutral-7 hover:text-accent"
+                        data-post-id={p.id}
+                        data-next-draft={p.draft === 1 ? '0' : '1'}
+                      >
+                        {p.draft === 1 ? '发布' : '转草稿'}
+                      </button>
                       <button
                         type="button"
                         class="edit-post-btn text-neutral-8 hover:text-accent"
@@ -502,6 +557,8 @@ const sidebarGroups = [
                 </div>
               ))}
             </div>
+
+            <div id="post-pager" class="mt-3 flex items-center justify-between border-t border-border pt-2.5 font-mono text-caption-10 text-neutral-6"></div>
           </div>
         </section>
 
@@ -579,10 +636,21 @@ const sidebarGroups = [
           </form>
 
           <div class="rounded-xl bg-neutral-2/40 p-5 ring-1 ring-border">
-            <h3 class="mb-4 font-serif text-title-20 font-medium text-neutral-10">近期手记 ({notes.length})</h3>
-            <div class="divide-y divide-border">
+            <div class="mb-3 flex items-center justify-between gap-2">
+              <h3 class="font-serif text-title-20 font-medium text-neutral-10">近期手记 ({notes.length})</h3>
+            </div>
+            <input
+              type="search"
+              id="note-filter-q"
+              placeholder="搜索手记关键词..."
+              class="mb-3 w-full rounded-md bg-paper px-2.5 py-1.5 text-label-12 text-neutral-9 ring-1 ring-border outline-none focus:ring-accent"
+            />
+            <div id="note-list-box" class="divide-y divide-border">
               {notes.map((n) => (
-                <div class="py-3">
+                <div
+                  class="filter-row py-3"
+                  data-search={`${n.title} ${n.content} ${n.mood} ${n.location}`.toLowerCase()}
+                >
                   <p class="line-clamp-2 text-copy-13 text-neutral-9">{n.title ? `【${n.title}】` : ''}{n.content}</p>
                   <div class="mt-1 flex items-center justify-between text-label-12 text-neutral-6">
                     <span>{n.created_at} · ♥ {n.likes}</span>
@@ -598,6 +666,7 @@ const sidebarGroups = [
                 </div>
               ))}
             </div>
+            <div id="note-pager" class="mt-3 flex items-center justify-between border-t border-border pt-2.5 font-mono text-caption-10 text-neutral-6"></div>
           </div>
         </section>
 
@@ -936,13 +1005,22 @@ const sidebarGroups = [
         <section id="tab-timeline" class="studio-panel hidden grid-cols-1 gap-8 lg:grid-cols-[1.25fr_1fr]">
           <!-- Left: Moderate & Reply to Comments Directly -->
           <div class="rounded-xl bg-neutral-2/50 p-6 ring-1 ring-border">
-            <h2 class="mb-2 font-serif text-title-20 font-medium text-neutral-10">全站最新回响 ({comments.length})</h2>
-            <p class="mb-4 text-label-12 text-neutral-6">
+            <h2 class="mb-2 font-serif text-title-20 font-medium text-neutral-10">全站回响管理 ({comments.length})</h2>
+            <p class="mb-3 text-label-12 text-neutral-6">
               点击「回复」可直接在后台以「作者 ({settings.owner_name})」认证身份回信。
             </p>
-            <div class="divide-y divide-border">
+            <input
+              type="search"
+              id="comment-filter-q"
+              placeholder="按昵称、内容、文章归属或 IP 检索评论..."
+              class="mb-3 w-full rounded-md bg-paper px-3 py-1.5 text-label-12 text-neutral-9 ring-1 ring-border outline-none focus:ring-accent"
+            />
+            <div id="comment-list-box" class="divide-y divide-border">
               {comments.map((cm) => (
-                <div class="py-3">
+                <div
+                  class="filter-row py-3"
+                  data-search={`${cm.author} ${cm.content} ${cm.target_key} ${cm.ip}`.toLowerCase()}
+                >
                   <div class="flex items-center justify-between text-label-12 text-neutral-6">
                     <span>
                       <strong class="text-neutral-9">{cm.author}</strong>
@@ -975,6 +1053,7 @@ const sidebarGroups = [
                 </div>
               ))}
             </div>
+            <div id="comment-pager" class="mt-3 flex items-center justify-between border-t border-border pt-2.5 font-mono text-caption-10 text-neutral-6"></div>
           </div>
 
           <!-- Right: Add Timeline Milestone -->
@@ -1108,6 +1187,197 @@ const sidebarGroups = [
                   placeholder="当前使用内置默认山水头像；可点击上方按钮上传，或在此粘贴外部图片 URL"
                   class="w-full rounded-md bg-neutral-2/50 px-3 py-2 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none focus:ring-accent"
                 />
+              </div>
+            </div>
+
+            <!-- Global Feature Switches Card (Real-time Toggleable) -->
+            <div class="rounded-xl bg-paper p-5 ring-1 ring-border">
+              <div class="mb-3.5">
+                <h3 class="font-serif text-copy-15 font-medium text-neutral-10">🎛️ 全站交互模块总开关</h3>
+                <p class="mt-0.5 text-label-12 text-neutral-6">
+                  点击开关即刻全站实时生效，前后端接口同步拦截，无需改动任何代码。
+                </p>
+              </div>
+
+              <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {[
+                  {
+                    key: 'enable_comments',
+                    title: '全站评论与留言板',
+                    desc: '控制文章回响、友链茶叙、关于页留言板及评论提交 API',
+                  },
+                  {
+                    key: 'enable_reactions',
+                    title: '四维共鸣印记与点赞',
+                    desc: '控制文章末尾情绪印记、手记爱心与评论点赞功能',
+                  },
+                  {
+                    key: 'enable_sponsor',
+                    title: '文章末尾赞赏码展台',
+                    desc: '控制每篇长文底部是否展示「赏 · 赞赏作者」二维码卡片',
+                  },
+                  {
+                    key: 'enable_friend_apply',
+                    title: '邻里友链自助投递',
+                    desc: '关闭后仅展示已有友链，隐藏访客在线申请表单',
+                  },
+                  {
+                    key: 'enable_visitor_stats',
+                    title: '前台公开访客统计条',
+                    desc: '关闭后前台页脚隐藏 PV / UV / 在线人数（后台仍正常统计）',
+                  },
+                ].map((sw) => {
+                  const enabled = settings[sw.key] !== '0';
+                  return (
+                    <div class="flex items-center justify-between gap-3 rounded-lg bg-neutral-2/45 px-3.5 py-3 ring-1 ring-border">
+                      <div class="min-w-0">
+                        <div class="text-copy-13 font-medium text-neutral-10">{sw.title}</div>
+                        <div class="mt-0.5 text-[11px] leading-snug text-neutral-6">{sw.desc}</div>
+                      </div>
+                      <input type="hidden" name={sw.key} id={`hidden-${sw.key}`} value={enabled ? '1' : '0'} />
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={enabled ? 'true' : 'false'}
+                        data-switch-key={sw.key}
+                        class:list={[
+                          'feature-switch-btn relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors',
+                          enabled ? 'bg-accent' : 'bg-neutral-4/60',
+                        ]}
+                      >
+                        <span
+                          class:list={[
+                            'switch-knob inline-block size-4.5 rounded-full bg-white shadow-xs transition-transform',
+                            enabled ? 'translate-x-5.5' : 'translate-x-0.5',
+                          ]}
+                        />
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+
+            <!-- Article-End Sponsor / Appreciation QR Configuration Card -->
+            <div class="rounded-xl bg-paper p-5 ring-1 ring-border">
+              <div class="mb-4">
+                <h3 class="font-serif text-copy-15 font-medium text-neutral-10">🍵 文章末尾赞赏支持（微信 / 支付宝收款码）</h3>
+                <p class="mt-0.5 text-label-12 text-neutral-6">
+                  上传任意一张或两张收款二维码后，每篇文稿末尾会自动呈现雅致的「赏 · 赞赏作者」展开卡片。
+                </p>
+              </div>
+
+              <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div>
+                  <label class="mb-1 block text-label-12 text-neutral-7">赞赏标题</label>
+                  <input
+                    type="text"
+                    name="sponsor_title"
+                    value={settings.sponsor_title}
+                    placeholder="杯水微光 · 赞赏支持"
+                    class="w-full rounded-md bg-neutral-2/50 px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                  />
+                </div>
+                <div>
+                  <label class="mb-1 block text-label-12 text-neutral-7">赞赏寄语文案</label>
+                  <input
+                    type="text"
+                    name="sponsor_desc"
+                    value={settings.sponsor_desc}
+                    placeholder="若这篇文字曾带来片刻启发，欢迎请作者喝一杯清茶。"
+                    class="w-full rounded-md bg-neutral-2/50 px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+                  />
+                </div>
+              </div>
+
+              <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                <!-- WeChat QR -->
+                <div class="rounded-lg bg-neutral-2/45 p-3.5 ring-1 ring-border">
+                  <div class="flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 text-copy-13 font-medium text-neutral-9">
+                      <span class="size-2 rounded-full bg-[#07c160]"></span>
+                      <span>微信赞赏码</span>
+                    </span>
+                    <button
+                      type="button"
+                      data-qr-field="sponsor-wechat-input"
+                      data-qr-img="sponsor-wechat-preview"
+                      data-qr-key="sponsor_wechat_qr"
+                      class="upload-qr-btn rounded bg-paper px-2.5 py-1 text-caption-10 font-medium text-accent ring-1 ring-border hover:bg-neutral-2"
+                    >
+                      📷 上传二维码
+                    </button>
+                  </div>
+
+                  <div class="mt-3 flex items-center gap-3">
+                    <div class="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-white p-1 ring-1 ring-border">
+                      <img
+                        id="sponsor-wechat-preview"
+                        src={settings.sponsor_wechat_qr || ''}
+                        alt="微信赞赏码预览"
+                        class:list={['size-full object-contain', !settings.sponsor_wechat_qr && 'hidden']}
+                      />
+                      <span
+                        id="sponsor-wechat-empty"
+                        class:list={['font-mono text-[10px] text-neutral-4', settings.sponsor_wechat_qr && 'hidden']}
+                      >
+                        未上传
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      name="sponsor_wechat_qr"
+                      id="sponsor-wechat-input"
+                      value={settings.sponsor_wechat_qr}
+                      placeholder="上传或粘贴二维码链接（留空不显示）"
+                      class="w-full rounded-md bg-paper px-2.5 py-1.5 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none"
+                    />
+                  </div>
+                </div>
+
+                <!-- Alipay QR -->
+                <div class="rounded-lg bg-neutral-2/45 p-3.5 ring-1 ring-border">
+                  <div class="flex items-center justify-between">
+                    <span class="inline-flex items-center gap-1.5 text-copy-13 font-medium text-neutral-9">
+                      <span class="size-2 rounded-full bg-[#1677ff]"></span>
+                      <span>支付宝收款码</span>
+                    </span>
+                    <button
+                      type="button"
+                      data-qr-field="sponsor-alipay-input"
+                      data-qr-img="sponsor-alipay-preview"
+                      data-qr-key="sponsor_alipay_qr"
+                      class="upload-qr-btn rounded bg-paper px-2.5 py-1 text-caption-10 font-medium text-accent ring-1 ring-border hover:bg-neutral-2"
+                    >
+                      📷 上传二维码
+                    </button>
+                  </div>
+
+                  <div class="mt-3 flex items-center gap-3">
+                    <div class="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-white p-1 ring-1 ring-border">
+                      <img
+                        id="sponsor-alipay-preview"
+                        src={settings.sponsor_alipay_qr || ''}
+                        alt="支付宝赞赏码预览"
+                        class:list={['size-full object-contain', !settings.sponsor_alipay_qr && 'hidden']}
+                      />
+                      <span
+                        id="sponsor-alipay-empty"
+                        class:list={['font-mono text-[10px] text-neutral-4', settings.sponsor_alipay_qr && 'hidden']}
+                      >
+                        未上传
+                      </span>
+                    </div>
+                    <input
+                      type="text"
+                      name="sponsor_alipay_qr"
+                      id="sponsor-alipay-input"
+                      value={settings.sponsor_alipay_qr}
+                      placeholder="上传或粘贴二维码链接（留空不显示）"
+                      class="w-full rounded-md bg-paper px-2.5 py-1.5 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none"
+                    />
+                  </div>
+                </div>
               </div>
             </div>
 
@@ -1739,6 +2009,170 @@ const sidebarGroups = [
         if (defaultAvatarDataUrl) saveAvatarImmediately(defaultAvatarDataUrl);
       });
 
+      // Instant Global Feature Switches
+      document.querySelectorAll('.feature-switch-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const key = btn.getAttribute('data-switch-key') || '';
+          if (!key) return;
+          const currentlyChecked = btn.getAttribute('aria-checked') === 'true';
+          const nextVal = currentlyChecked ? '0' : '1';
+          const knob = btn.querySelector('.switch-knob');
+          const hidden = document.getElementById(`hidden-${key}`) as HTMLInputElement | null;
+
+          btn.setAttribute('aria-checked', nextVal === '1' ? 'true' : 'false');
+          btn.classList.toggle('bg-accent', nextVal === '1');
+          btn.classList.toggle('bg-neutral-4/60', nextVal === '0');
+          knob?.classList.toggle('translate-x-5.5', nextVal === '1');
+          knob?.classList.toggle('translate-x-0.5', nextVal === '0');
+          if (hidden) hidden.value = nextVal;
+
+          const res = await fetch('/api/studio', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'save_settings', settings: { [key]: nextVal } }),
+          });
+          if (res.ok) {
+            toast(nextVal === '1' ? '模块已开启 ✓' : '模块已关闭 ✓');
+          }
+        });
+      });
+
+      // Sponsor QR One-Click Upload & Auto-Save
+      document.querySelectorAll('.upload-qr-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const fieldId = btn.getAttribute('data-qr-field') || '';
+          const imgId = btn.getAttribute('data-qr-img') || '';
+          const settingKey = btn.getAttribute('data-qr-key') || '';
+          pickerCallback = async (url) => {
+            const inp = document.getElementById(fieldId) as HTMLInputElement | null;
+            const img = document.getElementById(imgId) as HTMLImageElement | null;
+            const emptyHint = document.getElementById(imgId.replace('-preview', '-empty'));
+            if (inp) inp.value = url;
+            if (img) {
+              img.src = url;
+              img.classList.remove('hidden');
+            }
+            emptyHint?.classList.add('hidden');
+            if (settingKey) {
+              const res = await fetch('/api/studio', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'save_settings', settings: { [settingKey]: url } }),
+              });
+              if (res.ok) toast('赞赏二维码已上传并保存 ✓');
+            }
+          };
+          hiddenPicker?.click();
+        });
+      });
+
+      // Reusable Client-Side Instant Search + Filter + Pagination for Large Content Lists
+      function bindFilterablePager(opts: {
+        boxId: string;
+        searchId: string;
+        selectId?: string;
+        pagerId: string;
+        pageSize: number;
+      }) {
+        const box = document.getElementById(opts.boxId);
+        const searchInp = document.getElementById(opts.searchId) as HTMLInputElement | null;
+        const selectInp = opts.selectId ? (document.getElementById(opts.selectId) as HTMLSelectElement | null) : null;
+        const pager = document.getElementById(opts.pagerId);
+        if (!box || !pager) return;
+
+        const allRows = Array.from(box.querySelectorAll<HTMLElement>('.filter-row'));
+        let currentPage = 1;
+
+        function renderPage() {
+          const q = (searchInp?.value || '').trim().toLowerCase();
+          const sel = selectInp?.value || '';
+
+          const matched = allRows.filter((row) => {
+            if (q && !(row.dataset.search || '').includes(q)) return false;
+            if (sel.startsWith('status:')) {
+              if (row.dataset.status !== sel.slice(7)) return false;
+            } else if (sel.startsWith('cat:')) {
+              if (row.dataset.cat !== sel.slice(4)) return false;
+            }
+            return true;
+          });
+
+          const totalPages = Math.max(1, Math.ceil(matched.length / opts.pageSize));
+          if (currentPage > totalPages) currentPage = totalPages;
+          const start = (currentPage - 1) * opts.pageSize;
+          const end = start + opts.pageSize;
+          const visibleSet = new Set(matched.slice(start, end));
+
+          allRows.forEach((row) => {
+            row.classList.toggle('hidden', !visibleSet.has(row));
+          });
+
+          if (!pager) return;
+          const info = document.createElement('span');
+          info.textContent = `共 ${matched.length} 条 · 第 ${currentPage}/${totalPages} 页`;
+
+          const btnGroup = document.createElement('div');
+          btnGroup.className = 'flex items-center gap-2';
+
+          const prevBtn = document.createElement('button');
+          prevBtn.type = 'button';
+          prevBtn.textContent = '← 上一页';
+          prevBtn.disabled = currentPage <= 1;
+          prevBtn.className = 'rounded px-2 py-0.5 ring-1 ring-border hover:bg-paper disabled:opacity-35';
+          prevBtn.addEventListener('click', () => {
+            if (currentPage > 1) {
+              currentPage--;
+              renderPage();
+            }
+          });
+
+          const nextBtn = document.createElement('button');
+          nextBtn.type = 'button';
+          nextBtn.textContent = '下一页 →';
+          nextBtn.disabled = currentPage >= totalPages;
+          nextBtn.className = 'rounded px-2 py-0.5 ring-1 ring-border hover:bg-paper disabled:opacity-35';
+          nextBtn.addEventListener('click', () => {
+            if (currentPage < totalPages) {
+              currentPage++;
+              renderPage();
+            }
+          });
+
+          btnGroup.append(prevBtn, nextBtn);
+          pager.replaceChildren(info, btnGroup);
+        }
+
+        searchInp?.addEventListener('input', () => {
+          currentPage = 1;
+          renderPage();
+        });
+        selectInp?.addEventListener('change', () => {
+          currentPage = 1;
+          renderPage();
+        });
+        renderPage();
+      }
+
+      bindFilterablePager({
+        boxId: 'post-list-box',
+        searchId: 'post-filter-q',
+        selectId: 'post-filter-status',
+        pagerId: 'post-pager',
+        pageSize: 8,
+      });
+      bindFilterablePager({
+        boxId: 'note-list-box',
+        searchId: 'note-filter-q',
+        pagerId: 'note-pager',
+        pageSize: 8,
+      });
+      bindFilterablePager({
+        boxId: 'comment-list-box',
+        searchId: 'comment-filter-q',
+        pagerId: 'comment-pager',
+        pageSize: 10,
+      });
+
       async function postStudio(payload: Record<string, unknown>) {
         const res = await fetch('/api/studio', {
           method: 'POST',
@@ -1769,6 +2203,7 @@ const sidebarGroups = [
           summary: fd.get('summary'),
           content: fd.get('content'),
           pinned: (document.getElementById('post-pinned') as HTMLInputElement)?.checked,
+          draft: (document.getElementById('post-draft') as HTMLInputElement)?.checked,
         });
       });
 
@@ -1786,10 +2221,19 @@ const sidebarGroups = [
           (document.getElementById('post-summary') as HTMLInputElement).value = p.summary;
           (document.getElementById('post-content') as HTMLTextAreaElement).value = p.content;
           (document.getElementById('post-pinned') as HTMLInputElement).checked = p.pinned === 1;
+          (document.getElementById('post-draft') as HTMLInputElement).checked = p.draft === 1;
           const hd = document.getElementById('post-form-heading');
           if (hd) hd.textContent = `正在编辑：${p.title}`;
           resetPostBtn?.classList.remove('hidden');
           postForm?.scrollIntoView({ behavior: 'smooth' });
+        });
+      });
+
+      document.querySelectorAll('.toggle-draft-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const id = Number(btn.getAttribute('data-post-id'));
+          const draft = btn.getAttribute('data-next-draft') === '1';
+          postStudio({ action: 'toggle_post_draft', id, draft });
         });
       });
 

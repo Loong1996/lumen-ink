@@ -44,7 +44,24 @@ const ALLOWED_SETTING_KEYS = new Set([
   'social_telegram',
   'icp_beian',
   'gongan_beian',
+  'enable_comments',
+  'enable_reactions',
+  'enable_friend_apply',
+  'enable_visitor_stats',
+  'enable_sponsor',
+  'sponsor_title',
+  'sponsor_desc',
+  'sponsor_wechat_qr',
+  'sponsor_alipay_qr',
   'about_markdown',
+]);
+
+const BOOLEAN_SETTING_KEYS = new Set([
+  'enable_comments',
+  'enable_reactions',
+  'enable_friend_apply',
+  'enable_visitor_stats',
+  'enable_sponsor',
 ]);
 
 const HTTP_SOCIAL_KEYS = new Set([
@@ -113,12 +130,16 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
       const filtered: Record<string, string> = {};
       for (const [k, v] of Object.entries(raw)) {
         if (!ALLOWED_SETTING_KEYS.has(k) || typeof v !== 'string') continue;
-        if (k === 'accent_color') {
+        if (BOOLEAN_SETTING_KEYS.has(k)) {
+          filtered[k] = v === '0' ? '0' : '1';
+        } else if (k === 'accent_color') {
           filtered[k] = sanitizeHexColor(v);
         } else if (k === 'social_email') {
           filtered[k] = v.trim() ? sanitizeMailtoOrHttp(v) : '';
         } else if (HTTP_SOCIAL_KEYS.has(k)) {
           filtered[k] = v.trim() ? sanitizeHttpUrl(v) : '';
+        } else if (k === 'sponsor_wechat_qr' || k === 'sponsor_alipay_qr') {
+          filtered[k] = v.trim() ? sanitizeSiteUrlOrPath(v.trim()) : '';
         } else if (k === 'avatar_url') {
           const trimmed = v.trim();
           if (trimmed.startsWith('data:image/svg+xml;utf8,')) {
@@ -177,6 +198,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
       const tags = String(body.tags || '').trim().slice(0, 160);
       const content = String(body.content || '').trim();
       const pinned = body.pinned ? 1 : 0;
+      const draft = body.draft ? 1 : 0;
 
       if (!title || !content) {
         return Response.json({ error: '文稿标题与正文不能为空' }, { status: 400 });
@@ -186,13 +208,13 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
       try {
         if (id > 0) {
           db.prepare(
-            `UPDATE posts SET slug=?, title=?, summary=?, category=?, tags=?, content=?, pinned=?, updated_at=? WHERE id=?`
-          ).run(slug, title, summary, category, tags, content, pinned, now, id);
+            `UPDATE posts SET slug=?, title=?, summary=?, category=?, tags=?, content=?, pinned=?, draft=?, updated_at=? WHERE id=?`
+          ).run(slug, title, summary, category, tags, content, pinned, draft, now, id);
         } else {
           db.prepare(
-            `INSERT INTO posts (slug, title, summary, category, tags, content, pinned, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          ).run(slug, title, summary, category, tags, content, pinned, now, now);
+            `INSERT INTO posts (slug, title, summary, category, tags, content, pinned, draft, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).run(slug, title, summary, category, tags, content, pinned, draft, now, now);
         }
       } catch (err) {
         if (String(err).includes('UNIQUE')) {
@@ -201,6 +223,13 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
         throw err;
       }
       return Response.json({ ok: true, slug });
+    }
+
+    if (action === 'toggle_post_draft') {
+      const id = Number(body.id);
+      const draft = body.draft ? 1 : 0;
+      db.prepare('UPDATE posts SET draft = ?, updated_at = ? WHERE id = ?').run(draft, nowFormatted(), id);
+      return Response.json({ ok: true });
     }
 
     if (action === 'delete_post') {

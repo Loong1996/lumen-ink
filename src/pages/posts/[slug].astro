@@ -1,11 +1,21 @@
 ---
 import LumenLayout from '../../layouts/LumenLayout.astro';
 import CommentSection from '../../components/CommentSection.astro';
-import { db, getVisitorFingerprint, recordPageVisit, renderMarkdownWithToc } from '../../lib/db';
+import {
+  db,
+  getSettings,
+  getVisitorFingerprint,
+  isValidAdminSession,
+  recordPageVisit,
+  renderMarkdownWithToc,
+  SESSION_COOKIE,
+} from '../../lib/db';
 
 const { slug } = Astro.params;
+const settings = getSettings();
+const isOwnerViewer = isValidAdminSession(Astro.cookies.get(SESSION_COOKIE)?.value);
 
-interface PostRow {
+type PostRow = {
   id: number;
   slug: string;
   title: string;
@@ -15,15 +25,20 @@ interface PostRow {
   content: string;
   views: number;
   likes: number;
+  draft: number;
   created_at: string;
   updated_at: string;
-}
+};
 
 const post = db.prepare('SELECT * FROM posts WHERE slug = ?').get(slug || '') as PostRow | undefined;
 
-if (!post) {
+if (!post || (post.draft === 1 && !isOwnerViewer)) {
   return Astro.redirect('/posts');
 }
+
+const reactionsEnabled = settings.enable_reactions !== '0';
+const sponsorEnabled = settings.enable_sponsor !== '0';
+const hasSponsorQr = Boolean(settings.sponsor_wechat_qr || settings.sponsor_alipay_qr);
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 db.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').run(post.id);
@@ -72,10 +87,15 @@ const reactionsConfig = [
     <div class="xl:grid xl:grid-cols-[1fr_220px] xl:gap-14">
       <!-- Main Essay Column -->
       <article id="essay-article" class="mx-auto w-full max-w-[46rem]">
-        <div class="mb-6">
+        <div class="mb-6 flex flex-wrap items-center justify-between gap-2">
           <a href="/posts" class="inline-flex items-center gap-1 font-serif text-label-12 text-neutral-6 transition-colors hover:text-accent">
             <span>← 返回文稿目录</span>
           </a>
+          {post.draft === 1 && (
+            <span class="rounded-full bg-warning/15 px-3 py-0.5 font-mono text-caption-10 font-medium text-warning ring-1 ring-warning/30">
+              草稿预览 · 仅管理员可见
+            </span>
+          )}
         </div>
 
         <header class="mb-10 border-b border-border pb-8">
@@ -128,33 +148,112 @@ const reactionsConfig = [
         <!-- Essay Body -->
         <div id="essay-prose" class="lumen-prose" set:html={htmlContent} />
 
-        <!-- 4-Mood Lumen Ink Resonance Stamps (Anti-Spam Toggleable) -->
-        <div class="mt-14 rounded-2xl bg-neutral-2/45 px-5 py-7 text-center ring-1 ring-border">
-          <p class="font-serif text-copy-13 italic text-neutral-7">若此文于你有所触动，不妨留下一枚印记（再次点击可取消）</p>
-          <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
-            {reactionsConfig.map((r) => {
-              const isLit = myReactions.has(r.key);
-              return (
-                <button
-                  type="button"
-                  data-post-id={post.id}
-                  data-target-key={targetKey}
-                  data-reaction={r.key}
-                  class:list={[
-                    'post-reaction-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-copy-13 transition-all',
-                    isLit
-                      ? 'bg-accent/14 font-medium text-accent ring-1 ring-accent'
-                      : 'bg-paper/90 text-neutral-8 ring-1 ring-border hover:text-accent hover:ring-accent/50',
-                  ]}
+        <!-- 4-Mood Lumen Ink Resonance Stamps + Sponsor Appreciation QR -->
+        {(reactionsEnabled || (sponsorEnabled && (hasSponsorQr || isOwnerViewer))) && (
+          <div class="mt-14 space-y-5 rounded-2xl bg-neutral-2/45 px-5 py-7 text-center ring-1 ring-border">
+            {reactionsEnabled && post.draft === 0 && (
+              <div>
+                <p class="font-serif text-copy-13 italic text-neutral-7">若此文于你有所触动，不妨留下一枚印记（再次点击可取消）</p>
+                <div class="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+                  {reactionsConfig.map((r) => {
+                    const isLit = myReactions.has(r.key);
+                    return (
+                      <button
+                        type="button"
+                        data-post-id={post.id}
+                        data-target-key={targetKey}
+                        data-reaction={r.key}
+                        class:list={[
+                          'post-reaction-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-copy-13 transition-all',
+                          isLit
+                            ? 'bg-accent/14 font-medium text-accent ring-1 ring-accent'
+                            : 'bg-paper/90 text-neutral-8 ring-1 ring-border hover:text-accent hover:ring-accent/50',
+                        ]}
+                      >
+                        <span>{r.icon}</span>
+                        <span class="font-serif">{r.label}</span>
+                        <span class="r-count font-mono text-label-12 opacity-80">{r.count}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {sponsorEnabled && hasSponsorQr && (
+              <div class:list={[reactionsEnabled && post.draft === 0 && 'border-t border-border pt-6']}>
+                <p class="font-serif text-copy-14 font-medium text-neutral-9">
+                  {settings.sponsor_title || '杯水微光 · 赞赏支持'}
+                </p>
+                {settings.sponsor_desc && (
+                  <p class="mt-1 font-serif text-label-12 text-neutral-6">{settings.sponsor_desc}</p>
+                )}
+
+                <div class="mt-4">
+                  <button
+                    type="button"
+                    id="toggle-sponsor-btn"
+                    aria-expanded="false"
+                    class="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2 font-serif text-copy-13 font-medium text-white shadow-xs transition-all hover:opacity-92"
+                  >
+                    <span class="inline-grid size-5 place-items-center rounded-full bg-white/20 text-[11px]">赏</span>
+                    <span>赞赏作者</span>
+                  </button>
+                </div>
+
+                <div
+                  id="sponsor-qr-panel"
+                  class="mx-auto mt-5 hidden max-w-md flex-wrap items-center justify-center gap-6 rounded-xl bg-paper p-5 ring-1 ring-border"
                 >
-                  <span>{r.icon}</span>
-                  <span class="font-serif">{r.label}</span>
-                  <span class="r-count font-mono text-label-12 opacity-80">{r.count}</span>
-                </button>
-              );
-            })}
+                  {settings.sponsor_wechat_qr && (
+                    <div class="flex flex-col items-center gap-2">
+                      <div class="size-42 overflow-hidden rounded-xl bg-white p-2 shadow-xs ring-1 ring-black/[0.06]">
+                        <img
+                          src={settings.sponsor_wechat_qr}
+                          alt="微信赞赏码"
+                          loading="lazy"
+                          class="block size-full object-contain"
+                        />
+                      </div>
+                      <span class="inline-flex items-center gap-1.5 font-serif text-label-12 font-medium text-neutral-8">
+                        <span class="size-2 rounded-full bg-[#07c160]"></span>
+                        <span>微信扫一扫赞赏</span>
+                      </span>
+                    </div>
+                  )}
+
+                  {settings.sponsor_alipay_qr && (
+                    <div class="flex flex-col items-center gap-2">
+                      <div class="size-42 overflow-hidden rounded-xl bg-white p-2 shadow-xs ring-1 ring-black/[0.06]">
+                        <img
+                          src={settings.sponsor_alipay_qr}
+                          alt="支付宝赞赏码"
+                          loading="lazy"
+                          class="block size-full object-contain"
+                        />
+                      </div>
+                      <span class="inline-flex items-center gap-1.5 font-serif text-label-12 font-medium text-neutral-8">
+                        <span class="size-2 rounded-full bg-[#1677ff]"></span>
+                        <span>支付宝扫一扫赞赏</span>
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {sponsorEnabled && !hasSponsorQr && isOwnerViewer && (
+              <div class:list={[reactionsEnabled && post.draft === 0 && 'border-t border-border pt-4']}>
+                <a
+                  href="/studio"
+                  class="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-accent/40 bg-paper/70 px-3.5 py-2 font-serif text-label-12 text-neutral-7 transition-colors hover:border-accent hover:text-accent"
+                >
+                  <span>💡 赞赏开关已开启：前往创作台「功能开关与赞赏码」上传收款码后即可在此向读者展示 →</span>
+                </a>
+              </div>
+            )}
           </div>
-        </div>
+        )}
 
         <CommentSection targetKey={targetKey} heading="文末回响" />
       </article>
@@ -225,20 +324,26 @@ const reactionsConfig = [
         { signal }
       );
 
-      // 3. One-click Code Block Copy button injection
+      // 3. Language Header Bar + One-click Code Block Copy button
       document.querySelectorAll('#essay-prose pre').forEach((pre) => {
         if (pre.parentElement?.classList.contains('code-block-wrap')) return;
+        const lang = (pre.getAttribute('data-lang') || 'code').toUpperCase();
         const wrapper = document.createElement('div');
-        wrapper.className = 'code-block-wrap group relative my-5';
+        wrapper.className = 'code-block-wrap my-5 overflow-hidden rounded-[10px] border border-border bg-neutral-2/65';
         pre.parentNode?.insertBefore(wrapper, pre);
-        wrapper.appendChild(pre);
-        (pre as HTMLElement).style.marginTop = '0';
+
+        const headerBar = document.createElement('div');
+        headerBar.className =
+          'flex items-center justify-between border-b border-border bg-paper/65 px-3.5 py-1.5 font-mono text-[11px] text-neutral-6';
+
+        const langBadge = document.createElement('span');
+        langBadge.className = 'tracking-wider uppercase text-neutral-6';
+        langBadge.textContent = lang;
 
         const copyBtn = document.createElement('button');
         copyBtn.type = 'button';
-        copyBtn.textContent = '复制';
-        copyBtn.className =
-          'absolute top-2.5 right-2.5 rounded-md bg-paper/90 px-2.5 py-1 font-mono text-[11px] text-neutral-7 opacity-0 ring-1 ring-border backdrop-blur-sm transition-all group-hover:opacity-100 hover:text-accent';
+        copyBtn.textContent = '复制代码';
+        copyBtn.className = 'rounded px-2 py-0.5 text-[11px] text-neutral-7 transition-colors hover:bg-neutral-2 hover:text-accent';
         copyBtn.addEventListener('click', async () => {
           const code = pre.querySelector('code')?.textContent || pre.textContent || '';
           try {
@@ -246,15 +351,36 @@ const reactionsConfig = [
             copyBtn.textContent = '已复制 ✓';
             copyBtn.classList.add('text-accent');
             setTimeout(() => {
-              copyBtn.textContent = '复制';
+              copyBtn.textContent = '复制代码';
               copyBtn.classList.remove('text-accent');
             }, 1500);
           } catch {
             copyBtn.textContent = '失败';
           }
         });
-        wrapper.appendChild(copyBtn);
+
+        headerBar.append(langBadge, copyBtn);
+        (pre as HTMLElement).style.margin = '0';
+        (pre as HTMLElement).style.border = 'none';
+        (pre as HTMLElement).style.borderRadius = '0';
+        (pre as HTMLElement).style.background = 'transparent';
+        wrapper.append(headerBar, pre);
       });
+
+      // 3.5 Sponsor QR Drawer Toggle
+      const sponsorBtn = document.getElementById('toggle-sponsor-btn');
+      const sponsorPanel = document.getElementById('sponsor-qr-panel');
+      sponsorBtn?.addEventListener(
+        'click',
+        () => {
+          if (!sponsorPanel) return;
+          const isHidden = sponsorPanel.classList.contains('hidden');
+          sponsorPanel.classList.toggle('hidden', !isHidden);
+          sponsorPanel.classList.toggle('flex', isHidden);
+          sponsorBtn.setAttribute('aria-expanded', isHidden ? 'true' : 'false');
+        },
+        { signal }
+      );
 
       // 4. TOC ScrollSpy
       const tocLinks = document.querySelectorAll('.toc-item');

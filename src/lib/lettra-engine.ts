@@ -94,6 +94,7 @@ const COMMON_GLSL_WIND = /* glsl */ `
 
 export interface LettraEngineCallbacks {
   onRippleSound?: () => void;
+  onJourney?: (journey: number) => void;
   onReady?: () => void;
 }
 
@@ -211,7 +212,7 @@ export function mountLettra3DWorld(
 
   const scene = new THREE.Scene();
   const fgScene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(42, width / Math.max(1, height), 0.15, 260);
+  const camera = new THREE.PerspectiveCamera(42, width / Math.max(1, height), 0.15, 620);
 
   const uTime = { value: 0 };
   const uWindStrength = { value: 0.64 };
@@ -1205,26 +1206,61 @@ export function mountLettra3DWorld(
     gustMesh.frustumCulled = false;
     scene.add(gustMesh);
 
-    // Act II: Giant Sculptural Curved 3D Leaf (/lettra/textures/message-leaf-stem.webp)
+    // Act II -> Act III: Giant Sculptural Curved 3D Leaf (/lettra/textures/message-leaf-stem.webp)
+    // Follows Lettra module 28199 & 99189: sweeps in from left at 0.36..0.68, hovers in slow-motion
+    // beside "From every angle.", then tumbles 2.5x down onto the Koi Pond water over 0.82..1.50!
     const msgLeafTex = loadTex('/lettra/textures/message-leaf-stem.webp', true, false);
-    const msgGeom = track(new THREE.PlaneGeometry(1.55, 2.55, 24, 36));
+    const msgGeom = track(new THREE.PlaneGeometry(2.35, 2.75, 24, 36));
     const mPos = msgGeom.attributes.position;
     for (let i = 0; i < mPos.count; i++) {
       const x = mPos.getX(i);
       const y = mPos.getY(i);
-      mPos.setZ(i, Math.sin(y * 1.45) * 0.16 + x * x * 0.18 - y * 0.04);
+      const curl = Math.sin(y * 1.55 + x * 0.9) * (Math.abs(x) * 0.45 + 0.08);
+      mPos.setZ(i, curl + x * x * 0.14 - y * 0.03);
     }
     msgGeom.computeVertexNormals();
     const msgMat = track(
-      new THREE.MeshBasicMaterial({
-        map: msgLeafTex,
+      new THREE.ShaderMaterial({
         side: THREE.DoubleSide,
         transparent: true,
-        alphaTest: 0.25,
+        uniforms: {
+          uMap: { value: msgLeafTex },
+          uSunDir: { value: SUN_DIR },
+          uNightMix,
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          void main() {
+            vUv = uv;
+            vNormalW = normalize(mat3(modelMatrix) * normal);
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          precision highp float;
+          varying vec2 vUv;
+          varying vec3 vNormalW;
+          uniform sampler2D uMap;
+          uniform vec3 uSunDir;
+          uniform float uNightMix;
+          void main() {
+            vec4 tex = texture2D(uMap, vUv);
+            if (tex.a < 0.28) discard;
+            vec3 normalW = gl_FrontFacing ? normalize(vNormalW) : -normalize(vNormalW);
+            float ndl = smoothstep(-0.2, 0.8, dot(normalW, uSunDir));
+            float luma = dot(tex.rgb, vec3(0.299, 0.587, 0.114));
+            vec3 warmLeaf = mix(vec3(luma), tex.rgb, 0.52) * vec3(0.92, 0.72, 0.56);
+            vec3 col = mix(tex.rgb, warmLeaf, 0.32) * mix(0.84, 1.08, ndl);
+            col = mix(col, col * vec3(0.42, 0.48, 0.64), uNightMix);
+            gl_FragColor = vec4(col, tex.a);
+          }
+        `,
       })
     );
     messageLeafMesh = new THREE.Mesh(msgGeom, msgMat);
-    scene.add(messageLeafMesh);
+    messageLeafMesh.frustumCulled = false;
+    messageLeafMesh.renderOrder = 7;
   }
 
   // =========================================================================
@@ -1394,10 +1430,14 @@ export function mountLettra3DWorld(
     const pondFlowersTex = loadTex('/lettra/textures/pond-flowers.webp', true, false);
     const pondLeavesTex = loadTex('/lettra/textures/gust-leaves.webp', true, false);
 
-    // 5A. Deep Mossy Stone Pond Bed (z = -1.6 in pondGroup space)
-    const bedGeom = track(new THREE.PlaneGeometry(68, 56));
+    // 5A. Expansive Mossy Stone Pond Bed (z = -1.65 in pondGroup space)
+    //     440x440 plane blending smoothly into exact #8fbbe2 sky horizon fog (pond.json fog 16..118.5)
+    //     so pitching the camera down from Act II Sky into Act III Pond has ZERO horizon seam!
+    const bedGeom = track(new THREE.PlaneGeometry(440, 440));
     const bedMat = track(
       new THREE.ShaderMaterial({
+        transparent: true,
+        depthWrite: false,
         uniforms: {
           uVoronoi: { value: voronoiTex },
           uNoise: { value: waterNoiseTex },
@@ -1406,14 +1446,18 @@ export function mountLettra3DWorld(
         },
         vertexShader: /* glsl */ `
           varying vec2 vWorldXY;
+          varying vec3 vMvPos;
           void main() {
             vWorldXY = position.xy;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vMvPos = mvPos.xyz;
+            gl_Position = projectionMatrix * mvPos;
           }
         `,
         fragmentShader: /* glsl */ `
           precision highp float;
           varying vec2 vWorldXY;
+          varying vec3 vMvPos;
           uniform sampler2D uVoronoi;
           uniform sampler2D uNoise;
           uniform float uTime;
@@ -1424,27 +1468,39 @@ export function mountLettra3DWorld(
             float stones = texture2D(uVoronoi, (vWorldXY + drift * 0.8) / 4.2).r;
             float mottle = texture2D(uNoise, vWorldXY * 0.09).b;
 
-            vec3 deepBed = vec3(0.035, 0.185, 0.132); // #092f22
-            vec3 mossy   = vec3(0.090, 0.265, 0.175); // #17442d
-            vec3 pebble  = vec3(0.145, 0.330, 0.215);
+            vec3 deepBed = vec3(0.045, 0.255, 0.165);
+            vec3 mossy   = vec3(0.095, 0.365, 0.215);
+            vec3 pebble  = vec3(0.165, 0.440, 0.255);
 
             vec3 col = mix(deepBed, mossy, smoothstep(0.2, 0.75, mottle));
-            col = mix(col, pebble, smoothstep(0.55, 0.85, 1.0 - stones) * 0.42);
-            float vig = smoothstep(22.0, 5.0, length(vWorldXY * vec2(0.85, 1.0)));
-            col *= mix(0.55, 1.05, vig);
-            col = mix(col, col * 0.55, uNightMix);
-            gl_FragColor = vec4(col, 1.0);
+            col = mix(col, pebble, smoothstep(0.55, 0.85, 1.0 - stones) * 0.45);
+            float vig = smoothstep(32.0, 6.0, length(vWorldXY * vec2(0.85, 1.0)));
+            col *= mix(0.72, 1.06, vig);
+            col = mix(col, col * 0.52, uNightMix);
+
+            // Exact per-pixel #8fbbe2 sky-horizon mist + feathered alpha so painted horizon clouds never clip!
+            vec3 horizonDay = vec3(143.0, 187.0, 226.0) / 255.0;
+            vec3 horizonNight = horizonDay * vec3(0.16, 0.22, 0.38) + vec3(0.02, 0.04, 0.09);
+            vec3 horizonCol = mix(horizonDay, horizonNight, uNightMix);
+            float camDist = length(vMvPos);
+            float fogColorT = smoothstep(36.0, 78.0, camDist);
+            float fogAlpha  = 1.0 - smoothstep(46.0, 96.0, camDist);
+            col = mix(col, horizonCol, fogColorT);
+
+            gl_FragColor = vec4(col, fogAlpha);
           }
         `,
       })
     );
     const bedMesh = new THREE.Mesh(bedGeom, bedMat);
     bedMesh.position.z = -1.65;
+    bedMesh.frustumCulled = false;
+    bedMesh.renderOrder = 0;
     pondGroup.add(bedMesh);
 
     // 5B. Transparent Cel-Shaded Voronoi Caustics & Live Wave-Ripple Water Surface (z = 0)
     //     (Koi swim at z = -0.85 .. -0.35 BETWEEN bedMesh and waterSurface!)
-    const waterGeom = track(new THREE.PlaneGeometry(64, 52));
+    const waterGeom = track(new THREE.PlaneGeometry(440, 440));
     waterMat = track(
       new THREE.ShaderMaterial({
         transparent: true,
@@ -1460,14 +1516,18 @@ export function mountLettra3DWorld(
         },
         vertexShader: /* glsl */ `
           varying vec2 vXY;
+          varying vec3 vMvPos;
           void main() {
             vXY = position.xy;
-            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vMvPos = mvPos.xyz;
+            gl_Position = projectionMatrix * mvPos;
           }
         `,
         fragmentShader: /* glsl */ `
           precision highp float;
           varying vec2 vXY;
+          varying vec3 vMvPos;
           uniform sampler2D uVoronoi;
           uniform sampler2D uNoise;
           uniform sampler2D uWaveTex;
@@ -1512,15 +1572,26 @@ export function mountLettra3DWorld(
             col = mix(col, sunCol, clamp(rippleRing * 0.72 + laceCore * 0.24, 0.0, 1.0));
 
             // Translucent water body so 3D Koi swimming underneath remain richly visible & refracted!
-            float alpha = 0.22 + laceOuter * 0.26 + laceCore * 0.32 + rippleRing * 0.36;
+            float alpha = 0.36 + laceOuter * 0.26 + laceCore * 0.28 + rippleRing * 0.34;
             col = mix(col, col * vec3(0.45, 0.58, 0.55), uNightMix);
-            gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.88));
+
+            // Fade water caustics smoothly into per-pixel #8fbbe2 horizon mist with distance
+            vec3 horizonDay = vec3(143.0, 187.0, 226.0) / 255.0;
+            vec3 horizonNight = horizonDay * vec3(0.16, 0.22, 0.38) + vec3(0.02, 0.04, 0.09);
+            vec3 horizonCol = mix(horizonDay, horizonNight, uNightMix);
+            float camDist = length(vMvPos);
+            float fogFactor = smoothstep(38.0, 102.0, camDist);
+            col = mix(col, horizonCol, fogFactor);
+            alpha = mix(clamp(alpha, 0.0, 0.9), 0.0, fogFactor);
+
+            gl_FragColor = vec4(col, alpha);
           }
         `,
       })
     );
     const waterMesh = new THREE.Mesh(waterGeom, waterMat);
     waterMesh.position.z = 0;
+    waterMesh.frustumCulled = false;
     waterMesh.renderOrder = 4;
     pondGroup.add(waterMesh);
 
@@ -1756,12 +1827,40 @@ export function mountLettra3DWorld(
   }
 
   // =========================================================================
-  // 6. Exact 4-Stop Lettra Camera Waypoints & Scroll Journey Mapping
+  // 6. Exact 4-Stop Lettra Camera Waypoints & Scroll Journey Mapping (6925 + 28199)
   // =========================================================================
   const shots = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   const looks = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   let heroRollRad = 0;
+  let currentPondDist = 21.5;
   const pondOrigin = new THREE.Vector3();
+  const pondStopCamDummy = new THREE.Object3D();
+
+  // Hierarchy for Message Leaf (module 28199): msgAnchor (camera/pond-locked) -> msgRoot -> messageLeafMesh
+  const msgAnchor = new THREE.Group();
+  msgAnchor.matrixAutoUpdate = false;
+  const msgRoot = new THREE.Group();
+  msgAnchor.add(msgRoot);
+  if (messageLeafMesh) {
+    msgRoot.add(messageLeafMesh);
+    scene.add(msgAnchor);
+  }
+
+  // Exact Lettra time-dilation warp around Perspective stop (centre = 0.68, reach = 0.22, slowest = 0.08)
+  function warpGustJourney(d: number): number {
+    const centre = 0.68;
+    const reach = 0.22;
+    const slowest = 0.08;
+    const t = clamp(d - (centre - reach), 0, 2 * reach);
+    const a = 0.5 * (t - (reach / Math.PI) * Math.sin((Math.PI * t) / reach));
+    return d - (1 - slowest) * a;
+  }
+  const WARP_AT_ONE = warpGustJourney(1.0);
+  function warpedRange(d: number, lo: number, hi: number): number {
+    const w0 = warpGustJourney(lo);
+    const w1 = warpGustJourney(hi);
+    return clamp((warpGustJourney(d) - w0) / Math.max(1e-5, w1 - w0), 0, 1);
+  }
 
   function updateCameraWaypoints() {
     const aspect = width / Math.max(1, height);
@@ -1810,52 +1909,53 @@ export function mountLettra3DWorld(
     shots[1].copy(shots[0]).add(new THREE.Vector3(38, 2, -1.5));
     looks[1].copy(baseLook).add(new THREE.Vector3(38, 4.2, -1.5));
 
-    // Position Giant Message Leaf gracefully in Act II frame
-    if (messageLeafMesh) {
-      const fwd = looks[1].clone().sub(shots[1]).normalize();
-      messageLeafMesh.position.copy(shots[1]).addScaledVector(fwd, 4.2);
-      messageLeafMesh.position.x -= isMobile ? 0.2 : 1.35;
-      messageLeafMesh.position.y -= 0.15;
-    }
-
-    // Stop 2: Act III Top-Down Emerald Koi Pond
+    // Stop 2: Act III Top-Down Emerald Koi Pond (held stationary over journey 1.5 -> 2.3!)
     const pondDist = 21.5 * clamp(fit, 0.95, 1.45);
+    currentPondDist = pondDist;
     pondOrigin.copy(shots[1]).add(new THREE.Vector3(12, -pondDist, 0));
     pondGroup.position.copy(pondOrigin);
 
     shots[2].copy(pondOrigin).add(new THREE.Vector3(0, pondDist, 0.08));
     looks[2].copy(pondOrigin);
 
-    // Stop 3: Act III.b Floating Editorial Sheet over the Koi Pond
-    const sheetHeight = pondDist * 0.82;
-    shots[3].copy(pondOrigin).add(new THREE.Vector3(0, sheetHeight, 3.2));
-    looks[3].copy(pondOrigin).add(new THREE.Vector3(0, 0, -0.4));
+    pondStopCamDummy.position.copy(shots[2]);
+    pondStopCamDummy.up.set(0, 0.02, -1).normalize();
+    pondStopCamDummy.lookAt(looks[2]);
+    pondStopCamDummy.updateMatrix();
+    pondStopCamDummy.updateMatrixWorld(true);
+
+    // Stop 3: Act IV Floating Editorial Sheet over the Koi Pond (journey 2.3 -> 2.7..3.0)
+    const sheetHeight = pondDist * 0.84;
+    shots[3].copy(pondOrigin).add(new THREE.Vector3(0, sheetHeight, 2.8));
+    looks[3].copy(pondOrigin).add(new THREE.Vector3(0, 0, -0.35));
   }
 
   function computeScrollJourney(): number {
     if (!isHome) return 0;
-    const sy = window.scrollY;
-    const skyEl = document.getElementById('scene-sky');
-    const pondEl = document.getElementById('scene-pond');
-    const sheetEl = document.getElementById('scene-sheet');
+    const sy = Math.max(0, window.scrollY);
+    const trackEl = document.getElementById('lettra-cinema-track');
 
-    const ySky = skyEl ? skyEl.offsetTop : height;
-    const yPond = pondEl ? pondEl.offsetTop : height * 2;
-    const ySheet = sheetEl ? sheetEl.offsetTop : height * 2.8;
+    if (trackEl) {
+      const trackTop = trackEl.offsetTop;
+      const trackScrollSpan = Math.max(1, trackEl.offsetHeight - height);
+      const rel = sy - trackTop;
+      if (rel <= trackScrollSpan) {
+        // Inside the sticky 100svh 3-chapter cinema track: maps 0 .. trackScrollSpan -> 0.0 .. 2.38
+        return clamp((rel / trackScrollSpan) * 2.38, 0, 2.38);
+      }
+      // Scrolling past the sticky cinema track into #scene-sheet-section: maps 2.38 -> 3.0
+      const after = rel - trackScrollSpan;
+      return 2.38 + clamp(after / Math.max(1, height * 0.85), 0, 1) * 0.62;
+    }
 
-    if (sy <= ySky) {
-      return clamp(sy / Math.max(1, ySky), 0, 1);
-    }
-    if (sy <= yPond) {
-      return 1 + clamp((sy - ySky) / Math.max(1, yPond - ySky), 0, 1) * 1.3;
-    }
-    return 2.3 + clamp((sy - yPond) / Math.max(1, ySheet - yPond + height * 0.4), 0, 1) * 0.7;
+    return clamp(sy / Math.max(1, height * 1.15), 0, 3);
   }
 
   const tmpPos = new THREE.Vector3();
   const tmpLook = new THREE.Vector3();
   const c1 = new THREE.Vector3();
   const c2 = new THREE.Vector3();
+  const dVec = new THREE.Vector3();
   const camRight = new THREE.Vector3();
   const camUp = new THREE.Vector3();
   const camFwd = new THREE.Vector3();
@@ -1865,43 +1965,55 @@ export function mountLettra3DWorld(
   const raycaster = new THREE.Raycaster();
   const pondPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const pondHit = new THREE.Vector3();
+  const leafWorldTmp = new THREE.Vector3();
   let hasLastPondUv = false;
   const lastPondUv = new THREE.Vector2(0.5, 0.5);
 
   function placeCameraForJourney(journey: number) {
     if (journey <= 1.0) {
-      const t = smoothstep(0, 1, journey);
+      // Segment 0 (toGust): exact Lettra time-dilated pan from Maple Tree into Open Sky
+      const t = clamp(warpGustJourney(journey) / Math.max(1e-5, WARP_AT_ONE), 0, 1);
       tmpPos.lerpVectors(shots[0], shots[1], t);
       tmpLook.lerpVectors(looks[0], looks[1], t);
       camera.up.set(0, 1, 0);
-    } else if (journey <= 2.3) {
-      const t = smoothstep(1.0, 2.3, journey);
-      // Exact Lettra cubic Bezier arc pitching smoothly from sky horizon down into the Koi Pond!
-      c1.copy(shots[1]).add(new THREE.Vector3(6.5, 0.8, -0.5));
-      c2.copy(shots[2]).add(new THREE.Vector3(-6.0, 2.5, 0.2));
+    } else if (journey <= 1.5) {
+      // Segment 1 (toPond, 1.0 -> 1.5): exact Lettra camera.json cubic Bezier arc diving into Pond!
+      // P1 = start + (end - start)/3 + out, P2 = start + (end - start)*2/3 + in
+      const t = clamp((journey - 1.0) / 0.5, 0, 1);
+
+      dVec.subVectors(shots[2], shots[1]);
+      c1.copy(shots[1]).addScaledVector(dVec, 1 / 3).add(new THREE.Vector3(3.98, 0.42, -0.33));
+      c2.copy(shots[1]).addScaledVector(dVec, 2 / 3).add(new THREE.Vector3(4.0, 0.0, 0.02));
       cubicBezierVec3(shots[1], c1, c2, shots[2], t, tmpPos);
 
-      c1.copy(looks[1]).add(new THREE.Vector3(6.5, 8.2, -3.5));
-      c2.copy(looks[2]).add(new THREE.Vector3(-5.0, 9.5, 3.2));
+      dVec.subVectors(looks[2], looks[1]);
+      c1.copy(looks[1]).addScaledVector(dVec, 1 / 3).add(new THREE.Vector3(4.07, 9.82, -4.52));
+      c2.copy(looks[1]).addScaledVector(dVec, 2 / 3).add(new THREE.Vector3(3.92, -8.93, 4.2));
       cubicBezierVec3(looks[1], c1, c2, looks[2], t, tmpLook);
 
-      const upBlend = smoothstep(0.65, 1.0, t);
+      const upBlend = smoothstep(0.62, 1.0, t);
       camera.up.set(0, 1 - upBlend * 0.98, -upBlend).normalize();
+    } else if (journey <= 2.3) {
+      // Pond Hold (1.5 -> 2.3): camera stays completely steady top-down over the Koi Pond!
+      tmpPos.copy(shots[2]);
+      tmpLook.copy(looks[2]);
+      camera.up.set(0, 0.02, -1).normalize();
     } else {
-      const t = smoothstep(2.3, 3.0, journey);
+      // Segment 2 (toSheet, 2.3 -> 2.75..3.0): smoothstep settle for the Floating Folio Sheet
+      const t = smoothstep(2.3, 2.8, journey);
       tmpPos.lerpVectors(shots[2], shots[3], t);
       tmpLook.lerpVectors(looks[2], looks[3], t);
-      camera.up.set(0, 0.18 * t, -1).normalize();
+      camera.up.set(0, 0.02 + 0.14 * t, -1).normalize();
     }
 
     // Subtle pointer sway in Acts I & II
-    const swayWeight = 1 - smoothstep(1.25, 1.85, journey);
+    const swayWeight = 1 - smoothstep(1.05, 1.48, journey);
     camera.position.copy(tmpPos);
     camera.position.x += smoothPointer.x * 0.32 * swayWeight;
     camera.position.y += smoothPointer.y * 0.18 * swayWeight;
 
     camera.lookAt(tmpLook);
-    const rollFade = 1 - smoothstep(0, 0.65, journey);
+    const rollFade = 1 - smoothstep(0, 0.55, journey);
     if (heroRollRad !== 0 && rollFade > 0.001) {
       camera.rotateZ(heroRollRad * rollFade);
     }
@@ -1917,8 +2029,9 @@ export function mountLettra3DWorld(
       uSkyCenter.value.set(-horizonDir.x / -horizonDir.z, -horizonDir.y / -horizonDir.z);
     }
 
-    uPondScrim.value = smoothstep(1.55, 2.22, journey);
-    uGustAirborne.value = smoothstep(0.12, 1.38, journey);
+    // Zero artificial green scrim — pond emerges 100% organically from #8fbbe2 3D horizon fog!
+    uPondScrim.value = 0;
+    uGustAirborne.value = warpedRange(journey, 0.08, 1.3);
   }
 
   function syncThemeAndMode() {
@@ -2062,6 +2175,10 @@ export function mountLettra3DWorld(
   // =========================================================================
   let rafId = 0;
   let lastNow = performance.now();
+  let prevJourney = -1;
+  let leafSplashed = false;
+  let sheetSplashed = false;
+  let flutterClock = 0;
   const spineAxis = new THREE.Vector3(0, 0, 1);
   const bendQuat = new THREE.Quaternion();
 
@@ -2072,41 +2189,146 @@ export function mountLettra3DWorld(
     const dt = Math.min(0.05, (now - lastNow) / 1000);
     lastNow = now;
 
+    const journey = computeScrollJourney();
+    if (Math.abs(journey - prevJourney) > 0.0002) {
+      prevJourney = journey;
+      (window as unknown as { __lettraJourney?: number }).__lettraJourney = journey;
+      callbacks.onJourney?.(journey);
+    }
+
     if (getMode() === 'washi' || !renderer) return;
 
     uTime.value = now * 0.001;
-    const journey = computeScrollJourney();
 
-    // Gentle periodic autumn wind gusts
-    uWindGust.value = Math.max(0, Math.sin(uTime.value * 0.37) * 0.22 + Math.sin(uTime.value * 0.83) * 0.1);
+    // Gentle periodic autumn wind gusts + scroll-triggered tree gust (module 28199: [0.05..0.4] -> [0.95..1.25])
+    const scrollGust = smoothstep(0.05, 0.4, journey) * (1 - smoothstep(0.95, 1.25, journey));
+    uWindGust.value =
+      Math.max(0, Math.sin(uTime.value * 0.37) * 0.2 + Math.sin(uTime.value * 0.83) * 0.09) +
+      scrollGust * 0.65;
     smoothPointer.lerp(pointerNdc, 1 - Math.exp(-4.0 * dt));
 
     placeCameraForJourney(journey);
 
-    // Animate Act II Giant Message Leaf flutter
+    // Animate Act II -> Act III Giant Curved Message Leaf (exact Lettra module 28199!)
     if (messageLeafMesh) {
-      messageLeafMesh.visible = journey > 0.35 && journey < 1.85;
-      if (messageLeafMesh.visible) {
-        messageLeafMesh.quaternion.copy(camera.quaternion);
-        messageLeafMesh.rotateZ(0.68 + Math.PI + Math.sin(uTime.value * 0.7) * 0.05);
-        messageLeafMesh.rotateY(-0.42 + smoothPointer.x * 0.18);
-        messageLeafMesh.rotateX(0.08 - smoothPointer.y * 0.12 + Math.cos(uTime.value * 0.9) * 0.03);
+      const slowRatio =
+        Math.abs(journey - 0.68) / 0.22 >= 1
+          ? 1
+          : 1 - (1 - 0.08) * 0.5 * (1 + Math.cos((Math.PI * Math.abs(journey - 0.68)) / 0.22));
+      flutterClock += dt * Math.max(slowRatio, 0.4);
+
+      if (journey <= 1.5) {
+        msgAnchor.matrix.copy(camera.matrixWorld);
+        msgAnchor.matrixWorld.copy(camera.matrixWorld);
+      } else {
+        msgAnchor.matrix.copy(pondStopCamDummy.matrixWorld);
+        msgAnchor.matrixWorld.copy(pondStopCamDummy.matrixWorld);
       }
+
+      const H = warpedRange(journey, 0.36, 1.0);
+      msgAnchor.visible = H > 0.001;
+
+      if (msgAnchor.visible) {
+        const isMobile = width < 768;
+        const placeX = isMobile ? -0.15 : -1.15;
+        const placeY = isMobile ? 0.55 : -0.08;
+        const baseDist = 4.1;
+        const tiltZ = 0.72 + Math.PI;
+
+        const U = 1 - Math.pow(1 - Math.min(1, H / 0.5), 3);
+        const G = smoothstep(0, 1, Math.max(0, (H - 0.5) / 0.5));
+        const Q = U * (1 - G);
+        const V = smoothstep(0.82, 1.5, journey);
+        const landed = journey >= 1.5;
+
+        const Z = Math.sin(flutterClock * 0.7);
+        const q = Math.cos(flutterClock * 1.4);
+        const J = flutterClock * 0.35 * Math.PI * 2;
+        const et = (H - 0.5) * 1.1;
+
+        const ea =
+          (placeX + et - (1 - U) * 8.8 + 1.05 * G + Z * 0.025 * Q + 0.2 * Math.sin(0.61 * J) * Q) /
+          baseDist;
+        const ei =
+          (placeY - (1 - U) * 1.4 + 0.75 * Math.sin(U * Math.PI) + 0.55 * G + q * 0.012 * Q + 0.11 * Math.sin(0.43 * J + 1.3) * Q) /
+          baseDist;
+
+        const en = Math.max(currentPondDist - 0.07, baseDist);
+        const el = baseDist * Math.pow(en / baseDist, V);
+        const swayX = 0.05 * Math.sin(V * Math.PI * 3) * (1 - V);
+        const eo = smoothstep(0, 1, Math.min(1, 2 * V));
+        const halfTan = Math.tan((camera.fov * Math.PI) / 360);
+
+        const targetPondNdcX = 0.42 * halfTan * camera.aspect;
+        const targetPondNdcY = -0.38 * halfTan;
+
+        const vx = (ea + (targetPondNdcX - ea) * eo + swayX) * el;
+        const vy = (ei + (targetPondNdcY - ei) * eo) * el;
+        msgRoot.position.set(vx, vy, -el);
+        msgRoot.scale.setScalar(1.0 + 0.28 * V);
+
+        const floatBob = landed ? 0.045 * Math.sin(flutterClock * 0.3 * Math.PI * 2) : 0;
+        msgRoot.rotation.set(
+          0,
+          0,
+          tiltZ + (1 - U) * 1.6 - 0.6 * G + 0.07 * Math.sin(0.29 * J + 0.7) * Q + 1.1 * V + floatBob
+        );
+
+        messageLeafMesh.rotation.set(
+          (0.07 - smoothPointer.y * 0.1 - 0.8 * G + q * 0.02 * Q) * (1 - V) +
+            (1 - U) * 2.6 -
+            2.5 * V * Math.PI * 2,
+          (-0.46 + smoothPointer.x * 0.16 + Z * 0.04 * Q + 0.9 * G) * (1 - V) +
+            (1 - U) * Math.PI * 2,
+          0
+        );
+        msgRoot.updateMatrixWorld(true);
+
+        // Splash ripple onto the pond water at the exact moment the Giant Leaf touches down (journey >= 1.5)!
+        if (landed && !leafSplashed) {
+          leafSplashed = true;
+          msgRoot.getWorldPosition(leafWorldTmp);
+          const lx = leafWorldTmp.x - pondOrigin.x;
+          const ly = -(leafWorldTmp.z - pondOrigin.z);
+          uDropImpulse.value.set(
+            clamp(lx / POND_DOMAIN + 0.5, 0.08, 0.92),
+            clamp(ly / POND_DOMAIN + 0.5, 0.08, 0.92),
+            0.72,
+            0.026
+          );
+          callbacks.onRippleSound?.();
+        } else if (journey < 1.38) {
+          leafSplashed = false;
+        }
+      }
+    }
+
+    // Trigger gentle pond landing ripple + Koi alert when the Floating Folio Sheet settles (journey >= 2.66)
+    if (journey >= 2.66 && !sheetSplashed) {
+      sheetSplashed = true;
+      uDropImpulse.value.set(0.5, 0.48, 0.62, 0.038);
+      for (const k of koiAgents) {
+        k.boost = Math.max(k.boost, 0.65);
+      }
+    } else if (journey < 2.38) {
+      sheetSplashed = false;
     }
 
     // Keep Gust Leaves locked in camera space during Act I -> Act II transition
     if (gustMesh) {
       gustMesh.visible = uGustAirborne.value > 0.005 && uGustAirborne.value < 0.995;
       if (gustMesh.visible) {
-        gustMesh.position.copy(camera.position);
-        gustMesh.quaternion.copy(camera.quaternion);
+        if (journey <= 1.0) {
+          gustMesh.position.copy(camera.position);
+          gustMesh.quaternion.copy(camera.quaternion);
+        }
       }
     }
 
     // Update 3D Tumbling Falling Leaves in camera view frustum
     camera.matrixWorld.extractBasis(camRight, camUp, camFwd);
-    const leafVisibility = 1 - smoothstep(1.45, 2.05, journey);
-    frontCanvas.style.opacity = isHome ? Math.max(0, 1 - smoothstep(1.1, 1.65, journey)).toFixed(3) : '0';
+    const leafVisibility = 1 - smoothstep(1.18, 1.52, journey);
+    frontCanvas.style.opacity = isHome ? Math.max(0, 1 - smoothstep(0.96, 1.38, journey)).toFixed(3) : '0';
 
     if (leafVisibility > 0.01) {
       for (const tl of tumblingLeaves) {
@@ -2137,9 +2359,10 @@ export function mountLettra3DWorld(
     }
 
     // Update Act III Koi Pond Physics, Skeletal Koi & GPU 2D Wave Equation
-    const pondActive = isHome && journey > 1.2;
+    // Activate at journey > 0.88 so as camera pitches down at 1.0 -> 1.5, the pond emerges seamlessly from #8fbbe2 horizon!
+    const pondActive = isHome && journey > 0.88;
     pondGroup.visible = pondActive;
-    heroGroup.visible = journey < 2.15;
+    heroGroup.visible = journey < 1.55;
 
     if (pondActive) {
       // 1. Update 5 Swimming 3D Koi Fish

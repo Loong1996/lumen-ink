@@ -57,6 +57,10 @@ const { isHome = false } = Astro.props;
         const win = window as unknown as { __lumenPlaySfx?: (kind: string) => void };
         win.__lumenPlaySfx?.('ripple');
       },
+      onJourney(journey) {
+        backCanvas.dataset.journey = journey.toFixed(4);
+        window.dispatchEvent(new CustomEvent('lettra:journey', { detail: journey }));
+      },
     });
 
     themeObserver = new MutationObserver(() => {

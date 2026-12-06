@@ -6,10 +6,12 @@ import {
   db,
   destroyAdminSession,
   extractClientIp,
+  hashPostPasscode,
   isEnvManagedPassword,
   isValidAdminSession,
   nowFormatted,
   recordLoginFailure,
+  renderMarkdown,
   sanitizeHexColor,
   sanitizeHttpUrl,
   sanitizeMailtoOrHttp,
@@ -53,6 +55,10 @@ const ALLOWED_SETTING_KEYS = new Set([
   'sponsor_desc',
   'sponsor_wechat_qr',
   'sponsor_alipay_qr',
+  'enable_ai_assistant',
+  'ai_base_url',
+  'ai_api_key',
+  'ai_model',
   'about_markdown',
 ]);
 
@@ -62,10 +68,12 @@ const BOOLEAN_SETTING_KEYS = new Set([
   'enable_friend_apply',
   'enable_visitor_stats',
   'enable_sponsor',
+  'enable_ai_assistant',
 ]);
 
 const HTTP_SOCIAL_KEYS = new Set([
   'site_url',
+  'ai_base_url',
   'social_github',
   'social_x',
   'social_music',
@@ -147,12 +155,21 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
           } else {
             filtered[k] = trimmed ? sanitizeSiteUrlOrPath(trimmed) : '';
           }
+        } else if (k === 'ai_api_key') {
+          const trimmedKey = v.trim();
+          if (trimmedKey === '__KEEP__') continue;
+          filtered[k] = trimmedKey === '__CLEAR__' ? '' : trimmedKey.slice(0, 260);
         } else {
           filtered[k] = v.slice(0, k === 'about_markdown' ? 50_000 : 500);
         }
       }
       updateSettings(filtered);
       return Response.json({ ok: true });
+    }
+
+    if (action === 'preview_markdown') {
+      const md = String(body.content || '').slice(0, 120_000);
+      return Response.json({ ok: true, html: renderMarkdown(md) });
     }
 
     if (action === 'change_password') {
@@ -197,6 +214,9 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
       const category = String(body.category || '技术思考').trim().slice(0, 40);
       const tags = String(body.tags || '').trim().slice(0, 160);
       const content = String(body.content || '').trim();
+      const aiSummary = String(body.ai_summary || '').trim().slice(0, 1200);
+      const rawPass = String(body.access_password || '').trim();
+      const clearPass = Boolean(body.clear_password);
       const pinned = body.pinned ? 1 : 0;
       const draft = body.draft ? 1 : 0;
 
@@ -204,17 +224,29 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
         return Response.json({ error: '文稿标题与正文不能为空' }, { status: 400 });
       }
 
+      let nextAccessPassword = '';
+      if (!clearPass) {
+        if (rawPass) {
+          nextAccessPassword = hashPostPasscode(rawPass);
+        } else if (id > 0) {
+          const existing = db
+            .prepare('SELECT access_password FROM posts WHERE id = ?')
+            .get(id) as { access_password: string } | undefined;
+          nextAccessPassword = existing?.access_password || '';
+        }
+      }
+
       const now = nowFormatted();
       try {
         if (id > 0) {
           db.prepare(
-            `UPDATE posts SET slug=?, title=?, summary=?, category=?, tags=?, content=?, pinned=?, draft=?, updated_at=? WHERE id=?`
-          ).run(slug, title, summary, category, tags, content, pinned, draft, now, id);
+            `UPDATE posts SET slug=?, title=?, summary=?, category=?, tags=?, content=?, ai_summary=?, access_password=?, pinned=?, draft=?, updated_at=? WHERE id=?`
+          ).run(slug, title, summary, category, tags, content, aiSummary, nextAccessPassword, pinned, draft, now, id);
         } else {
           db.prepare(
-            `INSERT INTO posts (slug, title, summary, category, tags, content, pinned, draft, created_at, updated_at)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          ).run(slug, title, summary, category, tags, content, pinned, draft, now, now);
+            `INSERT INTO posts (slug, title, summary, category, tags, content, ai_summary, access_password, pinned, draft, created_at, updated_at)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+          ).run(slug, title, summary, category, tags, content, aiSummary, nextAccessPassword, pinned, draft, now, now);
         }
       } catch (err) {
         if (String(err).includes('UNIQUE')) {
@@ -245,13 +277,14 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
       const weather = String(body.weather || '').trim().slice(0, 32);
       const location = String(body.location || '').trim().slice(0, 48);
       const content = String(body.content || '').trim();
+      const isPrivate = body.is_private ? 1 : 0;
       if (!content) {
         return Response.json({ error: '手记内容不能为空' }, { status: 400 });
       }
       db.prepare(
-        `INSERT INTO notes (kind, title, mood, weather, location, content, created_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?)`
-      ).run(kind, title, mood, weather, location, content, nowFormatted());
+        `INSERT INTO notes (kind, title, mood, weather, location, content, is_private, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+      ).run(kind, title, mood, weather, location, content, isPrivate, nowFormatted());
       return Response.json({ ok: true });
     }
 

@@ -12,13 +12,13 @@ export const GET: APIRoute = ({ url }) => {
 
   const posts = db
     .prepare(
-      "SELECT slug, title, summary FROM posts WHERE draft = 0 AND (title LIKE ? ESCAPE '\\' OR summary LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\') ORDER BY id DESC LIMIT 6"
+      "SELECT slug, title, summary, access_password FROM posts WHERE draft = 0 AND (title LIKE ? ESCAPE '\\' OR (access_password = '' AND (summary LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\'))) ORDER BY id DESC LIMIT 6"
     )
-    .all(pattern, pattern, pattern) as { slug: string; title: string; summary: string }[];
+    .all(pattern, pattern, pattern) as { slug: string; title: string; summary: string; access_password: string }[];
 
   const notes = db
     .prepare(
-      "SELECT id, title, content FROM notes WHERE title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\' ORDER BY id DESC LIMIT 4"
+      "SELECT id, title, content FROM notes WHERE is_private = 0 AND (title LIKE ? ESCAPE '\\' OR content LIKE ? ESCAPE '\\') ORDER BY id DESC LIMIT 4"
     )
     .all(pattern, pattern) as { id: number; title: string; content: string }[];
 
@@ -42,9 +42,9 @@ export const GET: APIRoute = ({ url }) => {
 
   const items = [
     ...posts.map((p) => ({
-      type: '文稿',
+      type: p.access_password ? '🔒文稿' : '文稿',
       title: p.title,
-      snippet: p.summary,
+      snippet: p.access_password ? '此文设有阅读暗语，解锁后可阅览全文' : p.summary,
       url: `/posts/${encodeURIComponent(p.slug)}`,
     })),
     ...projects.map((pr) => ({

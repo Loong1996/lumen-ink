@@ -27,6 +27,8 @@ type PostRow = {
   category: string;
   tags: string;
   content: string;
+  ai_summary: string;
+  access_password: string;
   pinned: number;
   draft: number;
   views: number;
@@ -42,6 +44,7 @@ type NoteRow = {
   location: string;
   content: string;
   likes: number;
+  is_private: number;
   created_at: string;
 }
 
@@ -111,7 +114,7 @@ type VisitLogRow = {
 
 const posts = isAuthed ? (db.prepare('SELECT * FROM posts ORDER BY id DESC').all() as PostRow[]) : [];
 const notes = isAuthed
-  ? (db.prepare('SELECT id, kind, title, mood, location, content, likes, created_at FROM notes ORDER BY id DESC').all() as NoteRow[])
+  ? (db.prepare('SELECT id, kind, title, mood, location, content, likes, is_private, created_at FROM notes ORDER BY id DESC').all() as NoteRow[])
   : [];
 const projects = isAuthed
   ? (db.prepare('SELECT id, name, tagline, status, created_at FROM projects ORDER BY sort_order ASC, id DESC').all() as ProjectRow[])
@@ -311,6 +314,13 @@ const sidebarGroups = [
           <!-- Bottom Actions -->
           <div class="mt-4 space-y-1.5 border-t border-border pt-3">
             <a
+              href="/api/backup"
+              class="flex w-full items-center justify-between rounded-lg bg-accent/12 px-3 py-2 text-label-12 font-medium text-accent ring-1 ring-accent/25 transition-colors hover:bg-accent hover:text-white"
+            >
+              <span>📦 导出全站备份包</span>
+              <span>⬇</span>
+            </a>
+            <a
               href="/"
               class="flex w-full items-center justify-between rounded-lg bg-paper/80 px-3 py-2 text-label-12 text-neutral-8 ring-1 ring-border transition-colors hover:bg-paper hover:text-neutral-10"
             >
@@ -362,15 +372,44 @@ const sidebarGroups = [
             class="hidden"
           />
 
-          <!-- TAB 1: Write / Edit Posts (With Paste & Upload Image Support!) -->
-        <section id="tab-post" class="studio-panel grid grid-cols-1 gap-8 lg:grid-cols-[1.55fr_1fr]">
+          <!-- TAB 1: Write / Edit Posts (With Split Live Preview, Auto-Save, AI Digest & Passcode!) -->
+        <section id="tab-post" class="studio-panel grid grid-cols-1 gap-8 lg:grid-cols-[1.65fr_1fr]">
           <form id="post-editor-form" class="space-y-4 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
-            <div class="flex items-center justify-between">
-              <h2 id="post-form-heading" class="font-serif text-title-20 font-medium text-neutral-10">撰写新文稿</h2>
-              <button type="button" id="reset-post-btn" class="hidden text-label-12 text-accent hover:underline">
-                + 切换为新建文稿
-              </button>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2.5">
+                <h2 id="post-form-heading" class="font-serif text-title-20 font-medium text-neutral-10">撰写新文稿</h2>
+                <span id="autosave-status" class="font-mono text-[10px] text-neutral-5">本地自动防丢已开启</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <button
+                  type="button"
+                  id="ai-digest-btn"
+                  class="rounded-full bg-accent/12 px-3 py-1 font-serif text-label-12 font-medium text-accent ring-1 ring-accent/25 transition-colors hover:bg-accent hover:text-white"
+                >
+                  ✦ AI 提炼导读与别名
+                </button>
+                <button type="button" id="reset-post-btn" class="hidden text-label-12 text-accent hover:underline">
+                  + 新建文稿
+                </button>
+              </div>
             </div>
+
+            <!-- Unsaved Local Draft Recovery Banner -->
+            <div
+              id="autosave-banner"
+              class="hidden items-center justify-between gap-2 rounded-lg bg-warning/12 px-3.5 py-2 text-label-12 text-neutral-9 ring-1 ring-warning/30"
+            >
+              <span id="autosave-banner-text">检测到上次未提交的本地草稿</span>
+              <div class="flex shrink-0 items-center gap-2.5">
+                <button type="button" id="restore-autosave-btn" class="font-medium text-accent hover:underline">
+                  恢复存稿
+                </button>
+                <button type="button" id="discard-autosave-btn" class="text-neutral-6 hover:text-error">
+                  忽略
+                </button>
+              </div>
+            </div>
+
             <input type="hidden" name="id" id="post-id" value="" />
 
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -430,15 +469,46 @@ const sidebarGroups = [
               </div>
             </div>
 
+            <div class="grid grid-cols-1 gap-3 sm:grid-cols-[1.5fr_1fr]">
+              <div>
+                <label class="mb-1 block text-label-12 text-neutral-7">导语摘要</label>
+                <input
+                  type="text"
+                  name="summary"
+                  id="post-summary"
+                  placeholder="一句话概括文章核心观点（可点上方 ✦ AI 自动生成）"
+                  class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+                />
+              </div>
+              <div>
+                <div class="mb-1 flex items-center justify-between">
+                  <label class="text-label-12 text-neutral-7">🔒 单篇阅读暗语（选填）</label>
+                  <label id="post-clear-pw-wrap" class="hidden cursor-pointer items-center gap-1 text-[11px] text-error">
+                    <input type="checkbox" id="post-clear-pw" class="accent-accent" />
+                    <span>清除暗语</span>
+                  </label>
+                </div>
+                <input
+                  type="text"
+                  name="access_password"
+                  id="post-access-password"
+                  placeholder="留空为公开文稿；填写则需暗语解锁"
+                  class="w-full rounded-md bg-paper px-3 py-2 font-mono text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+                />
+              </div>
+            </div>
+
             <div>
-              <label class="mb-1 block text-label-12 text-neutral-7">导语摘要</label>
-              <input
-                type="text"
-                name="summary"
-                id="post-summary"
-                placeholder="一句话概括文章核心观点"
-                class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
-              />
+              <label class="mb-1 block text-label-12 text-neutral-7">
+                ✦ AI 核心导读提要（选填，每行一条要点，展示于正文开头）
+              </label>
+              <textarea
+                name="ai_summary"
+                id="post-ai-summary"
+                rows="2"
+                placeholder="- 核心观点一&#10;- 核心观点二（可点击右上角「✦ AI 提炼导读与别名」一键生成）"
+                class="w-full rounded-md bg-paper px-3 py-2 font-mono text-label-12 leading-relaxed text-neutral-9 ring-1 ring-border outline-none focus:ring-accent"
+              ></textarea>
             </div>
 
             <div>
@@ -446,22 +516,41 @@ const sidebarGroups = [
                 <label class="text-label-12 text-neutral-7">
                   Markdown 正文 * <span class="text-neutral-5">（支持直接 ⌘V 粘贴截图自动上传）</span>
                 </label>
-                <button
-                  type="button"
-                  id="insert-img-btn"
-                  class="inline-flex items-center gap-1 rounded bg-paper px-2.5 py-0.5 text-label-12 text-neutral-8 ring-1 ring-border hover:text-accent"
-                >
-                  <span>📷 上传图片插入</span>
-                </button>
+                <div class="flex items-center gap-2">
+                  <button
+                    type="button"
+                    id="toggle-split-preview-btn"
+                    class="inline-flex items-center gap-1 rounded bg-paper px-2.5 py-0.5 text-label-12 text-neutral-8 ring-1 ring-border hover:text-accent"
+                  >
+                    <span>👁 分栏实时预览</span>
+                  </button>
+                  <button
+                    type="button"
+                    id="insert-img-btn"
+                    class="inline-flex items-center gap-1 rounded bg-paper px-2.5 py-0.5 text-label-12 text-neutral-8 ring-1 ring-border hover:text-accent"
+                  >
+                    <span>📷 上传图片插入</span>
+                  </button>
+                </div>
               </div>
-              <textarea
-                name="content"
-                id="post-content"
-                rows="13"
-                required
-                placeholder="支持 ## 二级标题（自动生成右侧悬浮目录）、代码块（自动带复制按钮）、以及直接粘贴剪贴板截图..."
-                class="w-full rounded-md bg-paper p-3 font-mono text-copy-13 leading-relaxed text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
-              ></textarea>
+
+              <div id="post-md-workspace" class="grid grid-cols-1 gap-3">
+                <textarea
+                  name="content"
+                  id="post-content"
+                  rows="14"
+                  required
+                  placeholder="支持 ## 二级标题（自动生成右侧悬浮目录）、代码块（服务端语法高亮）、![图注说明](url) 自动图注与灯箱放大..."
+                  class="w-full rounded-md bg-paper p-3 font-mono text-copy-13 leading-relaxed text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+                ></textarea>
+
+                <div
+                  id="post-preview-pane"
+                  class="lumen-prose hidden max-h-[380px] overflow-y-auto rounded-md bg-paper p-4 ring-1 ring-border"
+                >
+                  <p class="text-label-12 text-neutral-5">正在渲染实时预览...</p>
+                </div>
+              </div>
             </div>
 
             <div class="flex justify-end">
@@ -518,6 +607,7 @@ const sidebarGroups = [
                       class="font-serif text-copy-14 font-medium text-neutral-10 hover:text-accent"
                     >
                       {p.pinned === 1 ? '📌 ' : ''}
+                      {p.access_password ? '🔒 ' : ''}
                       {p.title}
                     </a>
                     {p.draft === 1 && (
@@ -540,7 +630,11 @@ const sidebarGroups = [
                       <button
                         type="button"
                         class="edit-post-btn text-neutral-8 hover:text-accent"
-                        data-post={JSON.stringify(p)}
+                        data-post={JSON.stringify({
+                          ...p,
+                          access_password: '',
+                          has_password: p.access_password ? 1 : 0,
+                        })}
                       >
                         编辑
                       </button>
@@ -628,7 +722,11 @@ const sidebarGroups = [
               ></textarea>
             </div>
 
-            <div class="flex justify-end">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+              <label class="inline-flex cursor-pointer items-center gap-2 text-copy-13 text-neutral-8">
+                <input type="checkbox" name="is_private" value="1" class="accent-accent" />
+                <span>🔒 仅自己可见（私密手记，不对外展示）</span>
+              </label>
               <button type="submit" class="rounded-md bg-accent px-5 py-2 text-copy-14 font-medium text-white hover:opacity-90">
                 发布手记
               </button>
@@ -651,7 +749,11 @@ const sidebarGroups = [
                   class="filter-row py-3"
                   data-search={`${n.title} ${n.content} ${n.mood} ${n.location}`.toLowerCase()}
                 >
-                  <p class="line-clamp-2 text-copy-13 text-neutral-9">{n.title ? `【${n.title}】` : ''}{n.content}</p>
+                  <p class="line-clamp-2 text-copy-13 text-neutral-9">
+                    {n.is_private === 1 ? '🔒 ' : ''}
+                    {n.title ? `【${n.title}】` : ''}
+                    {n.content}
+                  </p>
                   <div class="mt-1 flex items-center justify-between text-label-12 text-neutral-6">
                     <span>{n.created_at} · ♥ {n.likes}</span>
                     <button
@@ -1226,6 +1328,11 @@ const sidebarGroups = [
                     title: '前台公开访客统计条',
                     desc: '关闭后前台页脚隐藏 PV / UV / 在线人数（后台仍正常统计）',
                   },
+                  {
+                    key: 'enable_ai_assistant',
+                    title: '⌘K 站内知识库 AI 问答',
+                    desc: '控制全局搜索框右上角是否开放「✦ 问知识库」问答入口',
+                  },
                 ].map((sw) => {
                   const enabled = settings[sw.key] !== '0';
                   return (
@@ -1378,6 +1485,71 @@ const sidebarGroups = [
                     />
                   </div>
                 </div>
+              </div>
+            </div>
+
+            <!-- AI Engine Configuration + Full Backup Export Card -->
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-[1.5fr_1fr]">
+              <div class="rounded-xl bg-paper p-5 ring-1 ring-border">
+                <h3 class="font-serif text-copy-15 font-medium text-neutral-10">🤖 AI 大模型引擎配置（选填）</h3>
+                <p class="mt-0.5 text-label-12 text-neutral-6">
+                  兼容 OpenAI / DeepSeek / Moonshot / 本地 Ollama 格式，用于文稿一键提炼导读与 <code>⌘K</code> 知识库深度问答（不填则自动使用内置本地摘录引擎）。
+                </p>
+
+                <div class="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                  <div>
+                    <label class="mb-1 block text-label-12 text-neutral-7">API Base URL</label>
+                    <input
+                      type="text"
+                      name="ai_base_url"
+                      value={settings.ai_base_url || 'https://api.openai.com/v1'}
+                      placeholder="https://api.deepseek.com/v1"
+                      class="w-full rounded-md bg-neutral-2/50 px-2.5 py-1.5 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label class="mb-1 block text-label-12 text-neutral-7">模型名称 (Model)</label>
+                    <input
+                      type="text"
+                      name="ai_model"
+                      value={settings.ai_model || 'gpt-4o-mini'}
+                      placeholder="deepseek-chat / gpt-4o-mini"
+                      class="w-full rounded-md bg-neutral-2/50 px-2.5 py-1.5 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none"
+                    />
+                  </div>
+                </div>
+
+                <div class="mt-3">
+                  <div class="mb-1 flex items-center justify-between">
+                    <label class="text-label-12 text-neutral-7">API Key（加密托管，页面不回显明文）</label>
+                    {settings.ai_api_key && (
+                      <span class="font-mono text-[10px] text-success">● 已配置密钥（留空保持原密钥，填 __CLEAR__ 清空）</span>
+                    )}
+                  </div>
+                  <input
+                    type="password"
+                    id="ai-api-key-ui"
+                    data-has-key={settings.ai_api_key ? '1' : '0'}
+                    autocomplete="off"
+                    placeholder={settings.ai_api_key ? '••••••••••••••••（留空则保持已存密钥不变）' : 'sk-...'}
+                    class="w-full rounded-md bg-neutral-2/50 px-2.5 py-1.5 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none"
+                  />
+                </div>
+              </div>
+
+              <div class="flex flex-col justify-between rounded-xl bg-paper p-5 ring-1 ring-border">
+                <div>
+                  <h3 class="font-serif text-copy-15 font-medium text-neutral-10">📦 全站数据主权备份</h3>
+                  <p class="mt-1 text-label-12 leading-relaxed text-neutral-6">
+                    一键在线热备打包：包含一致性快照 <code>lumen.db</code>、所有文稿与手记的标准 <code>.md</code> 源文件、结构化元数据及全部 <code>uploads/</code> 上传图片。
+                  </p>
+                </div>
+                <a
+                  href="/api/backup"
+                  class="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-neutral-9 px-4 py-2.5 text-copy-13 font-medium text-paper transition-opacity hover:opacity-90"
+                >
+                  <span>⬇ 下载全站备份归档 (.tar.gz)</span>
+                </a>
               </div>
             </div>
 
@@ -2188,23 +2360,211 @@ const sidebarGroups = [
         }
       }
 
-      // Post editor
+      // Post editor: Split Live Preview + Local Auto-Save + AI Digest + Save
       const postForm = document.getElementById('post-editor-form') as HTMLFormElement | null;
-      postForm?.addEventListener('submit', (e) => {
+      const postIdInp = document.getElementById('post-id') as HTMLInputElement | null;
+      const postTitleInp = document.getElementById('post-title') as HTMLInputElement | null;
+      const postSlugInp = document.getElementById('post-slug') as HTMLInputElement | null;
+      const postCatInp = document.getElementById('post-category') as HTMLInputElement | null;
+      const postTagsInp = document.getElementById('post-tags') as HTMLInputElement | null;
+      const postSummaryInp = document.getElementById('post-summary') as HTMLInputElement | null;
+      const postAiSummaryInp = document.getElementById('post-ai-summary') as HTMLTextAreaElement | null;
+      const postPassInp = document.getElementById('post-access-password') as HTMLInputElement | null;
+      const postClearPwWrap = document.getElementById('post-clear-pw-wrap');
+      const postClearPw = document.getElementById('post-clear-pw') as HTMLInputElement | null;
+      const splitBtn = document.getElementById('toggle-split-preview-btn');
+      const mdWorkspace = document.getElementById('post-md-workspace');
+      const previewPane = document.getElementById('post-preview-pane');
+      const autosaveStatus = document.getElementById('autosave-status');
+      const autosaveBanner = document.getElementById('autosave-banner');
+      const autosaveBannerText = document.getElementById('autosave-banner-text');
+      const AUTOSAVE_KEY = 'lumen-studio-post-autosave-v1';
+
+      let splitActive = false;
+      let previewTimer: ReturnType<typeof setTimeout>;
+
+      async function refreshLivePreview() {
+        if (!splitActive || !previewPane || !postContentArea) return;
+        const md = postContentArea.value;
+        if (!md.trim()) {
+          previewPane.textContent = '在左侧输入 Markdown 正文，此处将实时渲染排版与代码高亮...';
+          return;
+        }
+        try {
+          const res = await fetch('/api/studio', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'preview_markdown', content: md }),
+          });
+          const data = await res.json();
+          if (res.ok && typeof data.html === 'string') {
+            previewPane.innerHTML = data.html;
+          }
+        } catch {
+          // ignore preview network error
+        }
+      }
+
+      splitBtn?.addEventListener('click', () => {
+        splitActive = !splitActive;
+        mdWorkspace?.classList.toggle('xl:grid-cols-2', splitActive);
+        previewPane?.classList.toggle('hidden', !splitActive);
+        splitBtn.classList.toggle('bg-accent', splitActive);
+        splitBtn.classList.toggle('text-white', splitActive);
+        splitBtn.classList.toggle('bg-paper', !splitActive);
+        if (splitActive) refreshLivePreview();
+      });
+
+      // Local Auto-Save (only when composing a new unsaved post, id === '')
+      let saveDraftTimer: ReturnType<typeof setTimeout>;
+      const triggerAutoSave = () => {
+        if (splitActive) {
+          clearTimeout(previewTimer);
+          previewTimer = setTimeout(refreshLivePreview, 260);
+        }
+        if (postIdInp?.value) return;
+        clearTimeout(saveDraftTimer);
+        saveDraftTimer = setTimeout(() => {
+          const title = postTitleInp?.value || '';
+          const content = postContentArea?.value || '';
+          if (!title.trim() && !content.trim()) return;
+          try {
+            const now = new Date();
+            const pad = (n: number) => String(n).padStart(2, '0');
+            const timeStr = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+            localStorage.setItem(
+              AUTOSAVE_KEY,
+              JSON.stringify({
+                title,
+                slug: postSlugInp?.value || '',
+                category: postCatInp?.value || '技术思考',
+                tags: postTagsInp?.value || '',
+                summary: postSummaryInp?.value || '',
+                ai_summary: postAiSummaryInp?.value || '',
+                content,
+                savedAt: timeStr,
+              })
+            );
+            if (autosaveStatus) autosaveStatus.textContent = `已本地自动存稿 ${timeStr}`;
+          } catch {
+            // ignore quota errors
+          }
+        }, 900);
+      };
+
+      for (const el of [postTitleInp, postSlugInp, postCatInp, postTagsInp, postSummaryInp, postAiSummaryInp, postContentArea]) {
+        el?.addEventListener('input', triggerAutoSave);
+      }
+
+      try {
+        const rawDraft = localStorage.getItem(AUTOSAVE_KEY);
+        if (rawDraft) {
+          const parsed = JSON.parse(rawDraft);
+          if (parsed && (parsed.title || parsed.content)) {
+            if (autosaveBannerText) {
+              autosaveBannerText.textContent = `检测到未提交的本地草稿${parsed.title ? `《${parsed.title}》` : ''}（保存于 ${parsed.savedAt || '刚才'}）`;
+            }
+            autosaveBanner?.classList.remove('hidden');
+            autosaveBanner?.classList.add('flex');
+
+            document.getElementById('restore-autosave-btn')?.addEventListener('click', () => {
+              if (postTitleInp) postTitleInp.value = parsed.title || '';
+              if (postSlugInp) postSlugInp.value = parsed.slug || '';
+              if (postCatInp) postCatInp.value = parsed.category || '技术思考';
+              if (postTagsInp) postTagsInp.value = parsed.tags || '';
+              if (postSummaryInp) postSummaryInp.value = parsed.summary || '';
+              if (postAiSummaryInp) postAiSummaryInp.value = parsed.ai_summary || '';
+              if (postContentArea) postContentArea.value = parsed.content || '';
+              autosaveBanner?.classList.add('hidden');
+              autosaveBanner?.classList.remove('flex');
+              refreshLivePreview();
+              toast('已恢复本地存稿 ✓');
+            });
+
+            document.getElementById('discard-autosave-btn')?.addEventListener('click', () => {
+              localStorage.removeItem(AUTOSAVE_KEY);
+              autosaveBanner?.classList.add('hidden');
+              autosaveBanner?.classList.remove('flex');
+            });
+          }
+        }
+      } catch {
+        // ignore
+      }
+
+      // One-Click AI Digest & Slug Generator
+      const aiDigestBtn = document.getElementById('ai-digest-btn') as HTMLButtonElement | null;
+      aiDigestBtn?.addEventListener('click', async () => {
+        const title = postTitleInp?.value.trim() || '';
+        const content = postContentArea?.value.trim() || '';
+        if (!title && !content) {
+          alert('请先输入文稿标题或正文内容，再点击 AI 提炼');
+          return;
+        }
+        const origLabel = aiDigestBtn.textContent;
+        aiDigestBtn.disabled = true;
+        aiDigestBtn.textContent = '✦ 正在提炼...';
+        try {
+          const res = await fetch('/api/ai', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ mode: 'summarize_post', title, content }),
+          });
+          const data = await res.json();
+          if (res.ok && data.ok) {
+            if (postSlugInp && !postSlugInp.value.trim() && data.slug) postSlugInp.value = data.slug;
+            if (postSummaryInp && data.summary) postSummaryInp.value = data.summary;
+            if (postAiSummaryInp && data.ai_summary) postAiSummaryInp.value = data.ai_summary;
+            toast(
+              data.provider === 'llm'
+                ? '✦ AI 已生成导读、摘要与别名 ✓'
+                : '✦ 已提炼核心要点（配置 AI Key 后可启用大模型深度总结）'
+            );
+          } else {
+            alert(data.error || 'AI 提炼失败');
+          }
+        } catch {
+          alert('请求失败，请检查网络或 AI 接口配置');
+        } finally {
+          aiDigestBtn.disabled = false;
+          aiDigestBtn.textContent = origLabel;
+        }
+      });
+
+      postForm?.addEventListener('submit', async (e) => {
         e.preventDefault();
         const fd = new FormData(postForm);
-        postStudio({
-          action: 'save_post',
-          id: fd.get('id'),
-          title: fd.get('title'),
-          slug: fd.get('slug'),
-          category: fd.get('category'),
-          tags: fd.get('tags'),
-          summary: fd.get('summary'),
-          content: fd.get('content'),
-          pinned: (document.getElementById('post-pinned') as HTMLInputElement)?.checked,
-          draft: (document.getElementById('post-draft') as HTMLInputElement)?.checked,
+        const res = await fetch('/api/studio', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            action: 'save_post',
+            id: fd.get('id'),
+            title: fd.get('title'),
+            slug: fd.get('slug'),
+            category: fd.get('category'),
+            tags: fd.get('tags'),
+            summary: fd.get('summary'),
+            ai_summary: fd.get('ai_summary'),
+            access_password: fd.get('access_password'),
+            clear_password: postClearPw?.checked || false,
+            content: fd.get('content'),
+            pinned: (document.getElementById('post-pinned') as HTMLInputElement)?.checked,
+            draft: (document.getElementById('post-draft') as HTMLInputElement)?.checked,
+          }),
         });
+        if (res.ok) {
+          try {
+            localStorage.removeItem(AUTOSAVE_KEY);
+          } catch {
+            // ignore
+          }
+          toast('文稿已保存 ✓');
+          setTimeout(() => window.location.reload(), 300);
+        } else {
+          const data = await res.json();
+          alert(data.error || '保存失败');
+        }
       });
 
       const resetPostBtn = document.getElementById('reset-post-btn');
@@ -2213,18 +2573,27 @@ const sidebarGroups = [
           const raw = btn.getAttribute('data-post');
           if (!raw) return;
           const p = JSON.parse(raw);
-          (document.getElementById('post-id') as HTMLInputElement).value = String(p.id);
-          (document.getElementById('post-title') as HTMLInputElement).value = p.title;
-          (document.getElementById('post-slug') as HTMLInputElement).value = p.slug;
-          (document.getElementById('post-category') as HTMLInputElement).value = p.category;
-          (document.getElementById('post-tags') as HTMLInputElement).value = p.tags;
-          (document.getElementById('post-summary') as HTMLInputElement).value = p.summary;
-          (document.getElementById('post-content') as HTMLTextAreaElement).value = p.content;
+          if (postIdInp) postIdInp.value = String(p.id);
+          if (postTitleInp) postTitleInp.value = p.title || '';
+          if (postSlugInp) postSlugInp.value = p.slug || '';
+          if (postCatInp) postCatInp.value = p.category || '';
+          if (postTagsInp) postTagsInp.value = p.tags || '';
+          if (postSummaryInp) postSummaryInp.value = p.summary || '';
+          if (postAiSummaryInp) postAiSummaryInp.value = p.ai_summary || '';
+          if (postContentArea) postContentArea.value = p.content || '';
+          if (postPassInp) {
+            postPassInp.value = '';
+            postPassInp.placeholder = p.has_password ? '当前已设暗语（留空保持原暗语）' : '留空为公开文稿；填写则需暗语解锁';
+          }
+          if (postClearPw) postClearPw.checked = false;
+          postClearPwWrap?.classList.toggle('hidden', !p.has_password);
+          postClearPwWrap?.classList.toggle('inline-flex', Boolean(p.has_password));
           (document.getElementById('post-pinned') as HTMLInputElement).checked = p.pinned === 1;
           (document.getElementById('post-draft') as HTMLInputElement).checked = p.draft === 1;
           const hd = document.getElementById('post-form-heading');
           if (hd) hd.textContent = `正在编辑：${p.title}`;
           resetPostBtn?.classList.remove('hidden');
+          refreshLivePreview();
           postForm?.scrollIntoView({ behavior: 'smooth' });
         });
       });
@@ -2239,10 +2608,14 @@ const sidebarGroups = [
 
       resetPostBtn?.addEventListener('click', () => {
         postForm?.reset();
-        (document.getElementById('post-id') as HTMLInputElement).value = '';
+        if (postIdInp) postIdInp.value = '';
+        if (postPassInp) postPassInp.placeholder = '留空为公开文稿；填写则需暗语解锁';
+        postClearPwWrap?.classList.add('hidden');
+        postClearPwWrap?.classList.remove('inline-flex');
         const hd = document.getElementById('post-form-heading');
         if (hd) hd.textContent = '撰写新文稿';
         resetPostBtn.classList.add('hidden');
+        refreshLivePreview();
       });
 
       // Note, Curation, Friend, Project, Timeline forms
@@ -2291,9 +2664,19 @@ const sidebarGroups = [
       settingsForm?.addEventListener('submit', (e) => {
         e.preventDefault();
         const fd = new FormData(settingsForm);
+        const settingsPayload = Object.fromEntries(fd.entries()) as Record<string, string>;
+        const aiKeyUi = document.getElementById('ai-api-key-ui') as HTMLInputElement | null;
+        if (aiKeyUi) {
+          const typed = aiKeyUi.value.trim();
+          if (typed) {
+            settingsPayload.ai_api_key = typed;
+          } else if (aiKeyUi.dataset.hasKey === '1') {
+            settingsPayload.ai_api_key = '__KEEP__';
+          }
+        }
         postStudio({
           action: 'save_settings',
-          settings: Object.fromEntries(fd.entries()),
+          settings: settingsPayload,
         });
       });
 

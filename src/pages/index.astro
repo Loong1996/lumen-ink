@@ -1,5 +1,6 @@
 ---
 import LumenLayout from '../layouts/LumenLayout.astro';
+import WritingHeatmap from '../components/WritingHeatmap.astro';
 import { db, getSettings, getSiteStats, recordPageVisit } from '../lib/db';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
@@ -15,6 +16,7 @@ type PostItem = {
   views: number;
   likes: number;
   pinned: number;
+  access_password: string;
   created_at: string;
 }
 
@@ -46,11 +48,11 @@ type CommentItem = {
 }
 
 const recentPosts = db
-  .prepare('SELECT id, slug, title, summary, category, views, likes, pinned, created_at FROM posts WHERE draft = 0 ORDER BY pinned DESC, id DESC LIMIT 5')
+  .prepare('SELECT id, slug, title, summary, category, views, likes, pinned, access_password, created_at FROM posts WHERE draft = 0 ORDER BY pinned DESC, id DESC LIMIT 5')
   .all() as PostItem[];
 
 const recentNotes = db
-  .prepare('SELECT id, kind, title, mood, location, content, likes, created_at FROM notes ORDER BY id DESC LIMIT 3')
+  .prepare('SELECT id, kind, title, mood, location, content, likes, created_at FROM notes WHERE is_private = 0 ORDER BY id DESC LIMIT 3')
   .all() as NoteItem[];
 
 const featuredProjects = db
@@ -501,6 +503,10 @@ function chineseDateLabel(dateStr: string): string {
             </div>
           ))}
         </div>
+      </div>
+
+      <div class="mx-auto mt-10 max-w-3xl text-left">
+        <WritingHeatmap compact />
       </div>
 
       <div class="mt-8 font-serif text-copy-13 text-neutral-7">

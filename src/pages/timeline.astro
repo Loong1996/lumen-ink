@@ -1,5 +1,6 @@
 ---
 import LumenLayout from '../layouts/LumenLayout.astro';
+import WritingHeatmap from '../components/WritingHeatmap.astro';
 import { db, recordPageVisit } from '../lib/db';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
@@ -33,6 +34,11 @@ const archivePosts = db
       <h1 class="mt-1.5 font-serif text-title-28 font-medium text-neutral-10">时光与归档</h1>
       <p class="mt-2 text-copy-14 text-neutral-7">重要节点纪事与全站文稿编年归档。</p>
     </header>
+
+    <!-- Section 0: Annual Writing Heatmap -->
+    <section class="mb-14">
+      <WritingHeatmap />
+    </section>
 
     <!-- Section 1: Milestones -->
     <section class="mb-16">

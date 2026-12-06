@@ -1,10 +1,18 @@
 ---
 import LumenLayout from '../layouts/LumenLayout.astro';
-import { db, getSettings, getVisitorFingerprint, recordPageVisit } from '../lib/db';
+import {
+  db,
+  getSettings,
+  getVisitorFingerprint,
+  isValidAdminSession,
+  recordPageVisit,
+  SESSION_COOKIE,
+} from '../lib/db';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 const settings = getSettings();
 const reactionsEnabled = settings.enable_reactions !== '0';
+const isOwnerViewer = isValidAdminSession(Astro.cookies.get(SESSION_COOKIE)?.value);
 const kindFilter = Astro.url.searchParams.get('kind') || '';
 const fp = getVisitorFingerprint(Astro.request, Astro.clientAddress);
 const likedNotes = new Set(
@@ -24,13 +32,26 @@ type NoteRow = {
   location: string;
   content: string;
   likes: number;
+  is_private: number;
   created_at: string;
 }
 
 const notes = (
   kindFilter
-    ? db.prepare('SELECT * FROM notes WHERE kind = ? ORDER BY id DESC').all(kindFilter)
-    : db.prepare('SELECT * FROM notes ORDER BY id DESC').all()
+    ? db
+        .prepare(
+          isOwnerViewer
+            ? 'SELECT * FROM notes WHERE kind = ? ORDER BY id DESC'
+            : 'SELECT * FROM notes WHERE is_private = 0 AND kind = ? ORDER BY id DESC'
+        )
+        .all(kindFilter)
+    : db
+        .prepare(
+          isOwnerViewer
+            ? 'SELECT * FROM notes ORDER BY id DESC'
+            : 'SELECT * FROM notes WHERE is_private = 0 ORDER BY id DESC'
+        )
+        .all()
 ) as NoteRow[];
 ---
 
@@ -76,6 +97,11 @@ const notes = (
                 <span class="rounded bg-paper px-2 py-0.5 font-mono text-caption-10 text-neutral-8 ring-1 ring-border">
                   {n.kind === 'thinking' ? '思考' : '手记'}
                 </span>
+                {n.is_private === 1 && (
+                  <span class="rounded bg-warning/15 px-2 py-0.5 font-mono text-caption-10 font-medium text-warning">
+                    🔒 私密手记
+                  </span>
+                )}
                 {n.mood && <span>心情：{n.mood}</span>}
                 {n.weather && <span>· {n.weather}</span>}
                 {n.location && <span>· 📍 {n.location}</span>}

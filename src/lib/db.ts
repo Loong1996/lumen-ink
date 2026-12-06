@@ -9,7 +9,7 @@ import sanitizeHtml from 'sanitize-html';
 
 const scryptAsync = promisify(crypto.scrypt);
 
-const DATA_DIR = path.join(process.cwd(), 'data');
+export const DATA_DIR = path.join(process.cwd(), 'data');
 if (!fs.existsSync(DATA_DIR)) {
   fs.mkdirSync(DATA_DIR, { recursive: true });
 }
@@ -166,6 +166,9 @@ db.exec(`
 
 const safeMigrations = [
   'ALTER TABLE posts ADD COLUMN draft INTEGER NOT NULL DEFAULT 0',
+  "ALTER TABLE posts ADD COLUMN ai_summary TEXT NOT NULL DEFAULT ''",
+  "ALTER TABLE posts ADD COLUMN access_password TEXT NOT NULL DEFAULT ''",
+  'ALTER TABLE notes ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0',
   'CREATE INDEX IF NOT EXISTS idx_posts_pub ON posts(draft, pinned, id)',
   'CREATE INDEX IF NOT EXISTS idx_comments_target ON comments(target_key, id)',
   'ALTER TABLE comments ADD COLUMN likes INTEGER NOT NULL DEFAULT 0',
@@ -247,6 +250,10 @@ const DEFAULT_SETTINGS: Record<string, string> = {
   sponsor_desc: '若这篇文字曾带来片刻启发，欢迎请作者喝一杯清茶。',
   sponsor_wechat_qr: '',
   sponsor_alipay_qr: '',
+  enable_ai_assistant: '1',
+  ai_base_url: 'https://api.openai.com/v1',
+  ai_api_key: '',
+  ai_model: 'gpt-4o-mini',
   about_markdown: `## 关于这座数字空间
 
 这里是一座基于 **Lumen Ink（微明笔墨）** 与 **Astro SSR** 构建的个人数字门户。
@@ -578,6 +585,10 @@ export interface SiteSettings {
   sponsor_desc: string;
   sponsor_wechat_qr: string;
   sponsor_alipay_qr: string;
+  enable_ai_assistant: string;
+  ai_base_url: string;
+  ai_api_key: string;
+  ai_model: string;
   about_markdown: string;
   [key: string]: string;
 }
@@ -841,7 +852,7 @@ export function getSiteStats() {
     .get() as { c: number; chars: number };
   const noteAgg = db
     .prepare(
-      "SELECT COUNT(*) as c, COALESCE(SUM(LENGTH(REPLACE(REPLACE(REPLACE(content, ' ', ''), char(10), ''), char(13), ''))), 0) as chars FROM notes"
+      "SELECT COUNT(*) as c, COALESCE(SUM(LENGTH(REPLACE(REPLACE(REPLACE(content, ' ', ''), char(10), ''), char(13), ''))), 0) as chars FROM notes WHERE is_private = 0"
     )
     .get() as { c: number; chars: number };
 
@@ -907,16 +918,36 @@ markdownRenderer.code = ({ text, lang }: { text: string; lang?: string }) => {
   return `<pre data-lang="${langAttr}"><code class="${cls}">${highlighted}</code></pre>`;
 };
 
+function escapeHtmlAttr(raw: string): string {
+  return raw
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+markdownRenderer.image = ({ href, title, text }: { href: string; title?: string | null; text: string }) => {
+  const safeHref = escapeHtmlAttr(href || '');
+  const safeAlt = escapeHtmlAttr(text || '');
+  const captionText = (title || (text && !['插图', '图片', 'image', 'screenshot'].includes(text.trim().toLowerCase()) ? text.trim() : '')).trim();
+  const captionHtml = captionText
+    ? `<figcaption class="lumen-figcaption">${escapeHtmlAttr(captionText)}</figcaption>`
+    : '';
+  return `<figure class="lumen-figure"><img src="${safeHref}" alt="${safeAlt}" loading="lazy" />${captionHtml}</figure>`;
+};
+
 const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
   allowedTags: [
     'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
     'p', 'blockquote', 'ul', 'ol', 'li',
     'pre', 'code', 'strong', 'em', 'del', 'hr', 'br',
-    'a', 'img', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span',
+    'a', 'img', 'figure', 'figcaption', 'table', 'thead', 'tbody', 'tr', 'th', 'td', 'span',
   ],
   allowedAttributes: {
     a: ['href', 'title', 'target', 'rel'],
     img: ['src', 'alt', 'title', 'width', 'height', 'loading'],
+    figure: ['class'],
+    figcaption: ['class'],
     pre: ['data-lang'],
     code: ['class'],
     span: ['class'],
@@ -926,6 +957,8 @@ const SANITIZE_OPTIONS: sanitizeHtml.IOptions = {
     td: ['align'],
   },
   allowedClasses: {
+    figure: ['lumen-figure'],
+    figcaption: ['lumen-figcaption'],
     code: ['hljs', /^language-[a-z0-9+#-]+$/],
     span: [/^hljs(-[a-z0-9_-]+)*$/],
   },
@@ -1127,4 +1160,57 @@ export function destroyAdminSession(rawToken?: string | null) {
   if (!rawToken) return;
   const tokenHash = hashSessionToken(rawToken);
   db.prepare('DELETE FROM sessions WHERE token = ?').run(tokenHash);
+}
+
+// --- Per-Article Passcode Protection Helpers ---
+
+function getPostUnlockSecret(): string {
+  const row = db
+    .prepare("SELECT value FROM site_settings WHERE key = 'post_unlock_secret'")
+    .get() as { value: string } | undefined;
+  if (row?.value) return row.value;
+  const generated = crypto.randomBytes(32).toString('hex');
+  updateSettings({ post_unlock_secret: generated });
+  return generated;
+}
+
+export function hashPostPasscode(passcode: string): string {
+  const trimmed = passcode.trim();
+  if (!trimmed) return '';
+  return crypto
+    .createHmac('sha256', getPostUnlockSecret())
+    .update(`post-pass:${trimmed}`)
+    .digest('hex');
+}
+
+export function verifyPostPasscode(input: string, storedHash: string): boolean {
+  if (!input || !storedHash) return false;
+  const candidate = Buffer.from(hashPostPasscode(input), 'hex');
+  const expected = Buffer.from(storedHash, 'hex');
+  if (candidate.length !== expected.length) return false;
+  return crypto.timingSafeEqual(candidate, expected);
+}
+
+export function createPostUnlockCookieValue(postId: number, storedHash: string): string {
+  return crypto
+    .createHmac('sha256', getPostUnlockSecret())
+    .update(`unlock:${postId}:${storedHash}`)
+    .digest('hex');
+}
+
+export function isValidPostUnlockCookie(
+  cookieVal: string | undefined | null,
+  postId: number,
+  storedHash: string
+): boolean {
+  if (!cookieVal || !storedHash) return false;
+  const expected = Buffer.from(createPostUnlockCookieValue(postId, storedHash), 'hex');
+  let actual: Buffer;
+  try {
+    actual = Buffer.from(cookieVal, 'hex');
+  } catch {
+    return false;
+  }
+  if (actual.length !== expected.length) return false;
+  return crypto.timingSafeEqual(actual, expected);
 }

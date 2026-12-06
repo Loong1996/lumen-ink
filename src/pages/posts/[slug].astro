@@ -6,6 +6,7 @@ import {
   getSettings,
   getVisitorFingerprint,
   isValidAdminSession,
+  isValidPostUnlockCookie,
   recordPageVisit,
   renderMarkdownWithToc,
   SESSION_COOKIE,
@@ -23,11 +24,19 @@ type PostRow = {
   category: string;
   tags: string;
   content: string;
+  ai_summary: string;
+  access_password: string;
   views: number;
   likes: number;
   draft: number;
   created_at: string;
   updated_at: string;
+};
+
+type AdjacentPost = {
+  slug: string;
+  title: string;
+  category: string;
 };
 
 const post = db.prepare('SELECT * FROM posts WHERE slug = ?').get(slug || '') as PostRow | undefined;
@@ -36,18 +45,44 @@ if (!post || (post.draft === 1 && !isOwnerViewer)) {
   return Astro.redirect('/posts');
 }
 
+const isLocked =
+  Boolean(post.access_password) &&
+  !isOwnerViewer &&
+  !isValidPostUnlockCookie(
+    Astro.cookies.get(`lumen_unlock_${post.id}`)?.value,
+    post.id,
+    post.access_password
+  );
+
 const reactionsEnabled = settings.enable_reactions !== '0';
 const sponsorEnabled = settings.enable_sponsor !== '0';
 const hasSponsorQr = Boolean(settings.sponsor_wechat_qr || settings.sponsor_alipay_qr);
 
 recordPageVisit(Astro.request, Astro.clientAddress);
-db.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').run(post.id);
-const views = post.views + 1;
+if (!isLocked) {
+  db.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').run(post.id);
+}
+const views = isLocked ? post.views : post.views + 1;
 
-const { html: htmlContent, toc } = renderMarkdownWithToc(post.content);
+const { html: htmlContent, toc } = isLocked
+  ? { html: '', toc: [] }
+  : renderMarkdownWithToc(post.content);
 const tags = post.tags ? post.tags.split(',').map((t) => t.trim()).filter(Boolean) : [];
 const charCount = post.content.replace(/\s+/g, '').length;
 const readMins = Math.max(1, Math.ceil(charCount / 380));
+const aiSummaryLines = !isLocked && post.ai_summary
+  ? post.ai_summary
+      .split('\n')
+      .map((l) => l.replace(/^[-*•\d.)\s]+/, '').trim())
+      .filter(Boolean)
+  : [];
+
+const prevPost = db
+  .prepare('SELECT slug, title, category FROM posts WHERE draft = 0 AND id < ? ORDER BY id DESC LIMIT 1')
+  .get(post.id) as AdjacentPost | undefined;
+const nextPost = db
+  .prepare('SELECT slug, title, category FROM posts WHERE draft = 0 AND id > ? ORDER BY id ASC LIMIT 1')
+  .get(post.id) as AdjacentPost | undefined;
 
 const targetKey = `post:${post.slug}`;
 const fp = getVisitorFingerprint(Astro.request, Astro.clientAddress);
@@ -74,7 +109,7 @@ const reactionsConfig = [
 ];
 ---
 
-<LumenLayout title={post.title} description={post.summary} activeNav="posts">
+<LumenLayout title={post.title} description={isLocked ? '此文设有阅读暗语' : post.summary} activeNav="posts">
   <!-- Top 2px Terracotta Ink Reading Progress Bar -->
   <div class="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] bg-transparent">
     <div
@@ -99,22 +134,41 @@ const reactionsConfig = [
         </div>
 
         <header class="mb-10 border-b border-border pb-8">
-          <div class="mb-3 flex flex-wrap items-center gap-2.5 font-mono text-label-12 text-neutral-6">
-            <span class="rounded bg-neutral-2/80 px-2 py-0.5 font-serif text-label-12 text-neutral-8 ring-1 ring-border">
-              {post.category}
-            </span>
-            <span>{post.created_at}</span>
-            <span>·</span>
-            <span>{charCount} 字 · 约 {readMins} 分钟</span>
-            <span>·</span>
-            <span>{views} 次阅览</span>
+          <div class="mb-3 flex flex-wrap items-center justify-between gap-2 font-mono text-label-12 text-neutral-6">
+            <div class="flex flex-wrap items-center gap-2.5">
+              <span class="rounded bg-neutral-2/80 px-2 py-0.5 font-serif text-label-12 text-neutral-8 ring-1 ring-border">
+                {post.category}
+              </span>
+              {post.access_password && (
+                <span class="rounded bg-accent/12 px-2 py-0.5 font-mono text-caption-10 text-accent">
+                  🔒 暗语保护
+                </span>
+              )}
+              <span>{post.created_at}</span>
+              <span>·</span>
+              <span>{charCount} 字 · 约 {readMins} 分钟</span>
+              <span>·</span>
+              <span>{views} 次阅览</span>
+            </div>
+
+            {!isLocked && (
+              <button
+                type="button"
+                id="open-quote-card-btn"
+                class="inline-flex items-center gap-1 rounded-full bg-neutral-2/80 px-2.5 py-1 font-serif text-caption-10 text-neutral-8 ring-1 ring-border transition-colors hover:border-accent hover:text-accent"
+                title="选中正文任意句子或点击此处生成宣纸金句卡片"
+              >
+                <span>📜</span>
+                <span>生成金句卡</span>
+              </button>
+            )}
           </div>
 
           <h1 class="font-serif text-title-28 font-medium leading-snug text-neutral-10 sm:text-display-36">
             {post.title}
           </h1>
 
-          {post.summary && (
+          {!isLocked && post.summary && (
             <p class="mt-4 font-serif text-copy-15 text-neutral-7">{post.summary}</p>
           )}
 
@@ -127,28 +181,81 @@ const reactionsConfig = [
           )}
         </header>
 
-        <!-- Compact Mobile/Tablet Collapsible TOC -->
-        {toc.length >= 2 && (
-          <details class="mb-8 rounded-xl bg-neutral-2/55 p-4 ring-1 ring-border xl:hidden">
-            <summary class="cursor-pointer font-serif text-copy-13 font-medium text-neutral-9">
-              本文目次 ({toc.length} 节)
-            </summary>
-            <ul class="mt-3 space-y-2 border-t border-border pt-3 text-copy-13">
-              {toc.map((item) => (
-                <li class={item.level === 3 ? 'pl-4' : ''}>
-                  <a href={`#${item.id}`} class="font-serif text-neutral-7 hover:text-accent">
-                    {item.text}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
+        {isLocked ? (
+          <div class="my-12 rounded-2xl bg-neutral-2/60 p-8 text-center ring-1 ring-border">
+            <div class="mx-auto mb-3 grid size-11 place-items-center rounded-full bg-accent/12 text-title-20 text-accent">
+              🔒
+            </div>
+            <h2 class="font-serif text-title-20 font-medium text-neutral-10">此篇设有阅读暗语</h2>
+            <p class="mx-auto mt-1.5 max-w-sm font-serif text-copy-13 text-neutral-6">
+              主人为这篇文稿设置了访问暗语，输入正确口令后即可展开全篇正文（7 日内免重复输入）。
+            </p>
+            <form id="post-unlock-form" data-post-id={post.id} class="mx-auto mt-5 flex max-w-xs gap-2">
+              <input
+                type="password"
+                name="password"
+                required
+                placeholder="输入阅读暗语..."
+                class="min-w-0 flex-1 rounded-lg bg-paper px-3.5 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+              />
+              <button
+                type="submit"
+                class="shrink-0 rounded-lg bg-accent px-4 py-2 font-serif text-copy-13 font-medium text-white transition-opacity hover:opacity-90"
+              >
+                解锁
+              </button>
+            </form>
+            <p id="post-unlock-err" class="mt-2.5 hidden text-label-12 text-error"></p>
+          </div>
+        ) : (
+          <>
+            {aiSummaryLines.length > 0 && (
+              <div class="mb-8 rounded-2xl bg-neutral-2/55 p-5 ring-1 ring-border">
+                <div class="mb-2.5 flex items-center gap-2 font-mono text-caption-10 tracking-wider text-accent">
+                  <span>✦ AI DIGEST</span>
+                  <span>·</span>
+                  <span class="font-serif text-label-12 font-medium text-neutral-9">核心导读提要</span>
+                </div>
+                <ul class="space-y-1.5 font-serif text-copy-13 leading-relaxed text-neutral-8">
+                  {aiSummaryLines.map((line) => (
+                    <li class="flex items-start gap-2">
+                      <span class="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent/75"></span>
+                      <span>{line}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
 
-        <!-- Essay Body -->
-        <div id="essay-prose" class="lumen-prose" set:html={htmlContent} />
+            {toc.length >= 2 && (
+              <details class="mb-8 rounded-xl bg-neutral-2/55 p-4 ring-1 ring-border xl:hidden">
+                <summary class="cursor-pointer font-serif text-copy-13 font-medium text-neutral-9">
+                  本文目次 ({toc.length} 节)
+                </summary>
+                <ul class="mt-3 space-y-2 border-t border-border pt-3 text-copy-13">
+                  {toc.map((item) => (
+                    <li class={item.level === 3 ? 'pl-4' : ''}>
+                      <a href={`#${item.id}`} class="font-serif text-neutral-7 hover:text-accent">
+                        {item.text}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </details>
+            )}
 
-        <!-- 4-Mood Lumen Ink Resonance Stamps + Sponsor Appreciation QR -->
+            <div
+              id="essay-prose"
+              class="lumen-prose"
+              data-post-title={post.title}
+              data-post-author={settings.owner_name}
+              data-post-brand={settings.brand_title}
+              data-post-date={post.created_at.slice(0, 10)}
+              data-post-summary={post.summary}
+              data-post-path={`/posts/${post.slug}`}
+              set:html={htmlContent}
+            />
+
         {(reactionsEnabled || (sponsorEnabled && (hasSponsorQr || isOwnerViewer))) && (
           <div class="mt-14 space-y-5 rounded-2xl bg-neutral-2/45 px-5 py-7 text-center ring-1 ring-border">
             {reactionsEnabled && post.draft === 0 && (
@@ -255,7 +362,40 @@ const reactionsConfig = [
           </div>
         )}
 
-        <CommentSection targetKey={targetKey} heading="文末回响" />
+            {/* Prev / Next Essay Navigation */}
+            {(prevPost || nextPost) && (
+              <nav aria-label="相邻文稿导航" class="mt-10 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+                {prevPost ? (
+                  <a
+                    href={`/posts/${prevPost.slug}`}
+                    class="group rounded-xl bg-neutral-2/45 p-4 ring-1 ring-border transition-colors hover:bg-neutral-2 hover:ring-accent/40"
+                  >
+                    <div class="font-mono text-caption-10 text-neutral-5">← 上一篇 · {prevPost.category}</div>
+                    <div class="mt-1 line-clamp-1 font-serif text-copy-14 font-medium text-neutral-9 group-hover:text-accent">
+                      {prevPost.title}
+                    </div>
+                  </a>
+                ) : (
+                  <div class="hidden sm:block"></div>
+                )}
+
+                {nextPost && (
+                  <a
+                    href={`/posts/${nextPost.slug}`}
+                    class="group rounded-xl bg-neutral-2/45 p-4 text-left ring-1 ring-border transition-colors hover:bg-neutral-2 hover:ring-accent/40 sm:text-right"
+                  >
+                    <div class="font-mono text-caption-10 text-neutral-5">{nextPost.category} · 下一篇 →</div>
+                    <div class="mt-1 line-clamp-1 font-serif text-copy-14 font-medium text-neutral-9 group-hover:text-accent">
+                      {nextPost.title}
+                    </div>
+                  </a>
+                )}
+              </nav>
+            )}
+
+            <CommentSection targetKey={targetKey} heading="文末回响" />
+          </>
+        )}
       </article>
 
       <!-- Desktop Floating Right-Hand Paper TOC -->
@@ -292,16 +432,101 @@ const reactionsConfig = [
     </div>
   </div>
 
+  <!-- Floating Selection Quote Button -->
+  <button
+    type="button"
+    id="selection-quote-pill"
+    class="fixed z-40 hidden -translate-x-1/2 items-center gap-1.5 rounded-full bg-neutral-10 px-3.5 py-1.5 font-serif text-label-12 text-paper shadow-lg transition-transform hover:scale-105"
+  >
+    <span>📜</span>
+    <span>制成宣纸金句卡</span>
+  </button>
+
+  <!-- Washi Quote Card Preview & Download Modal -->
+  <div
+    id="quote-card-modal"
+    class="fixed inset-0 z-50 hidden items-center justify-center bg-black/45 p-4 backdrop-blur-md"
+  >
+    <div class="w-full max-w-md rounded-2xl bg-surface p-5 shadow-2xl ring-1 ring-border">
+      <div class="mb-3 flex items-center justify-between">
+        <h3 class="font-serif text-copy-15 font-medium text-neutral-10">宣纸金句分享卡</h3>
+        <button
+          type="button"
+          id="close-quote-modal-btn"
+          class="rounded px-2 py-0.5 font-mono text-caption-10 text-neutral-6 ring-1 ring-border hover:bg-neutral-2"
+        >
+          关闭
+        </button>
+      </div>
+
+      <textarea
+        id="quote-card-editor"
+        rows="3"
+        maxlength="220"
+        class="mb-3 w-full rounded-lg bg-paper px-3 py-2 font-serif text-copy-13 text-neutral-9 ring-1 ring-border outline-none focus:ring-accent"
+        placeholder="在此微调要印在宣纸卡片上的金句..."
+      ></textarea>
+
+      <div class="overflow-hidden rounded-xl bg-neutral-2/70 p-2 ring-1 ring-border">
+        <canvas id="quote-card-canvas" class="mx-auto block h-auto max-h-[52vh] w-auto max-w-full rounded-lg shadow-sm"></canvas>
+      </div>
+
+      <div class="mt-4 flex items-center justify-end gap-2.5">
+        <button
+          type="button"
+          id="copy-quote-text-btn"
+          class="rounded-lg bg-neutral-2 px-3.5 py-2 text-label-12 text-neutral-8 ring-1 ring-border hover:bg-neutral-3"
+        >
+          复制文字
+        </button>
+        <button
+          type="button"
+          id="download-quote-png-btn"
+          class="rounded-lg bg-accent px-4 py-2 font-serif text-copy-13 font-medium text-white hover:opacity-90"
+        >
+          ⬇ 下载高清 PNG 卡片
+        </button>
+      </div>
+    </div>
+  </div>
+
   <script>
     let essayAbort: AbortController | null = null;
 
     function bindEssayEnhancements() {
       essayAbort?.abort();
-      const article = document.getElementById('essay-prose');
-      if (!article) return;
-
       essayAbort = new AbortController();
       const { signal } = essayAbort;
+
+      // 0. Passcode unlock form (when article is locked)
+      const unlockForm = document.getElementById('post-unlock-form') as HTMLFormElement | null;
+      unlockForm?.addEventListener(
+        'submit',
+        async (e) => {
+          e.preventDefault();
+          const postId = Number(unlockForm.dataset.postId);
+          const fd = new FormData(unlockForm);
+          const errEl = document.getElementById('post-unlock-err');
+          const res = await fetch('/api/unlock', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ post_id: postId, password: fd.get('password') }),
+          });
+          if (res.ok) {
+            window.location.reload();
+          } else {
+            const d = await res.json();
+            if (errEl) {
+              errEl.textContent = d.error || '暗语验证未通过';
+              errEl.classList.remove('hidden');
+            }
+          }
+        },
+        { signal }
+      );
+
+      const article = document.getElementById('essay-prose');
+      if (!article) return;
 
       // 1. Reading progress bar
       const bar = document.getElementById('reading-progress-bar');
@@ -439,6 +664,233 @@ const reactionsConfig = [
           }
         });
       });
+      // 6. Washi Quote Share Card Generator (Selection Pill + Canvas Renderer)
+      const quotePill = document.getElementById('selection-quote-pill');
+      const quoteModal = document.getElementById('quote-card-modal');
+      const quoteEditor = document.getElementById('quote-card-editor') as HTMLTextAreaElement | null;
+      const quoteCanvas = document.getElementById('quote-card-canvas') as HTMLCanvasElement | null;
+      const openQuoteBtn = document.getElementById('open-quote-card-btn');
+      const closeQuoteBtn = document.getElementById('close-quote-modal-btn');
+      const downloadPngBtn = document.getElementById('download-quote-png-btn');
+      const copyQuoteBtn = document.getElementById('copy-quote-text-btn');
+
+      let selectedSnippet = '';
+      let cachedQrImg: HTMLImageElement | null = null;
+      const postTitle = article.getAttribute('data-post-title') || '';
+      const postAuthor = article.getAttribute('data-post-author') || 'Loong';
+      const postBrand = article.getAttribute('data-post-brand') || 'Lumen Ink';
+      const postDate = article.getAttribute('data-post-date') || '';
+      const postSummary = article.getAttribute('data-post-summary') || '';
+      const postPath = article.getAttribute('data-post-path') || '/';
+
+      function loadQrImage(): Promise<HTMLImageElement | null> {
+        if (cachedQrImg) return Promise.resolve(cachedQrImg);
+        return new Promise((resolve) => {
+          const img = new Image();
+          img.onload = () => {
+            cachedQrImg = img;
+            resolve(img);
+          };
+          img.onerror = () => resolve(null);
+          img.src = `/api/qrcode?path=${encodeURIComponent(postPath)}`;
+        });
+      }
+
+      function wrapCanvasLines(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string[] {
+        const paragraphs = text.split('\n');
+        const lines: string[] = [];
+        for (const para of paragraphs) {
+          let line = '';
+          for (const ch of Array.from(para)) {
+            const test = line + ch;
+            if (ctx.measureText(test).width > maxWidth && line) {
+              lines.push(line);
+              line = ch;
+            } else {
+              line = test;
+            }
+          }
+          if (line) lines.push(line);
+        }
+        return lines.slice(0, 9);
+      }
+
+      async function drawQuoteCard(quoteText: string) {
+        if (!quoteCanvas) return;
+        const ctx = quoteCanvas.getContext('2d');
+        if (!ctx) return;
+
+        const W = 960;
+        ctx.font = '400 36px "Noto Serif SC", "Songti SC", Georgia, serif';
+        const bodyLines = wrapCanvasLines(ctx, quoteText.trim() || postSummary || postTitle, W - 180);
+        ctx.font = '500 26px "Noto Serif SC", "Songti SC", Georgia, serif';
+        const titleLines = wrapCanvasLines(ctx, `《${postTitle}》`, W - 320).slice(0, 2);
+
+        const H = Math.max(760, 380 + bodyLines.length * 62 + titleLines.length * 40);
+        quoteCanvas.width = W;
+        quoteCanvas.height = H;
+
+        // 1. Handmade Ivory Washi Paper Background
+        ctx.fillStyle = '#fefdfa';
+        ctx.fillRect(0, 0, W, H);
+
+        // Subtle warm glow & gold dust flecks
+        const grad = ctx.createRadialGradient(W * 0.5, H * 0.35, 40, W * 0.5, H * 0.5, W * 0.8);
+        grad.addColorStop(0, 'rgba(255, 240, 220, 0.32)');
+        grad.addColorStop(1, 'rgba(235, 226, 210, 0.22)');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        let seed = 20261206;
+        const rnd = () => {
+          seed = (seed * 1664525 + 1013904223) >>> 0;
+          return seed / 4294967296;
+        };
+        for (let i = 0; i < 65; i++) {
+          ctx.beginPath();
+          ctx.arc(rnd() * W, rnd() * H, 0.8 + rnd() * 1.8, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(196, 158, 92, ${0.12 + rnd() * 0.2})`;
+          ctx.fill();
+        }
+
+        // 2. Traditional Double Hairline Inner Frame
+        ctx.strokeStyle = 'rgba(38, 37, 33, 0.12)';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(42, 42, W - 84, H - 84);
+        ctx.strokeStyle = 'rgba(175, 87, 68, 0.22)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(50, 50, W - 100, H - 100);
+
+        // 3. Vermilion Opening Quote Mark
+        ctx.fillStyle = '#af5744';
+        ctx.font = '600 68px "Noto Serif SC", Georgia, serif';
+        ctx.fillText('「', 78, 146);
+
+        // 4. Quote Body Text
+        ctx.fillStyle = '#262521';
+        ctx.font = '400 36px "Noto Serif SC", "Songti SC", Georgia, serif';
+        let y = 212;
+        for (const l of bodyLines) {
+          ctx.fillText(l, 90, y);
+          y += 62;
+        }
+
+        // 5. Divider Hairline + Essay Attribution + QR Code
+        const footerTop = H - 208;
+        ctx.strokeStyle = 'rgba(38, 37, 33, 0.1)';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(90, footerTop);
+        ctx.lineTo(W - 90, footerTop);
+        ctx.stroke();
+
+        ctx.fillStyle = '#262521';
+        ctx.font = '500 25px "Noto Serif SC", "Songti SC", Georgia, serif';
+        let ty = footerTop + 56;
+        for (const tl of titleLines) {
+          ctx.fillText(tl, 90, ty);
+          ty += 38;
+        }
+
+        ctx.fillStyle = '#85827a';
+        ctx.font = '400 21px "Outfit", -apple-system, sans-serif';
+        ctx.fillText(`${postAuthor} · ${postBrand}   |   ${postDate}`, 94, ty + 18);
+
+        const qrImg = await loadQrImage();
+        if (qrImg) {
+          ctx.drawImage(qrImg, W - 216, footerTop + 22, 126, 126);
+        }
+      }
+
+      async function openQuoteModalWith(text: string) {
+        quotePill?.classList.add('hidden');
+        quotePill?.classList.remove('inline-flex');
+        const initial = (text || postSummary || article?.textContent?.slice(0, 96) || '').trim().slice(0, 220);
+        if (quoteEditor) quoteEditor.value = initial;
+        quoteModal?.classList.remove('hidden');
+        quoteModal?.classList.add('flex');
+        await drawQuoteCard(initial);
+      }
+
+      openQuoteBtn?.addEventListener('click', () => openQuoteModalWith(selectedSnippet), { signal });
+      closeQuoteBtn?.addEventListener(
+        'click',
+        () => {
+          quoteModal?.classList.add('hidden');
+          quoteModal?.classList.remove('flex');
+        },
+        { signal }
+      );
+      quoteModal?.addEventListener(
+        'click',
+        (e) => {
+          if (e.target === quoteModal) {
+            quoteModal.classList.add('hidden');
+            quoteModal.classList.remove('flex');
+          }
+        },
+        { signal }
+      );
+      quoteEditor?.addEventListener('input', () => drawQuoteCard(quoteEditor.value), { signal });
+
+      copyQuoteBtn?.addEventListener(
+        'click',
+        async () => {
+          const txt = `${quoteEditor?.value || ''}\n—— ${postAuthor}《${postTitle}》 ${window.location.href}`;
+          try {
+            await navigator.clipboard.writeText(txt);
+            copyQuoteBtn.textContent = '已复制 ✓';
+            setTimeout(() => {
+              copyQuoteBtn.textContent = '复制文字';
+            }, 1400);
+          } catch {
+            // ignore
+          }
+        },
+        { signal }
+      );
+
+      downloadPngBtn?.addEventListener(
+        'click',
+        () => {
+          if (!quoteCanvas) return;
+          const a = document.createElement('a');
+          a.href = quoteCanvas.toDataURL('image/png');
+          a.download = `lumen-quote-${Date.now()}.png`;
+          a.click();
+        },
+        { signal }
+      );
+
+      document.addEventListener(
+        'selectionchange',
+        () => {
+          if (!quotePill || !article) return;
+          const sel = window.getSelection();
+          const txt = sel?.toString().trim() || '';
+          if (txt.length >= 6 && txt.length <= 220 && sel && sel.rangeCount > 0 && article.contains(sel.anchorNode)) {
+            selectedSnippet = txt;
+            const rect = sel.getRangeAt(0).getBoundingClientRect();
+            quotePill.style.left = `${Math.min(window.innerWidth - 90, Math.max(90, rect.left + rect.width / 2))}px`;
+            quotePill.style.top = `${Math.max(16, rect.top - 44)}px`;
+            quotePill.classList.remove('hidden');
+            quotePill.classList.add('inline-flex');
+          } else {
+            quotePill.classList.add('hidden');
+            quotePill.classList.remove('inline-flex');
+          }
+        },
+        { signal }
+      );
+
+      quotePill?.addEventListener(
+        'mousedown',
+        (e) => {
+          e.preventDefault();
+          openQuoteModalWith(selectedSnippet);
+        },
+        { signal }
+      );
     }
 
     document.addEventListener('astro:before-swap', () => {

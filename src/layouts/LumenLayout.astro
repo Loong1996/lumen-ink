@@ -466,13 +466,14 @@ const mobileMainNav = [
       </div>
     </footer>
 
-    <!-- Instant Search Modal (Cmd+K) -->
+    <!-- Instant Search + AI Knowledge Base Q&A Modal (Cmd+K) -->
     <div
       id="search-modal"
-      class="fixed inset-0 z-50 hidden items-start justify-center bg-black/30 px-4 pt-[13vh] backdrop-blur-md"
+      data-ai-enabled={settings.enable_ai_assistant !== '0' ? '1' : '0'}
+      class="fixed inset-0 z-50 hidden items-start justify-center bg-black/30 px-4 pt-[11vh] backdrop-blur-md"
     >
-      <div class="w-full max-w-lg overflow-hidden rounded-xl bg-surface/95 shadow-2xl ring-1 ring-border backdrop-blur-2xl">
-        <div class="flex items-center gap-3 border-b border-border px-4 py-3">
+      <div class="w-full max-w-xl overflow-hidden rounded-2xl bg-surface/95 shadow-2xl ring-1 ring-border backdrop-blur-2xl">
+        <div class="flex items-center gap-2.5 border-b border-border px-4 py-3">
           <svg class="shrink-0 text-neutral-6" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
             <circle cx="11" cy="11" r="7"></circle>
             <path d="m20 20-3.5-3.5"></path>
@@ -480,21 +481,53 @@ const mobileMainNav = [
           <input
             id="search-input"
             type="text"
-            placeholder="检索文稿、手记或造物实验..."
-            class="w-full bg-transparent text-copy-15 text-neutral-10 outline-none placeholder:text-neutral-6"
+            placeholder={
+              settings.enable_ai_assistant !== '0'
+                ? '检索文稿手记，或输入问题按 ✦ 问站内知识库...'
+                : '检索文稿、手记或造物实验...'
+            }
+            class="min-w-0 flex-1 bg-transparent text-copy-15 text-neutral-10 outline-none placeholder:text-neutral-6"
           />
+          {settings.enable_ai_assistant !== '0' && (
+            <button
+              type="button"
+              id="ask-ai-btn"
+              class="shrink-0 rounded-full bg-accent/14 px-2.5 py-1 font-serif text-caption-10 font-medium text-accent ring-1 ring-accent/30 transition-colors hover:bg-accent hover:text-white"
+            >
+              ✦ 问知识库
+            </button>
+          )}
           <button
             type="button"
             id="close-search-btn"
-            class="rounded px-1.5 py-0.5 font-mono text-caption-10 text-neutral-6 ring-1 ring-border hover:bg-neutral-2"
+            class="shrink-0 rounded px-1.5 py-0.5 font-mono text-caption-10 text-neutral-6 ring-1 ring-border hover:bg-neutral-2"
           >
             ESC
           </button>
         </div>
-        <div id="search-results" class="max-h-[55vh] overflow-y-auto p-2 text-copy-13 text-neutral-7">
-          <p class="px-3 py-6 text-center font-serif text-label-12 text-neutral-6">输入字词，寻访纸间旧墨</p>
+
+        <div id="ai-answer-box" class="hidden border-b border-border bg-neutral-2/45 px-4 py-3.5 text-copy-13 text-neutral-9"></div>
+
+        <div id="search-results" class="max-h-[52vh] overflow-y-auto p-2 text-copy-13 text-neutral-7">
+          <p class="px-3 py-6 text-center font-serif text-label-12 text-neutral-6">
+            输入字词寻访旧墨，或点击右上角「✦ 问知识库」基于全站内容作答
+          </p>
         </div>
       </div>
+    </div>
+
+    <!-- Global Prose Image Lightbox Overlay -->
+    <div
+      id="lumen-lightbox"
+      class="fixed inset-0 z-[60] hidden cursor-zoom-out flex-col items-center justify-center bg-black/80 p-5 backdrop-blur-md"
+    >
+      <img
+        id="lumen-lightbox-img"
+        src=""
+        alt=""
+        class="max-h-[84vh] max-w-[92vw] rounded-xl object-contain shadow-2xl transition-transform duration-200"
+      />
+      <p id="lumen-lightbox-caption" class="mt-3 max-w-xl text-center font-serif text-copy-13 text-white/85 empty:hidden"></p>
     </div>
 
     <script>
@@ -583,13 +616,43 @@ const mobileMainNav = [
         mobBrand?.addEventListener('click', toggleMobile, { signal });
         scrim?.addEventListener('click', () => setMobileOpen(false), { signal });
 
-        // Search modal logic (Pure DOM creation — zero innerHTML XSS surface)
+        // Search + AI Knowledge Base modal logic (Pure DOM creation — zero innerHTML XSS surface)
         const modal = document.getElementById('search-modal');
         const openBtn = document.getElementById('open-search-btn');
         const mobSearchBtn = document.getElementById('mob-search-btn');
         const closeBtn = document.getElementById('close-search-btn');
+        const askAiBtn = document.getElementById('ask-ai-btn');
+        const aiBox = document.getElementById('ai-answer-box');
         const input = document.getElementById('search-input') as HTMLInputElement | null;
         const resultsBox = document.getElementById('search-results');
+
+        // Global Prose Image Lightbox
+        const lightbox = document.getElementById('lumen-lightbox');
+        const lightboxImg = document.getElementById('lumen-lightbox-img') as HTMLImageElement | null;
+        const lightboxCap = document.getElementById('lumen-lightbox-caption');
+
+        const closeLightbox = () => {
+          if (!lightbox) return;
+          lightbox.classList.add('hidden');
+          lightbox.classList.remove('flex');
+        };
+
+        document.querySelectorAll<HTMLImageElement>('.lumen-prose img').forEach((img) => {
+          img.addEventListener(
+            'click',
+            () => {
+              if (!lightbox || !lightboxImg) return;
+              lightboxImg.src = img.currentSrc || img.src;
+              lightboxImg.alt = img.alt || '';
+              const figCap = img.closest('figure')?.querySelector('figcaption')?.textContent?.trim();
+              if (lightboxCap) lightboxCap.textContent = figCap || img.alt || '';
+              lightbox.classList.remove('hidden');
+              lightbox.classList.add('flex');
+            },
+            { signal }
+          );
+        });
+        lightbox?.addEventListener('click', closeLightbox, { signal });
 
         const openModal = () => {
           setMobileOpen(false);
@@ -613,6 +676,80 @@ const mobileMainNav = [
           { signal }
         );
 
+        async function runAiSiteQuestion() {
+          const q = input?.value.trim() || '';
+          if (!q || !aiBox) {
+            input?.focus();
+            return;
+          }
+          aiBox.classList.remove('hidden');
+          const loadingP = document.createElement('p');
+          loadingP.className = 'font-serif text-label-12 text-accent';
+          loadingP.textContent = '✦ 正在翻阅站内旧墨与实验笔记...';
+          aiBox.replaceChildren(loadingP);
+
+          try {
+            const res = await fetch('/api/ai', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ mode: 'ask_site', question: q }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              loadingP.textContent = data.error || '暂时无法回答该问题';
+              return;
+            }
+
+            const wrap = document.createElement('div');
+            wrap.className = 'space-y-2';
+
+            const badge = document.createElement('div');
+            badge.className = 'font-mono text-[10px] tracking-wider text-accent';
+            badge.textContent = '✦ LUMEN INK KNOWLEDGE ANSWER';
+
+            const ans = document.createElement('p');
+            ans.className = 'whitespace-pre-line font-serif text-copy-13 leading-relaxed text-neutral-9';
+            ans.textContent = String(data.answer || '');
+
+            wrap.append(badge, ans);
+
+            if (Array.isArray(data.sources) && data.sources.length > 0) {
+              const srcRow = document.createElement('div');
+              srcRow.className = 'flex flex-wrap items-center gap-1.5 pt-1';
+              const lbl = document.createElement('span');
+              lbl.className = 'font-mono text-[10px] text-neutral-5';
+              lbl.textContent = '参考出处：';
+              srcRow.appendChild(lbl);
+              for (const s of data.sources as { title: string; url: string }[]) {
+                if (!s.url || !s.url.startsWith('/') || s.url.startsWith('//')) continue;
+                const a = document.createElement('a');
+                a.href = s.url;
+                a.className =
+                  'rounded-full bg-paper px-2.5 py-0.5 font-serif text-[11px] text-neutral-8 ring-1 ring-border hover:text-accent';
+                a.textContent = `《${s.title}》`;
+                srcRow.appendChild(a);
+              }
+              wrap.appendChild(srcRow);
+            }
+
+            aiBox.replaceChildren(wrap);
+          } catch {
+            loadingP.textContent = '网络请求异常，请稍后再试';
+          }
+        }
+
+        askAiBtn?.addEventListener('click', runAiSiteQuestion, { signal });
+        input?.addEventListener(
+          'keydown',
+          (e) => {
+            if (e.key === 'Enter' && modal?.dataset.aiEnabled === '1') {
+              e.preventDefault();
+              runAiSiteQuestion();
+            }
+          },
+          { signal }
+        );
+
         let timer: ReturnType<typeof setTimeout>;
         input?.addEventListener(
           'input',
@@ -620,7 +757,14 @@ const mobileMainNav = [
             clearTimeout(timer);
             const q = input.value.trim();
             if (!q) {
-              if (resultsBox) renderSearchMessage(resultsBox, '输入字词，寻访纸间旧墨', true);
+              aiBox?.classList.add('hidden');
+              if (resultsBox) {
+                renderSearchMessage(
+                  resultsBox,
+                  '输入字词寻访旧墨，或点击右上角「✦ 问知识库」基于全站内容作答',
+                  true
+                );
+              }
               return;
             }
             timer = setTimeout(async () => {
@@ -629,7 +773,7 @@ const mobileMainNav = [
                 const data = await res.json();
                 if (!resultsBox) return;
                 if (!data.items?.length) {
-                  renderSearchMessage(resultsBox, '未找到匹配内容');
+                  renderSearchMessage(resultsBox, '未找到标题字词直接匹配的内容，可点击右上角「✦ 问知识库」语义检索');
                   return;
                 }
 
@@ -681,6 +825,7 @@ const mobileMainNav = [
                 closeModal();
               }
             } else if (e.key === 'Escape') {
+              closeLightbox();
               setMobileOpen(false);
               if (modal && !modal.classList.contains('hidden')) {
                 closeModal();

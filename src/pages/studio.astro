@@ -2,6 +2,7 @@
 import LumenLayout from '../layouts/LumenLayout.astro';
 import {
   db,
+  DEFAULT_AVATAR,
   getSettings,
   getSiteStats,
   hasBootstrapPasswordFile,
@@ -155,10 +156,42 @@ const accentPresets = [
   { name: '缥蓝', hex: '#3d6896' },
   { name: '朽叶金', hex: '#a87a3d' },
 ];
+
+const sidebarGroups = [
+  {
+    group: '内容创作',
+    items: [
+      { id: 'tab-post', icon: '✍️', label: '发布 / 编辑文稿', badge: String(posts.length), alert: false },
+      { id: 'tab-note', icon: '💭', label: '手记与思考', badge: String(notes.length), alert: false },
+      { id: 'tab-curation', icon: '📚', label: '书影音与好物', badge: String(curations.length), alert: false },
+      { id: 'tab-project', icon: '🧪', label: '造物实验室', badge: String(projects.length), alert: false },
+    ],
+  },
+  {
+    group: '互动与足迹',
+    items: [
+      {
+        id: 'tab-friend',
+        icon: '🤝',
+        label: '邻里友链',
+        badge: pendingFriendsCount > 0 ? `${pendingFriendsCount} 待审` : String(friends.length),
+        alert: pendingFriendsCount > 0,
+      },
+      { id: 'tab-timeline', icon: '💬', label: '回响回复与时光', badge: String(comments.length), alert: false },
+      { id: 'tab-visitors', icon: '👣', label: '访客 IP 与足迹', badge: String(visitorProfiles.length), alert: false },
+    ],
+  },
+  {
+    group: '系统配置',
+    items: [
+      { id: 'tab-profile', icon: '🖼️', label: '头像、备案与安全', badge: '', alert: false },
+    ],
+  },
+];
 ---
 
 <LumenLayout title="在线创作台" activeNav="studio">
-  <div class="mx-auto max-w-5xl px-6 pt-10 lg:px-10">
+  <div class="mx-auto max-w-6xl px-5 pt-8 lg:px-8">
     {!isAuthed ? (
       <div class="mx-auto mt-12 max-w-md rounded-2xl bg-neutral-2/70 p-7 ring-1 ring-border">
         <p class="font-mono text-caption-10 uppercase tracking-[1.5px] text-accent">LUMEN INK STUDIO</p>
@@ -194,82 +227,140 @@ const accentPresets = [
         </form>
       </div>
     ) : (
-      <div>
-        <header class="mb-6 flex flex-wrap items-center justify-between gap-4 border-b border-border pb-5">
-          <div>
-            <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">DYNAMIC WEB CMS &amp; ANALYTICS</p>
-            <h1 class="mt-1 font-serif text-title-28 font-medium text-neutral-10">Lumen Ink · 微明笔墨创作台</h1>
+      <div class="grid grid-cols-1 gap-6 md:grid-cols-[216px_minmax(0,1fr)] md:items-start lg:gap-7 lg:grid-cols-[232px_minmax(0,1fr)]">
+        <!-- Left Vertical Sidebar Navigation -->
+        <aside class="rounded-2xl bg-neutral-2/60 p-3.5 ring-1 ring-border md:sticky md:top-20">
+          <!-- Owner Identity + Quick Change Avatar Trigger -->
+          <div class="mb-3 flex items-center gap-3 rounded-xl bg-paper/80 p-2.5 ring-1 ring-border">
+            <button
+              type="button"
+              id="sidebar-avatar-shortcut"
+              title="点击前往更换站点头像"
+              class="group relative shrink-0"
+            >
+              <span class="lumen-squircle relative inline-flex size-10 overflow-hidden bg-neutral-2 ring-1 ring-border">
+                <img
+                  id="sidebar-avatar-img"
+                  src={settings.avatar_url}
+                  alt={settings.owner_name}
+                  class="block size-full object-cover transition-transform duration-200 group-hover:scale-105"
+                />
+              </span>
+            </button>
+            <div class="min-w-0 flex-1">
+              <div class="truncate font-serif text-copy-14 font-medium text-neutral-10">{settings.owner_name}</div>
+              <button
+                type="button"
+                id="sidebar-avatar-text-btn"
+                class="text-caption-10 text-accent hover:underline"
+              >
+                设置头像与资料 ›
+              </button>
+            </div>
           </div>
-          <div class="flex items-center gap-3">
-            <span id="studio-toast" class="text-label-12 text-success"></span>
+
+          <!-- Grouped Vertical Menu Items -->
+          <nav aria-label="创作台功能分类" class="space-y-3.5">
+            {sidebarGroups.map((grp, gIdx) => (
+              <div>
+                <div class="mb-1 px-2.5 font-mono text-caption-10 tracking-wider text-neutral-5">
+                  {grp.group}
+                </div>
+                <div class="flex flex-col gap-1">
+                  {grp.items.map((item, iIdx) => {
+                    const isDefaultActive = gIdx === 0 && iIdx === 0;
+                    return (
+                      <button
+                        type="button"
+                        data-tab-target={item.id}
+                        class:list={[
+                          'studio-tab-btn flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-copy-13 transition-colors',
+                          isDefaultActive
+                            ? 'bg-accent font-medium text-white shadow-xs'
+                            : 'text-neutral-8 hover:bg-paper/80 hover:text-neutral-10',
+                        ]}
+                      >
+                        <span class="flex min-w-0 items-center gap-2">
+                          <span class="shrink-0 text-[14px]">{item.icon}</span>
+                          <span class="truncate">{item.label}</span>
+                        </span>
+                        {item.badge && (
+                          <span
+                            class:list={[
+                              'studio-tab-badge ml-1.5 shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none',
+                              isDefaultActive
+                                ? 'bg-white/20 text-white'
+                                : item.alert
+                                  ? 'bg-accent/15 font-medium text-accent'
+                                  : 'bg-paper text-neutral-6 ring-1 ring-border',
+                            ]}
+                          >
+                            {item.badge}
+                          </span>
+                        )}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ))}
+          </nav>
+
+          <!-- Bottom Actions -->
+          <div class="mt-4 space-y-1.5 border-t border-border pt-3">
             <a
               href="/"
-              class="rounded-md bg-neutral-2 px-3 py-1.5 text-label-12 text-neutral-9 ring-1 ring-border hover:bg-neutral-3"
+              class="flex w-full items-center justify-between rounded-lg bg-paper/80 px-3 py-2 text-label-12 text-neutral-8 ring-1 ring-border transition-colors hover:bg-paper hover:text-neutral-10"
             >
-              查看前台首页 ↗
+              <span>查看前台首页</span>
+              <span>↗</span>
             </a>
             <button
               type="button"
               id="studio-logout-btn"
-              class="rounded-md px-3 py-1.5 text-label-12 text-neutral-7 ring-1 ring-border hover:bg-neutral-2 hover:text-error"
+              class="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-label-12 text-neutral-6 transition-colors hover:bg-paper/70 hover:text-error"
             >
-              退出
+              <span>退出创作台</span>
+              <span>⎋</span>
             </button>
           </div>
-        </header>
+        </aside>
 
-        <!-- Real-Time Analytics Overview Strip -->
-        <div class="mb-7 grid grid-cols-2 gap-3 sm:grid-cols-5">
-          {[
-            { label: '独立访客 (UV)', val: `${stats.uniqueVisitors} 人` },
-            { label: '总计阅览 (PV)', val: `${stats.totalViews} 次` },
-            { label: '今日来访', val: `${stats.todayVisitors} 人` },
-            { label: '当前在线', val: `${stats.onlineNow} 人` },
-            { label: '全站回响', val: `${comments.length} 条` },
-          ].map((item) => (
-            <div class="rounded-xl bg-neutral-2/55 px-4 py-3 ring-1 ring-border">
-              <div class="text-caption-10 text-neutral-6">{item.label}</div>
-              <div class="mt-0.5 font-mono text-copy-16 font-medium text-neutral-10">{item.val}</div>
+        <!-- Right Main Workspace Column -->
+        <div class="min-w-0 space-y-6">
+          <header class="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
+            <div>
+              <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">DYNAMIC WEB CMS &amp; ANALYTICS</p>
+              <h1 class="mt-0.5 font-serif text-title-24 font-medium text-neutral-10">Lumen Ink · 微明笔墨创作台</h1>
             </div>
-          ))}
-        </div>
+            <span id="studio-toast" class="rounded-full bg-success/10 px-3 py-1 text-label-12 font-medium text-success empty:hidden"></span>
+          </header>
 
-        <!-- Studio Tabs -->
-        <div class="mb-8 flex flex-wrap gap-2">
-          {[
-            { id: 'tab-post', label: '✍️ 发布 / 编辑文稿' },
-            { id: 'tab-note', label: '💭 发手记与思考' },
-            { id: 'tab-curation', label: '📚 书影音与好物' },
-            { id: 'tab-friend', label: `🤝 邻里友链${pendingFriendsCount > 0 ? ` (${pendingFriendsCount}待审)` : ''}` },
-            { id: 'tab-project', label: '🧪 造物实验室' },
-            { id: 'tab-visitors', label: `👣 访客 IP 与足迹 (${visitorProfiles.length})` },
-            { id: 'tab-timeline', label: '💬 回响回复与时光轴' },
-            { id: 'tab-profile', label: '🟢 状态、备案与安全设置' },
-          ].map((t, idx) => (
-            <button
-              type="button"
-              data-tab-target={t.id}
-              class:list={[
-                'studio-tab-btn rounded-md px-3 py-1.5 text-copy-13 transition-colors',
-                idx === 0
-                  ? 'bg-accent font-medium text-white'
-                  : 'bg-neutral-2 text-neutral-7 ring-1 ring-border hover:text-neutral-10',
-              ]}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
+          <!-- Real-Time Analytics Overview Strip -->
+          <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
+            {[
+              { label: '独立访客 (UV)', val: `${stats.uniqueVisitors} 人` },
+              { label: '总计阅览 (PV)', val: `${stats.totalViews} 次` },
+              { label: '今日来访', val: `${stats.todayVisitors} 人` },
+              { label: '当前在线', val: `${stats.onlineNow} 人` },
+              { label: '全站回响', val: `${comments.length} 条` },
+            ].map((item) => (
+              <div class="rounded-xl bg-neutral-2/55 px-3.5 py-2.5 ring-1 ring-border">
+                <div class="text-caption-10 text-neutral-6">{item.label}</div>
+                <div class="mt-0.5 font-mono text-copy-15 font-medium text-neutral-10">{item.val}</div>
+              </div>
+            ))}
+          </div>
 
-        <!-- Shared Hidden Image File Picker -->
-        <input
-          type="file"
-          id="hidden-img-picker"
-          accept="image/png,image/jpeg,image/webp,image/gif"
-          class="hidden"
-        />
+          <!-- Shared Hidden Image File Picker -->
+          <input
+            type="file"
+            id="hidden-img-picker"
+            accept="image/png,image/jpeg,image/webp,image/gif"
+            class="hidden"
+          />
 
-        <!-- TAB 1: Write / Edit Posts (With Paste & Upload Image Support!) -->
+          <!-- TAB 1: Write / Edit Posts (With Paste & Upload Image Support!) -->
         <section id="tab-post" class="studio-panel grid grid-cols-1 gap-8 lg:grid-cols-[1.55fr_1fr]">
           <form id="post-editor-form" class="space-y-4 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
             <div class="flex items-center justify-between">
@@ -942,12 +1033,82 @@ const accentPresets = [
           </div>
         </section>
 
-        <!-- TAB 7: Live Status, Beian & Security -->
+        <!-- TAB 7: Avatar, Live Status, Beian & Security -->
         <section id="tab-profile" class="studio-panel hidden">
           <form id="settings-editor-form" class="space-y-6 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
             <div class="border-b border-border pb-4">
-              <h2 class="font-serif text-title-20 font-medium text-neutral-10">实时状态 · 首屏文案 · 网站底部备案配置</h2>
-              <p class="mt-1 text-label-12 text-neutral-7">保存后全站顶栏、首屏封面、社交图标、页脚备案号与「关于」页面立即生效。</p>
+              <h2 class="font-serif text-title-20 font-medium text-neutral-10">站点头像 · 首屏文案 · 网站底部备案配置</h2>
+              <p class="mt-1 text-label-12 text-neutral-7">保存后全站顶栏左上角图标、首屏大头像、社交图标、页脚备案号与「关于」页面立即同步生效。</p>
+            </div>
+
+            <!-- Dedicated Visual Avatar Upload & Dual-Preview Studio Card -->
+            <div id="avatar-studio-card" class="rounded-xl bg-paper p-5 ring-1 ring-border">
+              <div class="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+                <div class="flex items-center gap-4 sm:gap-5">
+                  <div class="flex shrink-0 flex-col items-center gap-1.5">
+                    <div class="size-16 overflow-hidden rounded-full bg-neutral-2 ring-1 ring-border">
+                      <img
+                        id="avatar-preview-circle"
+                        src={settings.avatar_url}
+                        alt="首屏圆头像预览"
+                        class="block size-full object-cover"
+                      />
+                    </div>
+                    <span class="whitespace-nowrap font-mono text-[10px] text-neutral-5">首屏圆框</span>
+                  </div>
+
+                  <div class="flex shrink-0 flex-col items-center gap-1.5">
+                    <div class="lumen-squircle size-11 overflow-hidden bg-neutral-2 ring-1 ring-border">
+                      <img
+                        id="avatar-preview-squircle"
+                        src={settings.avatar_url}
+                        alt="左上角方框预览"
+                        class="block size-full object-cover"
+                      />
+                    </div>
+                    <span class="whitespace-nowrap font-mono text-[10px] text-neutral-5">顶栏方框</span>
+                  </div>
+
+                  <div class="min-w-0">
+                    <h3 class="font-serif text-copy-15 font-medium text-neutral-10">个人头像与顶栏图标</h3>
+                    <p class="mt-0.5 text-label-12 leading-relaxed text-neutral-6">
+                      支持 PNG / JPG / WebP / GIF（≤10MB），自动居中裁剪铺满圆角方框与首屏圆形封面。
+                    </p>
+                  </div>
+                </div>
+
+                <div class="flex shrink-0 flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    id="upload-avatar-main-btn"
+                    class="rounded-lg bg-accent px-4 py-2 text-copy-13 font-medium text-white transition-opacity hover:opacity-90"
+                  >
+                    📷 上传新头像
+                  </button>
+                  <button
+                    type="button"
+                    id="reset-default-avatar-btn"
+                    data-default-avatar={DEFAULT_AVATAR}
+                    class="rounded-lg bg-neutral-2 px-3 py-2 text-label-12 text-neutral-8 ring-1 ring-border transition-colors hover:bg-neutral-3"
+                  >
+                    恢复默认头像
+                  </button>
+                </div>
+              </div>
+
+              <div class="mt-4 border-t border-border pt-3">
+                <label class="mb-1 block text-label-12 text-neutral-6">
+                  自定义头像链接（选填，支持 <code>https://...</code> 或本站 <code>/uploads/...</code>）
+                </label>
+                <input type="hidden" name="avatar_url" id="avatar-url-hidden" value={settings.avatar_url} />
+                <input
+                  type="text"
+                  id="avatar-url-input"
+                  value={settings.avatar_url.startsWith('data:image/svg+xml') ? '' : settings.avatar_url}
+                  placeholder="当前使用内置默认山水头像；可点击上方按钮上传，或在此粘贴外部图片 URL"
+                  class="w-full rounded-md bg-neutral-2/50 px-3 py-2 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none focus:ring-accent"
+                />
+              </div>
             </div>
 
             <div class="grid grid-cols-1 gap-4 rounded-lg bg-paper p-4 ring-1 ring-border sm:grid-cols-[110px_1fr]">
@@ -1075,26 +1236,7 @@ const accentPresets = [
               </div>
             </div>
 
-            <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
-              <div>
-                <div class="mb-1 flex items-center justify-between">
-                  <label class="text-label-12 text-neutral-7">头像图片 URL</label>
-                  <button
-                    type="button"
-                    data-upload-into="avatar-url-input"
-                    class="upload-field-btn text-caption-10 text-accent hover:underline"
-                  >
-                    📷 上传头像
-                  </button>
-                </div>
-                <input
-                  type="text"
-                  name="avatar_url"
-                  id="avatar-url-input"
-                  value={settings.avatar_url}
-                  class="w-full rounded-md bg-paper px-3 py-2 font-mono text-label-12 text-neutral-10 ring-1 ring-border outline-none"
-                />
-              </div>
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
                 <label class="mb-1 block text-label-12 text-neutral-7">GitHub 链接</label>
                 <input
@@ -1350,6 +1492,7 @@ const accentPresets = [
             </div>
           </div>
         </section>
+        </div>
       </div>
     )}
   </div>
@@ -1391,30 +1534,67 @@ const accentPresets = [
         window.location.reload();
       });
 
-      // Tabs switching
+      // Sidebar Tabs switching + session persistence
       const tabBtns = document.querySelectorAll('.studio-tab-btn');
       const panels = document.querySelectorAll('.studio-panel');
+
+      function activateTab(targetId: string) {
+        if (!targetId || !document.getElementById(targetId)) return;
+        try {
+          sessionStorage.setItem('lumen-studio-tab', targetId);
+        } catch {
+          // ignore
+        }
+
+        tabBtns.forEach((b) => {
+          const isMatch = b.getAttribute('data-tab-target') === targetId;
+          const badge = b.querySelector('.studio-tab-badge');
+          if (isMatch) {
+            b.classList.add('bg-accent', 'font-medium', 'text-white', 'shadow-xs');
+            b.classList.remove('text-neutral-8', 'hover:bg-paper/80', 'hover:text-neutral-10');
+            badge?.classList.add('bg-white/20', 'text-white');
+            badge?.classList.remove('bg-paper', 'text-neutral-6', 'ring-1', 'ring-border', 'bg-accent/15', 'text-accent');
+          } else {
+            b.classList.remove('bg-accent', 'font-medium', 'text-white', 'shadow-xs');
+            b.classList.add('text-neutral-8', 'hover:bg-paper/80', 'hover:text-neutral-10');
+            badge?.classList.remove('bg-white/20', 'text-white');
+            badge?.classList.add('bg-paper', 'text-neutral-6', 'ring-1', 'ring-border');
+          }
+        });
+
+        panels.forEach((p) => {
+          if (p.id === targetId) {
+            p.classList.remove('hidden');
+            if (p.id !== 'tab-profile' && p.id !== 'tab-visitors') p.classList.add('grid');
+          } else {
+            p.classList.add('hidden');
+            p.classList.remove('grid');
+          }
+        });
+      }
+
       tabBtns.forEach((btn) => {
         btn.addEventListener('click', () => {
-          const targetId = btn.getAttribute('data-tab-target');
-          tabBtns.forEach((b) => {
-            b.classList.remove('bg-accent', 'font-medium', 'text-white');
-            b.classList.add('bg-neutral-2', 'text-neutral-7', 'ring-1', 'ring-border');
-          });
-          btn.classList.add('bg-accent', 'font-medium', 'text-white');
-          btn.classList.remove('bg-neutral-2', 'text-neutral-7', 'ring-1', 'ring-border');
-
-          panels.forEach((p) => {
-            if (p.id === targetId) {
-              p.classList.remove('hidden');
-              if (p.id !== 'tab-profile' && p.id !== 'tab-visitors') p.classList.add('grid');
-            } else {
-              p.classList.add('hidden');
-              p.classList.remove('grid');
-            }
-          });
+          const targetId = btn.getAttribute('data-tab-target') || '';
+          activateTab(targetId);
         });
       });
+
+      try {
+        const savedTab = sessionStorage.getItem('lumen-studio-tab');
+        if (savedTab && document.getElementById(savedTab)) {
+          activateTab(savedTab);
+        }
+      } catch {
+        // ignore
+      }
+
+      const jumpToAvatarCard = () => {
+        activateTab('tab-profile');
+        document.getElementById('avatar-studio-card')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      };
+      document.getElementById('sidebar-avatar-shortcut')?.addEventListener('click', jumpToAvatarCard);
+      document.getElementById('sidebar-avatar-text-btn')?.addEventListener('click', jumpToAvatarCard);
 
       // --- Image Upload Engine (Paste Screenshot + Button Picker) ---
       async function uploadImageFile(file: File): Promise<string | null> {
@@ -1498,6 +1678,65 @@ const accentPresets = [
           };
           hiddenPicker?.click();
         });
+      });
+
+      // Dedicated Avatar Preview + One-Click Upload & Auto-Save
+      const avatarInput = document.getElementById('avatar-url-input') as HTMLInputElement | null;
+      const avatarHidden = document.getElementById('avatar-url-hidden') as HTMLInputElement | null;
+      const resetAvatarBtn = document.getElementById('reset-default-avatar-btn');
+      const defaultAvatarDataUrl = resetAvatarBtn?.getAttribute('data-default-avatar') || '';
+
+      const syncAvatarPreviews = (url: string) => {
+        if (!url) return;
+        for (const id of ['avatar-preview-circle', 'avatar-preview-squircle', 'sidebar-avatar-img']) {
+          const img = document.getElementById(id) as HTMLImageElement | null;
+          if (img) img.src = url;
+        }
+        const navHeaderImg = document.querySelector('#site-header img') as HTMLImageElement | null;
+        if (navHeaderImg) navHeaderImg.src = url;
+      };
+
+      avatarInput?.addEventListener('input', () => {
+        const v = avatarInput.value.trim();
+        if (!v && defaultAvatarDataUrl) {
+          if (avatarHidden) avatarHidden.value = defaultAvatarDataUrl;
+          syncAvatarPreviews(defaultAvatarDataUrl);
+          return;
+        }
+        if (v.startsWith('/') || v.startsWith('http://') || v.startsWith('https://')) {
+          if (avatarHidden) avatarHidden.value = v;
+          syncAvatarPreviews(v);
+        }
+      });
+
+      async function saveAvatarImmediately(newAvatarUrl: string) {
+        if (avatarHidden) avatarHidden.value = newAvatarUrl;
+        if (avatarInput) {
+          avatarInput.value = newAvatarUrl.startsWith('data:image/svg+xml') ? '' : newAvatarUrl;
+        }
+        syncAvatarPreviews(newAvatarUrl);
+        const res = await fetch('/api/studio', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'save_settings', settings: { avatar_url: newAvatarUrl } }),
+        });
+        if (res.ok) {
+          toast('新头像已更新并全站生效 ✓');
+        } else {
+          const d = await res.json();
+          alert(d.error || '头像保存失败');
+        }
+      }
+
+      document.getElementById('upload-avatar-main-btn')?.addEventListener('click', () => {
+        pickerCallback = (url) => {
+          saveAvatarImmediately(url);
+        };
+        hiddenPicker?.click();
+      });
+
+      resetAvatarBtn?.addEventListener('click', () => {
+        if (defaultAvatarDataUrl) saveAvatarImmediately(defaultAvatarDataUrl);
       });
 
       async function postStudio(payload: Record<string, unknown>) {

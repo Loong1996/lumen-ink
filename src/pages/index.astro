@@ -105,13 +105,15 @@ function chineseDateLabel(dateStr: string): string {
 
       <!-- Avatar -->
       <div class="lumen-reveal mb-8">
-        <img
-          src={settings.avatar_url}
-          alt={`${settings.owner_name} 头像`}
-          width="112"
-          height="112"
-          class="size-22 rounded-full object-cover shadow-[inset_0_0_0_1px_rgba(0,0,0,0.06)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.09)] lg:size-28"
-        />
+        <div class="size-22 overflow-hidden rounded-full bg-neutral-2 ring-1 ring-black/[0.06] dark:ring-white/[0.1] lg:size-28">
+          <img
+            src={settings.avatar_url}
+            alt={`${settings.owner_name} 头像`}
+            width="112"
+            height="112"
+            class="block size-full object-cover"
+          />
+        </div>
       </div>
 
       <!-- Outfit / Sans 300 + 560 + Sans Italic + Shimmer Pill + Blinking Cursor -->

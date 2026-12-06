@@ -186,7 +186,7 @@ if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }
 
-const DEFAULT_AVATAR = `data:image/svg+xml;utf8,${encodeURIComponent(
+export const DEFAULT_AVATAR = `data:image/svg+xml;utf8,${encodeURIComponent(
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
     <defs>
       <linearGradient id="sky" x1="0" y1="0" x2="0.8" y2="1">
@@ -203,7 +203,7 @@ const DEFAULT_AVATAR = `data:image/svg+xml;utf8,${encodeURIComponent(
         <stop offset="100%" stop-color="#5c748c" stop-opacity="0.9"/>
       </linearGradient>
     </defs>
-    <rect width="200" height="200" rx="100" fill="url(#sky)"/>
+    <rect width="200" height="200" fill="url(#sky)"/>
     <circle cx="136" cy="64" r="22" fill="#fff8eb" fill-opacity="0.92"/>
     <path d="M-10 155 Q48 98 106 136 T210 124 L210 210 L-10 210 Z" fill="url(#mt1)"/>
     <path d="M-10 172 Q72 118 138 152 T210 144 L210 210 L-10 210 Z" fill="url(#mt2)"/>
@@ -263,7 +263,11 @@ function seedIfEmpty() {
     db.prepare('UPDATE site_settings SET value = ? WHERE key = ?').run('#af5744', 'accent_color');
   }
   const curAvatar = getSettingStmt.get('avatar_url') as { value: string } | undefined;
-  if (curAvatar?.value?.includes('#f0efeb')) {
+  if (
+    curAvatar?.value?.includes('#f0efeb') ||
+    curAvatar?.value?.includes('rx%3D%22100%22') ||
+    curAvatar?.value?.includes('rx="100"')
+  ) {
     db.prepare('UPDATE site_settings SET value = ? WHERE key = ?').run(DEFAULT_AVATAR, 'avatar_url');
   }
 

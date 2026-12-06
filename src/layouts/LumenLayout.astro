@@ -110,13 +110,15 @@ const mobileMainNav = [
         <!-- Left: 30px Squircle Avatar + EB Garamond Logotype + Subtle Hover Presence -->
         <div class="group relative flex min-w-0 items-center gap-3">
           <a href="/" class="flex items-center gap-3 outline-none">
-            <img
-              src={settings.avatar_url}
-              alt={settings.owner_name}
-              width="30"
-              height="30"
-              class="lumen-squircle size-[30px] shrink-0 object-cover ring-2 ring-neutral-3/80 transition-transform duration-200 group-hover:scale-105"
-            />
+            <span class="lumen-squircle relative inline-flex size-[32px] shrink-0 overflow-hidden bg-neutral-2 ring-1 ring-black/[0.08] transition-transform duration-200 group-hover:scale-105 dark:ring-white/[0.12]">
+              <img
+                src={settings.avatar_url}
+                alt={settings.owner_name}
+                width="32"
+                height="32"
+                class="block size-full object-cover"
+              />
+            </span>
             <span
               style="font-family: var(--font-logo-latin);"
               class="text-[19.5px] tracking-[0.02em] text-neutral-9"

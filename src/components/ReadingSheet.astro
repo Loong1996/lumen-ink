@@ -97,7 +97,7 @@ function chineseDateLabel(dateStr: string): string {
   >
     <!-- Sheet Masthead Folio Line -->
     <div class="mb-10 flex flex-wrap items-center justify-between gap-3 border-b border-hair pb-5 font-mono text-[11px] uppercase tracking-[0.18em] text-neutral-6">
-      <span>✿ LUMEN INK · FLOATING FOLIO</span>
+      <span>✿ {settings.brand_title} · FIELD NOTES</span>
       <span>{settings.owner_name.toUpperCase()} · {stats.postCount + stats.noteCount} ENTRIES</span>
     </div>
 
@@ -257,7 +257,7 @@ function chineseDateLabel(dateStr: string): string {
                 </footer>
               </blockquote>
             ) : (
-              <p class="mt-4 font-serif text-copy-13 text-neutral-6">尚无来信，静候佳音。</p>
+              <p class="mt-4 font-serif text-copy-13 text-neutral-6">欢迎写下你最近在做的项目，或分享一个有意思的问题。</p>
             )}
           </div>
         )}
@@ -269,17 +269,17 @@ function chineseDateLabel(dateStr: string): string {
       <div class="mb-7 flex items-end justify-between">
         <div>
           <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
-            CRAFT &amp; EXPERIMENTS
+            OPEN SOURCE
           </p>
           <h3
             style="font-family: var(--font-lumen-serif);"
             class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
           >
-            造物与实验
+            开源项目
           </h3>
         </div>
         <a href="/projects" class="font-serif text-label-12 text-neutral-6 transition-colors hover:text-accent">
-          翻阅全部造物 →
+          查看全部项目 →
         </a>
       </div>
 
@@ -302,12 +302,12 @@ function chineseDateLabel(dateStr: string): string {
                 </div>
                 <h4
                   style="font-family: var(--font-lumen-serif);"
-                  class="mt-2.5 text-title-20 font-normal text-neutral-10 transition-colors group-hover:text-accent"
+                  class="mt-2.5 text-title-20 [overflow-wrap:anywhere] font-normal text-neutral-10 transition-colors group-hover:text-accent"
                 >
                   {isPublicLink(proj.demo_url) ? (
                     <a href={proj.demo_url}>{proj.name}</a>
                   ) : (
-                    proj.name
+                    <a href={`/projects#project-${proj.id}`}>{proj.name}</a>
                   )}
                 </h4>
                 <p class="mt-1 font-serif text-copy-13 text-neutral-8">{proj.tagline}</p>

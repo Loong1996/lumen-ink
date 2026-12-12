@@ -22,7 +22,7 @@ before(async () => {
 });
 after(async () => site?.close());
 
-test('clean production install has no demo records or placeholder contacts', async () => {
+test('explicit empty install has no demo records or placeholder contacts', async () => {
   const home = await (await get('/')).text();
   assert.doesNotMatch(
     home,
@@ -226,5 +226,78 @@ test('demo content is opt-in and does not come back after intentional deletion',
     assert.doesNotMatch(html, /AgentFlow Studio/);
   } finally {
     await demo.close();
+  }
+});
+
+test('personal portfolio uses public contact details, real projects and editable identity', async () => {
+  const personal = await startSite({ profile: true });
+  const getPage = async (route) => (await fetch(personal.origin + route)).text();
+  try {
+    const home = await getPage('/');
+    const about = await getPage('/about');
+    const projects = await getPage('/projects');
+    for (const html of [home, about]) {
+      assert.match(html, /龙小江/);
+      assert.match(html, /游戏开发者 · Agent 工程师 · 创作者/);
+      assert.match(html, /mailto:galletzeynep481@gmail.com/);
+      assert.match(html, /github.com\/Loong1996/);
+      assert.match(html, /src="\/profile\/loong.jpg"/);
+      assert.doesNotMatch(html, /hello@example|dsgfsdafas|AgentFlow Studio|PaperClip Reader|Yohaku/);
+    }
+    const avatar = await fetch(personal.origin + '/profile/loong.jpg');
+    assert.equal(avatar.headers.get('content-type'), 'image/jpeg');
+    assert.equal(avatar.status, 200);
+    for (const repo of [
+      'TimeWheel',
+      'ImmortalWrt-Airoha',
+      'coursera-bilingual',
+      'Leaderboard',
+      'jz-debug-ui',
+      'lumen-ink',
+    ]) {
+      assert.ok(projects.includes('https://github.com/Loong1996/' + repo + '"'), repo);
+    }
+    const rss = await getPage('/rss.xml');
+    assert.match(rss, /timewheel-remainder/);
+    assert.doesNotMatch(rss, /writing-in-whitespace/);
+    assert.match(await getPage('/posts/timewheel-remainder'), /25 毫秒/);
+    const ask = await fetch(personal.origin + '/api/ai', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ mode: 'ask_site', question: '站长是谁？' }),
+    });
+    const { answer } = await ask.json();
+    assert.match(answer, /龙小江/);
+    assert.match(answer, /游戏开发者 · Agent 工程师 · 创作者/);
+    assert.match(answer, /我开发游戏和 AI Agent，也把代码背后的故事写下来。/);
+    const update = (body, session = '') =>
+      fetch(personal.origin + '/api/studio', {
+        method: 'POST',
+        headers: { origin: personal.origin, cookie: session, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+    const session = cookie(await update({ action: 'login', password: personal.password }));
+    const saved = await update(
+      {
+        action: 'save_settings',
+        settings: {
+          owner_name: 'OwnerTest',
+          owner_alias: '测试昵称',
+          brand_title: 'StudioTest',
+          social_email: '',
+        },
+      },
+      session
+    );
+    assert.equal(saved.status, 200);
+    await personal.restart();
+    const changed = await getPage('/');
+    assert.match(changed, /data-brand="StudioTest"/);
+    assert.match(changed, /OwnerTest\./);
+    assert.match(changed, /测试昵称/);
+    assert.doesNotMatch(changed, /mailto:galletzeynep481@gmail.com/);
+    assert.equal((await getPage('/projects')).split('id="project-').length, 7);
+  } finally {
+    await personal.close();
   }
 });

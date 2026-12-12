@@ -499,18 +499,6 @@ nav.lumen-dock-pill a[aria-current="page"] {
   color: #fff;
 }
 
-/* Hero search shortcut */
-.lumen-command-box {
-  background-color: #090b0b;
-  color: #fffaf4;
-  box-shadow: 0 12px 32px rgba(10, 34, 68, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.8);
-}
-html.dark .lumen-command-box {
-  background-color: #141618;
-  color: #f2efe8;
-  border: 1px solid rgba(255, 255, 255, 0.12);
-}
-
 .lumen-pill {
   background: #050506;
   color: #ffffff;

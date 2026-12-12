@@ -1,4 +1,5 @@
 ---
+import { isPublicLink } from '../lib/validation';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import CommentSection from '../components/CommentSection.astro';
 import { getSettings, getSiteStats, recordPageVisit } from '../lib/database';
@@ -12,26 +13,31 @@ const aboutHtml = renderMarkdown(settings.about_markdown);
 
 <SiteLayout title="关于与留言" activeNav="about">
   <div class="mx-auto max-w-[46rem] px-6 pt-12 lg:px-8">
-    <header class="mb-10 flex flex-col items-start justify-between gap-6 border-b border-border pb-8 sm:flex-row sm:items-center">
+    <header class="intro">
+      <img src={settings.avatar_url} alt={settings.owner_name} width="108" height="108" />
       <div>
-        <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">ABOUT &amp; GUESTBOOK</p>
-        <h1 class="mt-1.5 font-serif text-title-28 font-medium text-neutral-10">关于 {settings.owner_name}</h1>
-        <p class="mt-2 text-copy-14 text-neutral-7">
-          当前状态：{settings.status_emoji} {settings.status_text}
-        </p>
+        <p class="text-balance text-label-12 tracking-[0.03em] text-accent">{settings.hero_badge}</p>
+        <h1 class="lumen-display">
+          {settings.owner_name}
+          {settings.owner_alias && <small>{settings.owner_alias}</small>}
+        </h1>
+        {settings.status_text && <p class="text-copy-14 text-neutral-7">{settings.status_emoji} {settings.status_text}</p>}
       </div>
-      <img
-        src={settings.avatar_url}
-        alt={settings.owner_name}
-        width="76"
-        height="76"
-        class="size-19 shrink-0 rounded-full object-cover ring-2 ring-border"
-      />
     </header>
+    <nav aria-label="个人链接" class="contact">
+      {isPublicLink(settings.social_github) && (
+        <a href={settings.social_github} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      )}
+      {isPublicLink(settings.social_email) && (
+        <a href={settings.social_email}>{settings.social_email.replace(/^mailto:/, '')} ↗</a>
+      )}
+      <a href="/projects">看我的项目 →</a>
+    </nav>
+    <div class="lumen-prose" set:html={aboutHtml} />
 
     <!-- Lumen Ink Stat Grid (UV / PV / Online / Writing) -->
     {settings.enable_visitor_stats !== '0' && (
-      <div class="mb-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div class="my-10 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
           { label: '独立访客 (UV)', val: `${stats.uniqueVisitors} 人` },
           { label: '总计阅览 (PV)', val: `${stats.totalViews} 次` },
@@ -46,10 +52,26 @@ const aboutHtml = renderMarkdown(settings.about_markdown);
       </div>
     )}
 
-    <div class="lumen-prose" set:html={aboutHtml} />
-
-    <div id="guestbook">
+    <div id="guestbook" class="scroll-mt-24">
       <CommentSection targetKey="guestbook" heading="访客留言板" />
     </div>
   </div>
 </SiteLayout>
+
+
+<style>
+  .intro { display:flex; align-items:center; gap:clamp(1rem,4vw,2rem); }
+  .intro img { width:clamp(76px,14vw,108px); aspect-ratio:1; object-fit:cover; border-radius:50%; box-shadow:0 2px 7px #42250819; }
+  .intro h1 { display:flex; align-items:baseline; gap:.25em; flex-wrap:wrap; margin:.5rem 0 .75rem; font-size:clamp(2rem,6vw,3.6rem); overflow-wrap:anywhere; font-style:italic; color:var(--n-10); }
+  .intro small { font:400 .46em var(--font-lumen-serif); letter-spacing:.04em; color:var(--n-7); }
+  .contact { display:flex; gap:.7rem 1.5rem; flex-wrap:wrap; margin:1.6rem 0 2.25rem; border-block:1px solid var(--surface-border); padding-block:1rem; }
+  .contact a { font:500 14px var(--font-lumen-serif); color:var(--lumen-accent); overflow-wrap:anywhere; }
+  .contact a:hover { text-decoration:underline; text-underline-offset:4px; }
+  @media(max-width:470px) { .intro {align-items:flex-start} .intro small {font-size:18px;} .intro img {width:66px;} }
+  @media(max-width:360px) {
+    .intro { gap: .75rem; }
+    .intro img { width: 52px; }
+    .intro p { font-size: 12px; }
+    .intro p:first-child { font-size: 11px; letter-spacing: 0; }
+  }
+</style>

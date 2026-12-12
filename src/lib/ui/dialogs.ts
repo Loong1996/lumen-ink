@@ -76,7 +76,7 @@ export function bindDialogs(signal: AbortSignal, setMobileOpen: (open: boolean) 
     aiBox.classList.remove('hidden');
     const loadingP = document.createElement('p');
     loadingP.className = 'font-serif text-label-12 text-accent';
-    loadingP.textContent = '✦ 正在翻阅站内旧墨与实验笔记...';
+    loadingP.textContent = '✦ 正在查找项目和开发笔记…';
     aiBox.replaceChildren(loadingP);
 
     try {
@@ -96,7 +96,7 @@ export function bindDialogs(signal: AbortSignal, setMobileOpen: (open: boolean) 
 
       const badge = document.createElement('div');
       badge.className = 'font-mono text-[10px] tracking-wider text-accent';
-      badge.textContent = '✦ LUMEN INK KNOWLEDGE ANSWER';
+      badge.textContent = '✦ ' + document.body.dataset.brand + ' · 站内问答';
 
       const ans = document.createElement('p');
       ans.className = 'whitespace-pre-line font-serif text-copy-13 leading-relaxed text-neutral-9';

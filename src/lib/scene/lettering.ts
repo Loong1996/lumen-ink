@@ -1,5 +1,13 @@
 import * as THREE from 'three';
 
+// Read the same two lines that paper mode and screen readers get.
+export function sceneHeading(stage: 'sky' | 'pond') {
+  return Array.from(
+    document.querySelectorAll(`#stage-act-${stage} .scene-heading span`),
+    (line) => line.textContent?.trim() || ''
+  );
+}
+
 // Render crisp glyph masks once. The vertex and fragment shaders then move
 // the ink in the same coordinate system as the underlying leaf or water.
 export function createLettering(lines: string[], width: number, height: number, weight = 600) {

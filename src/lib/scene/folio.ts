@@ -3,7 +3,7 @@ import * as THREE from 'three';
 
 // The editable DOM supplies line breaking, caret and rich selection. Its
 // measured glyphs become the texture that travels back into the landscape.
-export function createFolio(ink: THREE.CanvasTexture, titles: string[], signal: AbortSignal) {
+export function createFolio(ink: THREE.CanvasTexture, titles: string[], brand: string, signal: AbortSignal) {
   const dialog = document.querySelector<HTMLDialogElement>('#folio-dialog')!;
   const writing = document.getElementById('folio-writing')!;
   const page = document.getElementById('folio-page')!;
@@ -23,7 +23,7 @@ export function createFolio(ink: THREE.CanvasTexture, titles: string[], signal: 
   function reset() {
     writing.replaceChildren();
     const lines = [
-      'Lumen Ink',
+      brand,
       '近期笔墨  /  RECENT WRITING',
       '',
       ...titles.flatMap((title, i) => [String(i + 1).padStart(2, '0') + '    ' + title, '']),

@@ -25,8 +25,8 @@ const { settings, stats, activeNav } = Astro.props;
         style="font-family: var(--font-lumen-serif);"
         class="mt-3 text-copy-14 tracking-[0.06em] text-white/58"
       >
-        {settings.brand_title} · 留余白以载所思
-        {settings.status_text ? ` · ${settings.status_emoji || '✦'} ${settings.status_text}` : ''}
+        {[settings.owner_alias, settings.hero_badge].filter(Boolean).join(' · ')}
+        {settings.status_text && <span class="mt-2 block text-label-12">{settings.status_emoji || '✦'} {settings.status_text}</span>}
       </p>
     </div>
     <div class="grid grid-cols-2 gap-10 py-12 sm:grid-cols-4 lg:py-8 lg:grid-cols-[1fr_1fr_1fr_1fr_auto] lg:items-start lg:gap-12">
@@ -39,7 +39,7 @@ const { settings, stats, activeNav } = Astro.props;
           <li><a href="/posts" class="transition-colors hover:text-white">文稿 · Essays</a></li>
           <li><a href="/notes" class="transition-colors hover:text-white">手记 · Notes</a></li>
           <li><a href="/curations" class="transition-colors hover:text-white">拾遗 · Curations</a></li>
-          <li><a href="/projects" class="transition-colors hover:text-white">造物 · Projects</a></li>
+          <li><a href="/projects" class="transition-colors hover:text-white">项目 · Projects</a></li>
         </ul>
       </div>
 
@@ -89,7 +89,7 @@ const { settings, stats, activeNav } = Astro.props;
             </li>
           )}
           {isPublicLink(settings.social_email) && (
-            <li><a href={settings.social_email} class="transition-colors hover:text-white">电子书信 ↗</a></li>
+            <li><a href={settings.social_email} class="transition-colors hover:text-white">写封邮件 ↗</a></li>
           )}
           {settings.enable_comments !== '0' && (
             <li><a href="/about#guestbook" class="transition-colors hover:text-white">投递来信 →</a></li>
@@ -101,7 +101,7 @@ const { settings, stats, activeNav } = Astro.props;
       <div class="col-span-2 flex justify-center pt-2 sm:col-span-4 lg:col-span-1 lg:justify-end lg:pt-0">
         <span
           aria-hidden="true"
-          title="Lumen Ink · 四瓣花印"
+          title={settings.brand_title}
           class="inline-block bg-white/92"
           style="width: 44px; height: 46px; -webkit-mask: url('/lettra/ui/flower-stamp.png') 0 0 / 600% 100% no-repeat; mask: url('/lettra/ui/flower-stamp.png') 0 0 / 600% 100% no-repeat;"
         ></span>
@@ -156,7 +156,7 @@ const { settings, stats, activeNav } = Astro.props;
           )}
         </div>
       ) : (
-        <span class="font-mono text-[11px] text-white/40">Crafted with Lumen Ink</span>
+        <span class="font-mono text-[11px] text-white/40">{settings.brand_title} · {settings.hero_quote}</span>
       )}
     </div>
   </div>

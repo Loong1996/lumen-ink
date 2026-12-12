@@ -1,5 +1,6 @@
 import { db } from './connection';
 import { DEFAULT_SETTINGS } from './defaults';
+import { insertPortfolio } from './portfolio';
 import { nowFormatted } from '../time';
 
 function initializeSite() {
@@ -13,7 +14,9 @@ function initializeSite() {
     insert.run(key, key === 'site_launch_date' ? nowFormatted().slice(0, 10) : value);
   }
   insert.run('initialized', '1');
-  if (firstRun && process.env.SEED_DEMO === 'true') insertExamples();
+  if (!firstRun) return;
+  if (process.env.SEED_DEMO === 'true') insertExamples();
+  else if (process.env.SEED_PROFILE !== 'false') insertPortfolio(db, nowFormatted());
 }
 
 function insertExamples() {

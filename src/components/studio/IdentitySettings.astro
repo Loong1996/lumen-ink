@@ -72,7 +72,7 @@ const { settings } = Astro.props;
       type="text"
       id="avatar-url-input"
       value={settings.avatar_url.startsWith('data:image/svg+xml') ? '' : settings.avatar_url}
-      placeholder="当前使用内置默认山水头像；可点击上方按钮上传，或在此粘贴外部图片 URL"
+      placeholder="使用默认头像，也可上传图片或填入图片地址"
       class="w-full rounded-md bg-neutral-2/50 px-3 py-2 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none focus:ring-accent"
     />
   </div>
@@ -80,7 +80,7 @@ const { settings } = Astro.props;
 
 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
   <label class="text-label-12 text-neutral-7">
-    首页问候语
+    首页大标题的问候语
     <input
       type="text"
       name="hero_greeting"

@@ -32,7 +32,7 @@ export function bindNavigation(signal: AbortSignal) {
 
   const finale = document.getElementById('scene-finale');
   const footer = document.getElementById('scene-footer');
-  const returnLink = finale?.querySelector('a');
+  const returnLink = finale?.querySelector<HTMLElement>('.finale-links');
   const sceneCanvas = document.getElementById('lumen-webgl-back');
   const sheets = Array.from(document.querySelectorAll<HTMLElement>('.lumen-floating-sheet'));
   const syncDockTone = () => {

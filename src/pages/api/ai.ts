@@ -178,6 +178,17 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
         return Response.json({ error: '请输入你想了解的问题' }, { status: 400 });
       }
 
+      // Answer identity questions from the public profile even without an LLM.
+      if (/^(?:请问)?(?:你是谁|你是做什么的|站长是谁|作者是谁|介绍一下(?:你自己|站长|作者)|who are you)[。!！?？]*$/i.test(question)) {
+        const name = [settings.owner_name, settings.owner_alias].filter(Boolean).join(' · ');
+        const intro = [settings.hero_verb_1, settings.hero_italic, settings.hero_verb_2]
+          .filter(Boolean).join(' ').replace(/ +([，。！？])/g, '$1');
+        return Response.json({
+          ok: true, provider: 'local-kb',
+          answer: [name, settings.hero_badge, intro].filter(Boolean).join('\n'),
+          sources: [{ title: '关于 ' + settings.owner_name, url: '/about' }, { title: '开源项目', url: '/projects' }],
+        });
+      }
       const posts = db
         .prepare(
           "SELECT slug, title, summary, category, content FROM posts WHERE draft = 0 AND access_password = '' ORDER BY pinned DESC, id DESC LIMIT 12"
@@ -223,7 +234,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
           picks.length > 0
             ? `根据站内公开笔墨记录（作者：${settings.owner_name}，状态：${settings.status_text}）：\n` +
               picks.map((p) => `• 《${p.title}》：${p.summary}`).join('\n') +
-              (projects.length > 0 ? `\n• 近期代表造物：${projects.slice(0, 2).map((pr) => `${pr.name}（${pr.tagline}）`).join('、')}。` : '')
+              (projects.length > 0 ? `\n• 相关项目：${projects.slice(0, 2).map((pr) => `${pr.name}（${pr.tagline}）`).join('、')}。` : '')
             : `站内暂未检索到与「${question}」直接相关的段落。你可以浏览文稿目录或前往留言板直接向 ${settings.owner_name} 提问。`;
 
         return Response.json({
@@ -235,7 +246,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
       }
 
       const kbContext = [
-        `站点主人：${settings.owner_name}（${settings.hero_subtitle}），当前状态：${settings.status_text}`,
+        `站点主人：${settings.owner_name}（${settings.owner_alias}，${settings.hero_badge}，${settings.hero_subtitle}），当前状态：${settings.status_text}`,
         `关于主人：${settings.about_markdown.slice(0, 600)}`,
         '--- 代表文稿 ---',
         ...topPosts.map(
@@ -243,7 +254,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
         ),
         '--- 近期手记 ---',
         ...notes.slice(0, 3).map((n) => `${n.created_at} ${n.title ? `【${n.title}】` : ''}${n.content.slice(0, 180)}`),
-        '--- 造物项目 ---',
+        '--- 开源项目 ---',
         ...projects.map((pr) => `${pr.name} (${pr.status})：${pr.tagline} — ${pr.description}`),
       ].join('\n\n');
 

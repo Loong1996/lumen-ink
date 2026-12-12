@@ -1,4 +1,4 @@
-import { createLettering } from './lettering';
+import { createLettering, sceneHeading } from './lettering';
 import * as THREE from 'three';
 import type { SceneContext } from './context';
 import { POND_DOMAIN, waveCenterX, RIPPLE_RES, type createWaves } from './waves';
@@ -74,7 +74,7 @@ export function createWater(
 
   // 5B. Transparent Cel-Shaded Voronoi Caustics & Live Wave-Ripple Water Surface (z = 0)
   //     (Koi swim at z = -0.85 .. -0.35 BETWEEN bedMesh and waterSurface!)
-  const title = track(createLettering(['Notes from', 'the pond.'], 1024, 408, 450));
+  const title = track(createLettering(sceneHeading('pond'), 1024, 408, 450));
   const titleRect = new THREE.Vector4();
   const titleOpacity = { value: 0 };
   const waterGeom = track(new THREE.PlaneGeometry(440, 440));

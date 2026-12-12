@@ -1,7 +1,7 @@
 ---
 import { isPublicLink } from '../lib/validation';
 import SiteLayout from '../layouts/SiteLayout.astro';
-import { db, recordPageVisit } from '../lib/database';
+import { db, getSettings, recordPageVisit } from '../lib/database';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 
@@ -17,23 +17,27 @@ type ProjectRow = {
   created_at: string;
 }
 
+const settings = getSettings();
 const projects = db
   .prepare('SELECT * FROM projects ORDER BY sort_order ASC, id DESC')
   .all() as ProjectRow[];
 
 const statusLabels: Record<string, { text: string; cls: string }> = {
-  running: { text: '进行中 · RUNNING', cls: 'text-success border-success/30 bg-success/10' },
+  running: { text: '维护中 · ACTIVE', cls: 'text-success border-success/30 bg-success/10' },
   experiment: { text: '公开实验 · LAB', cls: 'text-accent border-accent/30 bg-accent/10' },
-  shipped: { text: '已交付 · SHIPPED', cls: 'text-info border-info/30 bg-info/10' },
+  shipped: { text: '已发布 · RELEASED', cls: 'text-info border-info/30 bg-info/10' },
 };
 ---
 
-<SiteLayout title="项目与公开实验室" activeNav="projects">
+<SiteLayout title="开源项目" description={settings.hero_subtitle} activeNav="projects">
   <div class="mx-auto max-w-5xl px-6 pt-12 lg:px-10">
     <header class="mb-10 border-b border-border pb-7">
-      <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">PROJECTS &amp; PUBLIC LAB</p>
-      <h1 class="mt-1.5 font-serif text-title-28 font-medium text-neutral-10">项目与实验室</h1>
-      <p class="mt-2 text-copy-14 text-neutral-7">长期维护的独立作品、开源工具与正在验证的 AI 原型实验。</p>
+      <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">OPEN SOURCE</p>
+      <h1 class="mt-1.5 font-serif text-title-28 font-medium text-neutral-10">开源项目</h1>
+      <p class="mt-2 text-copy-14 text-neutral-7">{settings.hero_subtitle}
+        {isPublicLink(settings.social_github) && (
+          <a class="ml-2 inline-block font-mono text-label-12 text-accent hover:underline" href={settings.social_github} target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+        )}</p>
     </header>
 
     <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
@@ -51,7 +55,7 @@ const statusLabels: Record<string, { text: string; cls: string }> = {
                 <span class="font-mono text-label-12 text-neutral-6">{p.created_at}</span>
               </div>
 
-              <h2 class="mt-4 font-serif text-title-20 font-medium text-neutral-10">{p.name}</h2>
+              <h2 class="mt-4 font-serif text-title-20 font-medium text-neutral-10 [overflow-wrap:anywhere]">{p.name}</h2>
               <p class="mt-1 text-copy-13 font-medium text-neutral-8">{p.tagline}</p>
               <p class="mt-3 text-copy-14 text-neutral-7">{p.description}</p>
             </div>
@@ -73,7 +77,7 @@ const statusLabels: Record<string, { text: string; cls: string }> = {
                     href={p.demo_url}
                     class="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 font-medium text-white transition-opacity hover:opacity-90"
                   >
-                    <span>访问预览 ↗</span>
+                    <span>{p.demo_url === '/' ? '回到首页' : p.demo_url.endsWith('recovery-guide.html') ? '查看指南 ↗' : '访问预览 ↗'}</span>
                   </a>
                 )}
                 {isPublicLink(p.repo_url) && (

@@ -3,6 +3,7 @@ import { DEFAULT_SETTINGS } from './defaults';
 
 export interface SiteSettings {
   owner_name: string;
+  owner_alias: string;
   brand_title: string;
   hero_greeting: string;
   hero_verb_1: string;

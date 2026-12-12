@@ -90,7 +90,7 @@ export function bindAudio(signal: AbortSignal) {
   // Feedback follows the global audio toggle.
   document
     .querySelectorAll<HTMLElement>(
-      '.lumen-dock-pill a, .lumen-dock-pill button, .lumen-frosted-pill, .lumen-command-box'
+      '.lumen-dock-pill a, .lumen-dock-pill button, .lumen-frosted-pill, .hero-actions .lumen-pill'
     )
     .forEach((el) => {
       el.addEventListener(

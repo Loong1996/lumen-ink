@@ -127,6 +127,11 @@ test('mobile scene defers assets, handles instant jumps and keeps CRT typing leg
   await jump('shore');
   await page.locator('#edit-folio').click();
   await expect(page.locator('#folio-dialog')).toHaveAttribute('data-ready', '');
+  const identity = await page.locator('body').getAttribute('data-brand');
+  await expect(page.locator('#folio-writing .folio-title')).toHaveText(identity);
+  await page.locator('#folio-writing').fill('test');
+  await page.locator('#folio-reset').click();
+  await expect(page.locator('#folio-writing .folio-title')).toHaveText(identity);
   await page.locator('#folio-done').click();
   await jump('finale');
   const screen = page.locator('#desk-input');

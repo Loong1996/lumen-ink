@@ -22,6 +22,7 @@ export function createTerminal(root: THREE.Group, camera: THREE.PerspectiveCamer
   const input = document.querySelector<HTMLTextAreaElement>('#desk-input')!;
   const abort = new AbortController();
   const { signal } = abort;
+  const brand = document.body.dataset.brand || document.title;
   const canvas = document.createElement('canvas');
   canvas.width = 768;
   canvas.height = 680;
@@ -50,7 +51,7 @@ export function createTerminal(root: THREE.Group, camera: THREE.PerspectiveCamer
     ctx.fillRect(0, 0, 768, 680);
     ctx.fillStyle = '#fff6df';
     ctx.font = 'italic 68px Georgia,serif';
-    ctx.fillText('Lumen Ink', 74, 126);
+    ctx.fillText(brand, 74, 126, 616);
     ctx.font = '34px monospace';
     ctx.fillStyle = '#99cebf';
     ctx.fillText('>', 72, 196);
@@ -79,7 +80,7 @@ export function createTerminal(root: THREE.Group, camera: THREE.PerspectiveCamer
     if (!focused && !value) {
       ctx.fillStyle = '#f4edd9';
       ctx.font = '36px Georgia,serif';
-      ctx.fillText('Click to type…', 112, 196);
+      ctx.fillText('点击屏幕，试着打几个字', 112, 196, 580);
     }
     for (const item of rows) {
       if (item.row < first || item.row >= first + 9) continue;
@@ -95,7 +96,7 @@ export function createTerminal(root: THREE.Group, camera: THREE.PerspectiveCamer
     ctx.fillStyle = '#8db4ae';
     ctx.font = '23px monospace';
     const exitHint = innerWidth < 768 ? '轻触屏幕外退出' : 'ESC  /  退出输入';
-    ctx.fillText(focused ? exitHint : '✳  微明笔墨', 74, 607);
+    ctx.fillText(focused ? exitHint : '✳  本页预览 · 输入不会发送', 74, 607, 616);
     texture.needsUpdate = true;
     changed = false;
   }

@@ -9,7 +9,7 @@ import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 // Each suite owns its server and SQLite file. No writes to the developer's site.
-export async function startSite({ demo = false } = {}) {
+export async function startSite({ demo = false, profile = false } = {}) {
   const cwd = await mkdtemp(path.join(tmpdir(), 'lumen-site-test-'));
   const password = randomUUID();
   const host = '127.0.0.1';
@@ -35,6 +35,7 @@ export async function startSite({ demo = false } = {}) {
         PORT: port,
         SITE_URL: origin,
         SEED_DEMO: String(demo),
+        SEED_PROFILE: String(profile),
         ADMIN_PASSWORD: password,
         COOKIE_SECURE: 'false',
         AI_API_KEY: '',

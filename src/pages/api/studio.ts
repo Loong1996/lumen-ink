@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import {
+  DEFAULT_SETTINGS,
   checkLoginRateLimit,
   clearLoginFailures,
   createAdminSession,
@@ -27,6 +28,7 @@ import { isRequestSecure, PayloadTooLargeError, readBoundedJson } from '../../li
 
 const ALLOWED_SETTING_KEYS = new Set([
   'owner_name',
+  'owner_alias',
   'brand_title',
   'site_url',
   'hero_greeting',
@@ -439,7 +441,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
       }
       const ownerRow = db.prepare("SELECT value FROM site_settings WHERE key = 'owner_name'").get() as
         { value: string } | undefined;
-      const author = ownerRow?.value || 'Loong';
+      const author = ownerRow?.value || DEFAULT_SETTINGS.owner_name;
       db.prepare(
         `INSERT INTO comments (target_key, author, email, website, content, is_owner, parent_id, likes, created_at)
          VALUES (?, ?, '', '/', ?, 1, ?, 0, ?)`

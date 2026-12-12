@@ -46,7 +46,7 @@ const kindLabels: Record<string, string> = {
       <p class="font-mono text-caption-10 uppercase tracking-[1.8px] text-accent">CURATIONS &amp; USES</p>
       <h1 class="mt-1.5 font-serif text-title-28 font-medium text-neutral-10">拾遗 · 书影音与器物</h1>
       <p class="mt-2 font-serif text-copy-14 text-neutral-7">
-        读过的书、打动过我的光影旋律，以及日常顺手的生产力硬件与软件装备。
+        用过的工具、翻过的书和听过的音乐，记下它们在什么地方派上了用场。
       </p>
 
       <div class="mt-5 flex flex-wrap gap-2">
@@ -90,9 +90,9 @@ const kindLabels: Record<string, string> = {
                     {it.status}
                   </span>
                 </div>
-                <span class="font-mono text-caption-10 tracking-widest text-accent" title={`${it.rating}/5`}>
+                {it.rating > 0 && <span class="font-mono text-caption-10 tracking-widest text-accent" title={`${it.rating}/5`}>
                   {'●'.repeat(it.rating)}{'○'.repeat(Math.max(0, 5 - it.rating))}
-                </span>
+                </span>}
               </div>
 
               <h2 class="mt-2.5 font-serif text-copy-16 font-medium text-neutral-10">

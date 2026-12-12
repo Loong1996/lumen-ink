@@ -8,6 +8,7 @@ import { getSettings, getSiteStats, recordPageVisit } from '../lib/database';
 recordPageVisit(Astro.request, Astro.clientAddress);
 const settings = getSettings();
 const stats = getSiteStats();
+const [intro, ...detail] = settings.hero_verb_2.split('，');
 const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g, '');
 
 ---
@@ -59,12 +60,12 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
           <!-- Left Reserve Space for 3D Autumn Maple Tree & Russet Hillside -->
           <div aria-hidden="true" class="hidden min-h-[300px] md:block lg:min-h-[340px]"></div>
           <div id="hero-stage" class="max-w-2xl will-change-transform md:pl-4 lg:pl-6">
-            <div class="lumen-reveal mb-5 inline-flex items-center gap-2.5 rounded-full border border-white/45 bg-white/18 px-3.5 py-1.5 backdrop-blur-md dark:border-white/15 dark:bg-black/25">
-              <span class="lumen-squircle inline-flex size-5 overflow-hidden ring-1 ring-white/50">
+            <div class="identity-badge lumen-reveal mb-5 inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/45 bg-white/18 px-3.5 py-1.5 backdrop-blur-md dark:border-white/15 dark:bg-black/25">
+              <span class="lumen-squircle inline-flex size-5 shrink-0 overflow-hidden ring-1 ring-white/50">
                 <img src={settings.avatar_url} alt={settings.owner_name} width="20" height="20" class="size-full object-cover" />
               </span>
-              <span class="lumen-hero-sub font-mono text-[11.5px] tracking-[0.06em]">
-                {settings.hero_greeting} {settings.owner_name} · {settings.status_emoji || '✦'} {settings.status_text || settings.brand_title}
+              <span class="lumen-hero-sub text-[12px] tracking-[0.03em]">
+                {[settings.owner_alias, settings.hero_badge].filter(Boolean).join(' · ') || settings.brand_title}
               </span>
             </div>
 
@@ -72,46 +73,35 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
               class="lumen-display lumen-hero-text lumen-reveal lumen-delay-1 font-normal tracking-[-0.03em] text-neutral-10"
               style="line-height: 0.98;"
             >
-              Ideas,
+              {settings.hero_greeting}
               <br />
-              <span class="italic font-light lumen-hero-accent">unbound.</span>
+              <span class="italic font-light lumen-hero-accent">{settings.owner_name}.</span>
             </h1>
 
             <p
               style="font-family: var(--font-lumen-serif);"
-              class="lumen-hero-sub lumen-reveal lumen-delay-2 mt-6 max-w-xl text-[1.08rem] leading-[1.45] text-neutral-8 lg:text-[1.18rem]"
+              class="lumen-hero-sub lumen-reveal lumen-delay-2 mt-6 max-w-[22em] text-[1.08rem] leading-[1.7] text-neutral-8 lg:text-[1.22rem]"
             >
               {settings.hero_verb_1}{' '}
-              <em class="font-medium not-italic underline decoration-white/45 underline-offset-4">
-                {settings.hero_italic}
-              </em>{' '}
-              {settings.hero_verb_2} —— {settings.hero_subtitle}
+              <em class="font-medium italic">{settings.hero_italic}</em>{intro && ` ${intro}`}{detail.length > 0 && <>，<span class="block">{detail.join('，')}</span></>}
             </p>
             <div class="hero-actions lumen-reveal lumen-delay-3 mt-6 flex items-center gap-1.5">
+              <a href="/projects" class="lumen-pill inline-flex h-10 shrink-0 items-center gap-3 rounded-full px-5 text-[13px] font-medium transition-transform hover:-translate-y-0.5">
+                我的项目 <span aria-hidden="true">↗</span>
+              </a>
               <button
                 type="button"
                 id="hero-cmd-pill"
-                title="点击唤起全站检索与 AI 知识库问答 (⌘K)"
-                class="lumen-command-box group inline-flex min-w-0 h-10 cursor-pointer items-center gap-3.5 rounded-full px-5 font-mono text-[12.5px] transition-transform hover:scale-[1.015]"
+                aria-label="搜索文稿、手记和项目"
+                title="搜索本站"
+                class="lumen-frosted-pill inline-flex h-10 min-w-0 cursor-pointer items-center gap-2 rounded-full px-4 text-[13px] transition-transform hover:-translate-y-0.5"
               >
-                <span class="opacity-65">$</span>
-                <span class="truncate">lumen-ink · {settings.hero_badge}</span>
-                <span class="ml-1 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[#191919] text-[10.5px] text-white transition-transform group-hover:scale-105 dark:bg-white dark:text-[#191919]">
-                  ⌘K
-                </span>
-              </button>
-
-              <a
-                href="/posts"
-                aria-label="进入文稿目录"
-                title="阅读最新长文"
-                class="lumen-pill inline-flex size-10 shrink-0 items-center justify-center rounded-full text-white/90 transition-transform hover:scale-105 hover:text-white"
-              >
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M5 12h14"></path>
-                  <path d="m12 5 7 7-7 7"></path>
+                <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                  <circle cx="10" cy="10" r="7"/><path d="m16 16 5 5"/>
                 </svg>
-              </a>
+                搜索
+                <kbd class="hidden font-mono text-[11px] opacity-75 md:inline">⌘K</kbd>
+              </button>
             </div>
             <SocialLinks settings={settings} />
           </div>
@@ -146,9 +136,9 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
         class="pointer-events-none absolute inset-0 mx-auto flex max-w-[1360px] items-center px-6 will-change-transform md:px-10 lg:px-16"
       >
         <div id="sky-stage-card" class="mx-auto text-center">
-          <h2 class="scene-heading lumen-display text-5xl">From every angle.</h2>
+          <h2 class="scene-heading lumen-display text-5xl"><span>One tick</span> <span>at a time.</span></h2>
           <details class="scene-detail">
-            <summary>读一句 <span aria-hidden="true">＋</span></summary>
+            <summary>座右铭 <span aria-hidden="true">＋</span></summary>
             <p>「{cleanHeroQuote}」</p>
           </details>
             <div class="lumen-sky-glass-pill inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-full px-5 py-2 font-mono text-[11.5px] md:justify-start">
@@ -170,7 +160,7 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
         class="pointer-events-none absolute inset-0 mx-auto flex max-w-[1320px] flex-col justify-between px-6 pt-24 pb-12 will-change-transform sm:px-10 lg:px-16 lg:pt-28"
       >
         <div id="pond-stage-card" class="max-w-xl">
-          <h2 class="scene-heading lumen-display text-5xl">Notes from the pond.</h2>
+          <h2 class="scene-heading lumen-display text-5xl"><span>Dev</span> <span>notes.</span></h2>
           <p class="sr-only">轻触水面激起涟漪，继续向下滚动，沿水面移向岸边的信笺。</p>
           <div id="pond-cta-group" class="flex flex-wrap items-center gap-3">
             <a href="/posts" class="group inline-flex items-center gap-1">
@@ -243,7 +233,12 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
     ))}
   </nav>
   <section id="scene-finale" aria-label="第五幕 · 桌面放映" class="relative flex h-[100svh] items-end justify-center pb-[14svh] md:pb-[8svh]">
-    <a href="#scene-hero" class="lumen-frosted-pill rounded-full px-5 py-2.5 text-sm">回到秋枫山坡 ↑</a>
+    <div class="finale-links flex items-center gap-2">
+      {settings.enable_comments !== '0' && (
+        <a href="/about#guestbook" class="lumen-frosted-pill rounded-full px-4 py-2 text-sm">给我留言 ↗</a>
+      )}
+      <a href="#scene-hero" class="lumen-frosted-pill rounded-full px-4 py-2 text-sm">回到山坡 ↑</a>
+    </div>
   </section>
 
   <script>
@@ -258,10 +253,30 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
     --pond: 265svh;
     height: calc(var(--walk) + var(--leaves) + var(--pond) + 100svh);
   }
-  #hero-stage h1 { font-size: clamp(3.15rem, 7.15vw, 6.5rem); }
+  #hero-stage h1 { font-size: clamp(3.15rem, 7.15vw, 6.5rem); overflow-wrap:anywhere; }
+  #hero-stage h1 > span { display: inline-block; padding-right: .12em; max-width:100%; }
+  .identity-badge { text-wrap: balance; }
+  @media (max-width: 375px), (max-height: 510px) {
+    .identity-badge { padding-inline: .65rem; gap: .4rem; }
+    .identity-badge .lumen-hero-sub { font-size: 11px; letter-spacing: 0; }
+  }
+  :global(html[data-scene="sky"]) #hero-cmd-pill { background-color: rgb(14 48 80 / 30%); }
+  @media (max-width:767px) {
+    .hero-actions a { padding-inline: 1rem; }
+  }
+  @media (max-width:767px) and (min-height:511px) {
+    :global(html[data-scene="sky"]) #stage-act-hero > div:first-child { margin-top: clamp(14px, 6.5svh, 72px); }
+    :global(html[data-scene="sky"]) #stage-act-hero {
+      background: linear-gradient(155deg, rgb(3 41 88 / 16%), rgb(10 34 66 / 13%) 45%, transparent 63%);
+    }
+    #hero-stage h1 { font-size: clamp(3.3rem, 8.2svh, 4.6rem); }
+  }
+  @media (max-width:600px) and (max-height:510px) {
+    .hero-actions a { padding-inline: .75rem; gap: .35rem; }
+    #hero-cmd-pill svg { display:none; }
+  }
   #pond-stage-card h2 { font-size: clamp(2.85rem, 5.8vw, 5.1rem); }
-  /* Reserve space for the bottom navigation and the scroll control on
-     compact devices. Keep all seven links reachable on short screens. */
+  /* Leave space above the mobile menu and scene controls. */
   @media (max-width: 767px) {
     #stage-act-hero { padding-block: 2rem calc(5rem + env(safe-area-inset-bottom, 0px)); }
     :global(html[data-scene="sky"]) #hero-stage > p { text-shadow: 0 1px 4px #180b04cc, 0 1px 15px #241208b3; }
@@ -286,7 +301,7 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
   }
   @media (max-width: 767px) and (max-height: 510px) {
     #stage-act-hero { padding-block: 8px calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
-    #hero-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 16px; align-items: center; }
+    #hero-stage { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 16px; align-items: center; }
     #hero-stage > div:first-child, #hero-stage h1, .hero-actions { grid-column: 1; }
     #hero-stage > p { grid-column: 2; grid-row: 1 / 3; }
     #hero-stage :global(nav) { grid-column: 2; grid-row: 3; }
@@ -314,7 +329,7 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
     opacity: var(--desk-fog, 0);
     background: linear-gradient(#090b0bba, transparent 25%, transparent 84%, #090b0b);
   }
-  #scene-finale a { position: relative; z-index: 10; transition: opacity 180ms; }
+  .finale-links { position: relative; z-index: 10; transition: opacity 180ms; }
   :global(html[data-scene="washi"]) #scene-finale::before,
   :global(body:has(#lumen-webgl-back[data-fallback])) #scene-finale::before { display: none; }
   @media (max-aspect-ratio: 4/5) {

@@ -1,4 +1,4 @@
-import { createLettering } from './lettering';
+import { createLettering, sceneHeading } from './lettering';
 import * as THREE from 'three';
 import type { SceneContext } from './context';
 import { SUN_DIR, lcg, smoothstep, warpedRange } from './math';
@@ -198,7 +198,7 @@ export function createLeaves(
       mPos.setZ(i, curl + x * x * 0.08 - y * 0.03);
     }
     msgGeom.computeVertexNormals();
-    const headline = track(createLettering(['From every', 'angle.'], 1024, 390, 700));
+    const headline = track(createLettering(sceneHeading('sky'), 1024, 390, 700));
     const inkAngle = { value: 0.62 };
     const msgMat = track(
       new THREE.ShaderMaterial({
@@ -239,7 +239,7 @@ export function createLeaves(
             // Print onto the front of the curved blade, keeping the stem clear.
             vec2 blade = (vUv - vec2(.535, .518)) * vec2(1.75, 3.596);
             float c = cos(uAngle), s = sin(uAngle);
-            vec2 words = mat2(-c, -s, s, -c) * blade / vec2(1.68, 0.66) + 0.5;
+            vec2 words = mat2(-c, -s, s, -c) * blade / vec2(1.32, 0.52) + 0.5;
             float ink = texture2D(uLetters, words).a;
             if (gl_FrontFacing) col = mix(col, vec3(1.0, 0.94, 0.82), ink);
             gl_FragColor = vec4(col, tex.a);

@@ -26,7 +26,8 @@ const {
   activeNav = 'home',
 } = Astro.props;
 
-const pageTitle = title ? `${title} · ${settings.brand_title}` : settings.brand_title;
+const pageTitle = title ? `${title} · ${settings.brand_title}`
+  : [settings.brand_title, settings.owner_alias, settings.hero_badge].filter(Boolean).join(' · ');
 const defaultScene = settings.scene_style === 'washi' ? 'washi' : 'sky';
 const lightAccent = sanitizeHexColor(settings.accent_color, '#af5744');
 const darkAccent =
@@ -52,7 +53,7 @@ const gfontsHref =
     {Astro.props.noindex || activeNav === 'studio' ? (
       <meta name="robots" content="noindex, nofollow" />
     ) : (
-      <PageMetadata brand={settings.brand_title} author={settings.owner_name} siteUrl={settings.site_url}
+      <PageMetadata alias={settings.owner_alias} avatar={settings.avatar_url} github={settings.social_github} brand={settings.brand_title} author={settings.owner_name} siteUrl={settings.site_url}
         title={pageTitle} description={description} article={Astro.props.article} />
     )}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -105,7 +106,7 @@ const gfontsHref =
     </script>
   </head>
 
-  <body data-heartbeat={activeNav !== 'studio' && settings.enable_visit_logging !== '0' && settings.enable_visitor_stats !== '0' ? 'on' : 'off'} class="relative flex min-h-screen flex-col selection:bg-accent/20">
+  <body data-brand={settings.brand_title || settings.owner_name} data-owner={settings.owner_name} data-heartbeat={activeNav !== 'studio' && settings.enable_visit_logging !== '0' && settings.enable_visitor_stats !== '0' ? 'on' : 'off'} class="relative flex min-h-screen flex-col selection:bg-accent/20">
     <SceneCanvas isHome={activeNav === 'home'} />
 
     <SiteHeader settings={settings} activeNav={activeNav} defaultScene={defaultScene} />

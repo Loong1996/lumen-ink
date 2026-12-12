@@ -89,7 +89,7 @@ export function bindUploads() {
   const avatarInput = document.getElementById('avatar-url-input') as HTMLInputElement | null;
   const avatarHidden = document.getElementById('avatar-url-hidden') as HTMLInputElement | null;
   const resetAvatarBtn = document.getElementById('reset-default-avatar-btn');
-  const defaultAvatarDataUrl = resetAvatarBtn?.getAttribute('data-default-avatar') || '';
+  const defaultAvatarUrl = resetAvatarBtn?.getAttribute('data-default-avatar') || '';
 
   const syncAvatarPreviews = (url: string) => {
     if (!url) return;
@@ -103,9 +103,9 @@ export function bindUploads() {
 
   avatarInput?.addEventListener('input', () => {
     const v = avatarInput.value.trim();
-    if (!v && defaultAvatarDataUrl) {
-      if (avatarHidden) avatarHidden.value = defaultAvatarDataUrl;
-      syncAvatarPreviews(defaultAvatarDataUrl);
+    if (!v && defaultAvatarUrl) {
+      if (avatarHidden) avatarHidden.value = defaultAvatarUrl;
+      syncAvatarPreviews(defaultAvatarUrl);
       return;
     }
     if (v.startsWith('/') || v.startsWith('http://') || v.startsWith('https://')) {
@@ -141,7 +141,7 @@ export function bindUploads() {
   });
 
   resetAvatarBtn?.addEventListener('click', () => {
-    if (defaultAvatarDataUrl) saveAvatarImmediately(defaultAvatarDataUrl);
+    if (defaultAvatarUrl) saveAvatarImmediately(defaultAvatarUrl);
   });
 
   // Sponsor QR One-Click Upload & Auto-Save

@@ -5,7 +5,7 @@ import { createLettering } from './lettering';
 export function createWallTitle(root: THREE.Group) {
   const wall = root.getObjectByName('WALL');
   const plane = new THREE.PlaneGeometry(3.56, 1.39);
-  const letters = createLettering(['Now it’s', 'your turn.'], 1280, 496, 700);
+  const letters = createLettering(['Hello,', 'world.'], 1280, 496, 700);
   const reveal = { value: 0 };
   const paint = new THREE.ShaderMaterial({
     transparent: true,

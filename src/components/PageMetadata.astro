@@ -3,6 +3,9 @@ import { siteOrigin } from '../lib/site-url';
 interface Props {
   siteUrl: string;
   brand: string;
+  avatar: string;
+  alias: string;
+  github: string;
   author: string;
   title: string;
   description: string;
@@ -17,7 +20,13 @@ const schema = {
   '@context': 'https://schema.org',
   '@type': article ? 'BlogPosting' : path === '/' ? 'WebSite' : 'WebPage',
   name: title, url: canonical, image, description, inLanguage: 'zh-CN',
-  author: { '@type': 'Person', name: author },
+  author: {
+    '@type': 'Person',
+    name: author,
+    alternateName: Astro.props.alias || undefined,
+    image: Astro.props.avatar?.startsWith('/') ? origin + Astro.props.avatar : undefined,
+    sameAs: Astro.props.github ? [Astro.props.github] : undefined,
+  },
   ...(article && {
     headline: article.title, articleSection: article.category,
     datePublished: article.created_at.slice(0, 10), dateModified: article.updated_at.slice(0, 10),

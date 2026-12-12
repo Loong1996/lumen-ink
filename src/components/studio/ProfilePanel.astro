@@ -75,9 +75,14 @@ const placeholders = Object.entries(settings).filter(([k,v]) => k.startsWith('so
       </div>
     </div>
 
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <label class="text-label-12 text-neutral-7">
+        中文昵称或别名
+        <input name="owner_alias" value={settings.owner_alias} maxlength="24"
+          class="mt-1 block w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none" />
+      </label>
       <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">主人名字 (首屏高亮)</label>
+        <label class="mb-1 block text-label-12 text-neutral-7">署名（首页大标题）</label>
         <input
           type="text"
           name="owner_name"
@@ -86,7 +91,7 @@ const placeholders = Object.entries(settings).filter(([k,v]) => k.startsWith('so
         />
       </div>
       <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">导航栏品牌名称</label>
+        <label class="mb-1 block text-label-12 text-neutral-7">站名（导航、信笺、终幕和创作台）</label>
         <input
           type="text"
           name="brand_title"
@@ -139,7 +144,7 @@ const placeholders = Object.entries(settings).filter(([k,v]) => k.startsWith('so
         />
       </div>
       <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">连接词</label>
+        <label class="mb-1 block text-label-12 text-neutral-7">首页介绍后半句</label>
         <input
           type="text"
           name="hero_verb_2"
@@ -148,7 +153,7 @@ const placeholders = Object.entries(settings).filter(([k,v]) => k.startsWith('so
         />
       </div>
       <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">流光胶囊徽章 ✦</label>
+        <label class="mb-1 block text-label-12 text-neutral-7">个人身份（首页和关于页）</label>
         <input
           type="text"
           name="hero_badge"
@@ -160,7 +165,7 @@ const placeholders = Object.entries(settings).filter(([k,v]) => k.startsWith('so
 
     <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">首屏副标题</label>
+        <label class="mb-1 block text-label-12 text-neutral-7">搜索、订阅与分享简介</label>
         <input
           type="text"
           name="hero_subtitle"
@@ -169,7 +174,7 @@ const placeholders = Object.entries(settings).filter(([k,v]) => k.startsWith('so
         />
       </div>
       <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">第二幕引文</label>
+        <label class="mb-1 block text-label-12 text-neutral-7">座右铭（秋叶和页脚）</label>
         <input
           type="text"
           name="hero_quote"

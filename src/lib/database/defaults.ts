@@ -1,47 +1,27 @@
-export const DEFAULT_AVATAR = `data:image/svg+xml;utf8,${encodeURIComponent(
-  `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200">
-    <defs>
-      <linearGradient id="sky" x1="0" y1="0" x2="0.8" y2="1">
-        <stop offset="0%" stop-color="#8ec5fc"/>
-        <stop offset="52%" stop-color="#c2dbfa"/>
-        <stop offset="100%" stop-color="#f6e6d8"/>
-      </linearGradient>
-      <linearGradient id="mt1" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#5c7fa3" stop-opacity="0.72"/>
-        <stop offset="100%" stop-color="#8aa4bf" stop-opacity="0.35"/>
-      </linearGradient>
-      <linearGradient id="mt2" x1="0" y1="0" x2="0" y2="1">
-        <stop offset="0%" stop-color="#3c5570" stop-opacity="0.85"/>
-        <stop offset="100%" stop-color="#5c748c" stop-opacity="0.9"/>
-      </linearGradient>
-    </defs>
-    <rect width="200" height="200" fill="url(#sky)"/>
-    <circle cx="136" cy="64" r="22" fill="#fff8eb" fill-opacity="0.92"/>
-    <path d="M-10 155 Q48 98 106 136 T210 124 L210 210 L-10 210 Z" fill="url(#mt1)"/>
-    <path d="M-10 172 Q72 118 138 152 T210 144 L210 210 L-10 210 Z" fill="url(#mt2)"/>
-  </svg>`
-)}`;
+// Public identity. Private keys, credentials and visit data never belong here.
+export const DEFAULT_AVATAR = '/profile/loong.jpg';
 
 export const DEFAULT_SETTINGS: Record<string, string> = {
   owner_name: 'Loong',
+  owner_alias: '龙小江',
   brand_title: 'Loong',
-  hero_greeting: "Hi, I'm",
-  hero_verb_1: 'I orchestrate',
-  hero_italic: 'ideas',
-  hero_verb_2: 'into products with',
-  hero_badge: 'AI Agents',
-  hero_subtitle: 'A PRODUCT-MINDED ENGINEER BUILDING INTERFACES, WORKFLOWS, AND TINY AUTONOMOUS SYSTEMS.',
-  hero_quote: '「当第一颗卫星飞向大气层外，我们便以为自己终有一日会征服宇宙。」',
+  hero_greeting: 'Hi, I’m',
+  hero_verb_1: '我开发游戏和',
+  hero_italic: 'AI Agent',
+  hero_verb_2: '，也把代码背后的故事写下来。',
+  hero_badge: '游戏开发者 · Agent 工程师 · 创作者',
+  hero_subtitle: '这里收录我的开源项目、开发笔记，以及关于游戏、AI Agent 和创作的思考。',
+  hero_quote: '心若有所向往，何惧道阻且长。',
   avatar_url: DEFAULT_AVATAR,
   accent_color: '#af5744',
   status_emoji: '🟢',
-  status_text: '公开实验中 · 构建个人数字门户',
+  status_text: '在维护 ImmortalWrt-Airoha',
   site_launch_date: '',
   site_url: '',
   total_views: '0',
   social_github: 'https://github.com/Loong1996',
   social_x: '',
-  social_email: '',
+  social_email: 'mailto:galletzeynep481@gmail.com',
   social_music: '',
   social_bilibili: '',
   social_telegram: '',
@@ -53,8 +33,8 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   enable_visit_logging: '1',
   enable_visitor_stats: '1',
   enable_sponsor: '1',
-  sponsor_title: '杯水微光 · 赞赏支持',
-  sponsor_desc: '若这篇文字曾带来片刻启发，欢迎请作者喝一杯清茶。',
+  sponsor_title: '请我喝杯咖啡',
+  sponsor_desc: '如果这里的代码或笔记帮到了你，谢谢你的支持。',
   sponsor_wechat_qr: '',
   sponsor_alipay_qr: '',
   enable_ai_assistant: '1',
@@ -63,17 +43,23 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   ai_base_url: 'https://api.openai.com/v1',
   ai_api_key: '',
   ai_model: 'gpt-4o-mini',
-  about_markdown: `## 关于这座数字空间
+  about_markdown: `我做游戏，也开发 **AI Agent**。做游戏时，我关心玩家按下一个键，屏幕上会发生什么。做 Agent 时，我关心用户说完一句话，程序该怎么把事情做完，又该在什么时候停下来问一句。
 
-这里是一座基于 **Lumen Ink（微明笔墨）** 与 **Astro SSR** 构建的个人数字门户。
+我也喜欢写作。代码能告诉你一个功能是怎么运行的，文章还能讲清楚当初为什么这样做，试过哪些办法，又放弃了什么。
 
-- **书写优先**：文稿、手记、思考与实验项目拥有各自的叙事节奏，而不是被压进同一种信息流卡片。
-- **纸面质感**：浅色模式取自暖白纸张（\`#faf9f5\`），暗夜模式沉入碳黑暖灰（\`#1a1814\`），界面退居其后，让文字与作品本身成为主角。
-- **全栈动态**：内置 SQLite 实时存储，支持在线实时状态切换、阅读与共鸣统计、访客回响留言以及免打开代码编辑器的 \`/studio\` 在线创作台。
+## 从游戏里拆出来的小问题
 
-### 正在探索的方向
+写游戏服务端时，我常用 **C++**。服务器每 10 毫秒走一步，要怎么安排一个每 25 毫秒触发的定时器？两名玩家同分，刷新排行榜时，谁应该排在前面？我把这两个问题分别写进了 [TimeWheel](https://github.com/Loong1996/TimeWheel) 和 [Leaderboard](https://github.com/Loong1996/Leaderboard)。
 
-1. **AI 原生工作流**：如何把多智能体协作变成可验收、可复用的工程流水线。
-2. **克制的界面工程**：在高度动态的 Web 应用中保留纸质出版物般的秩序与呼吸感。
-3. **超级个体工具箱**：持续打造小而美的独立产品与开源实验。`,
+## 代码跑在别处
+
+闲下来，我还会折腾家里的网络设备。我在维护 [ImmortalWrt-Airoha](https://github.com/Loong1996/ImmortalWrt-Airoha)，给采用 Airoha 方案的光猫做固件和浏览器里的恢复界面。
+
+另一个小工具跟看课有关。我写了一个 [Coursera 多语字幕扩展](https://github.com/Loong1996/coursera-bilingual)，可以把英文放在上面、中文放在下面，换一节课也能记住顺序。
+
+## 关于这棵树
+
+这个站的源代码放在 [lumen-ink](https://github.com/Loong1996/lumen-ink)。首页的秋枫、锦鲤池和老式显示器取材于 [JOYCO 的 Lettra](https://lettra.dev/)。喜欢直接读文字的话，点一下「直接阅读」，就能跳到最近的文章。
+
+如果你也在做游戏、开发 Agent，或是有个刚起步的创作想法，欢迎来信聊聊。`,
 };

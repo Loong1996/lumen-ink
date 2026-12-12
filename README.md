@@ -1,15 +1,18 @@
 <div align="center">
 
-# Lumen Ink · 微明笔墨
+# Loong · 龙小江的个人站
 
-_以微光探新知，留余白载笔墨。_
+_心若有所向往，何惧道阻且长。_
 
-支持 **五幕 3D 滚动场景** 和 **宣纸阅读模式** 的个人网站。<br />
+游戏开发者 · Agent 工程师 · 创作者<br />
+我开发游戏和 AI Agent，也把代码背后的故事写下来。<br />
 基于 **Astro 5 SSR + Three.js WebGL2 + Tailwind CSS v4 + Node Native SQLite** 构建，零外部数据库依赖，开箱即用。
+
+[Docker 快速启动](#docker-quickstart) · [个人资料和首批内容](#个人资料和首批内容) · [备份与恢复](#backup-and-restore)
 
 <br />
 
-<img src="./docs/screenshots/hero-light.png" width="100%" alt="Lumen Ink 3D 红枫坡与晴空首屏预览" />
+<img src="./docs/screenshots/hero-light.png" width="100%" alt="Loong 的秋枫山坡首页" />
 
 <table>
   <tr>
@@ -48,6 +51,31 @@ _以微光探新知，留余白载笔墨。_
 
 ---
 
+<a id="docker-quickstart"></a>
+
+## Docker 快速启动
+
+安装 Git 和带 Compose 的 Docker 即可。镜像内已包含 Node.js 和 SQLite。
+
+```bash
+git clone https://github.com/Loong1996/lumen-ink.git
+cd lumen-ink
+cp .env.example .env
+```
+
+首次启动前，在 `.env` 中选择初始内容。保留默认配置可预览 Loong 的完整站点。搭建自己的站点时，将 `SEED_PROFILE` 改为 `false`，保持 `SEED_DEMO=false`。**空内容库仍沿用 Loong 的个人资料**，公开前请在创作台修改昵称、简介、头像、邮箱和社交链接，并替换 `public/share.png`。已有数据库会保留原有设置和文章。
+
+```bash
+docker compose up -d --build --wait
+docker compose exec site cat data/INITIAL_ADMIN_PASSWORD.txt
+```
+
+打开 [首页](http://127.0.0.1:4321/) 和 [创作台](http://127.0.0.1:4321/studio)，用初始口令登录后修改密码。已设置 `ADMIN_PASSWORD` 时直接使用该口令，跳过第二条命令。
+
+默认仅限本机访问。端口冲突时修改 `.env` 中的 `PORT`。正式上线前设置 `SITE_URL` 并配置反向代理，再执行上面的构建启动命令。数据存储和升级方法见 [Docker Compose 部署说明](#4-docker-compose)。
+
+---
+
 ## ✨ 设计与核心特性
 
 ### 1. 五幕滚动场景与宣纸模式
@@ -57,7 +85,7 @@ _以微光探新知，留余白载笔墨。_
 | 场景 | 入口 | 交互 |
 | --- | --- | --- |
 | 秋枫山坡 | `/#scene-hero` | 镜头对焦枫树，草叶随风摆动。点击搜索框或按 ⌘K 检索站内内容。 |
-| 万里晴空 | `/#scene-sky` | 文字随叶面弯曲、转动。点击「读一句」展开站主寄语。 |
+| 万里晴空 | `/#scene-sky` | 文字随叶面弯曲、转动。点击「座右铭」展开站主寄语。 |
 | 碧水锦鲤 | `/#scene-pond` | 轻触或划过水面，波纹会带动标题变形，附近的锦鲤会游开。 |
 | 岸边信笺 | `/#scene-shore` | 信笺列出最多五篇近期文章。点击「编辑信笺」可改写文字、切换粗斜体、调整行距和字距。点击「完成」后，字迹会留在三维纸面上。 |
 | 桌面放映 | `/#scene-finale` | 点击中央屏幕打字，按 Esc 或点空白处退出。手机竖屏输入时镜头拉近。四块副屏可返回前四幕，鼠标悬停或键盘聚焦时按需播放短片。 |
@@ -69,11 +97,11 @@ _以微光探新知，留余白载笔墨。_
 导航栏和后台均可切换晴空与宣纸模式。直接打开宣纸模式时按需加载纸张背景，切入晴空后才会请求 Three.js 和场景模型。浏览器无法创建 WebGL2 上下文时会回退到宣纸模式。系统启用减少动态效果时会暂停环境动画和副屏短片。
 
 ### 2. 六大门户频道与沉浸阅读
-- **首页 (`/`)**：满屏个人品牌封面 + 双栏笔墨/碎念/来信 + 造物实验矩阵 + 四季时间线与**年度笔耕热力图 (`WritingHeatmap`)**。
+- **首页 (`/`)**：满屏个人品牌封面 + 双栏笔墨/碎念/来信 + 开源项目 + 四季时间线与**年度笔耕热力图 (`WritingHeatmap`)**。
 - **文稿 (`/posts` & `/posts/[slug]`)**：支持分类筛选、置顶推荐、草稿箱预览、**单篇访问暗语保护**、**✦ AI 核心导读提要卡**、**右侧悬浮高亮「目次」(TOC)**、**顶部 2px 墨迹阅读进度条**、**服务端双色语法高亮 + 语言顶栏一键复制**、**插图自动图注与点击灯箱放大 (Lightbox)**、**选中文字一键生成带离线二维码的高清宣纸金句分享卡**、**文末上一篇/下一篇导览**、**四维情绪印记**以及**微信 / 支付宝双码赞赏展台**。
 - **手记 (`/notes`)**：记录日常状态与片刻思考的纵向时间流，支持心情、天气、地点标记、**仅自己可见私密手记**与无刷新点赞。
 - **拾遗 (`/curations`)**：书影音（书籍 / 剧集 / 唱片）与生产力硬件软件装备橱窗，支持五点推荐度与短评。
-- **造物 (`/projects`)**：展示独立开发作品与公开实验（`RUNNING` / `LAB` / `SHIPPED`）。
+- **开源项目 (`/projects`)** 展示项目介绍、技术栈、仓库和文档。
 - **邻里 (`/friends`) & 时光 (`/timeline`) & 关于 (`/about`)**：支持**访客在线自助投递友链申请**、里程碑编年归档、站点统计面板与全站留言板。
 
 ### 3. 全栈动态能力与 `/studio` 在线创作台
@@ -157,7 +185,15 @@ npm run dev
 
 打开 [首页](http://localhost:4321/) 和 [创作台](http://localhost:4321/studio)。第一次访问时，服务会在 `data/` 中建库，未设置 `ADMIN_PASSWORD` 时会把初始口令写入 `data/INITIAL_ADMIN_PASSWORD.txt`。修改密码后临时文件会自动删除。
 
-新库默认从空站开始。需要演示内容时，在新环境首次启动前设置 `SEED_DEMO=true`。已初始化的数据库不会再次插入示例内容，清空某个频道后也不会自动补回。项目和社交链接中的平台首页、示例邮箱会从前台隐藏，原始设置可在后台修改。
+### 个人资料和首批内容
+
+新库默认使用 [Loong 的公开资料](https://github.com/Loong1996) 和[旧主页](https://github.com/Loong1996/homepage/blob/main/pug/intro.pug)上的自我介绍。初始资料在 `src/lib/database/defaults.ts`，头像在 `public/profile/loong.jpg`。在创作台修改署名、中文昵称、个人身份、问候语、联系方式和站名后，首页、关于页、信笺、终幕主屏及订阅信息会读取保存的设置。分享封面是静态文件 `public/share.png`，更换身份时请同步更新。
+
+首次建库时，`src/lib/database/portfolio.ts` 写入公开作品、开发文章、手记、工具与项目时间线。项目日期采用公开仓库的创建日期，文章和手记采用首次导入时间。日后直接在创作台维护，重启不会回填删除的内容。
+
+- 需要空白内容库时，在首次启动前设置 `SEED_PROFILE=false`。该选项仅控制作品和内容，个人资料仍按默认值初始化。
+- `SEED_DEMO=true` 优先采用旧版演示数据，供测试使用。
+- 复用本仓库搭建其他站点时，请先替换公开资料、邮箱、头像、封面和作品，已有数据库中的资料以创作台保存的内容为准。
 
 ### 2. 检查和构建
 
@@ -172,7 +208,7 @@ npm run test:e2e
 
 ### 3. 生产环境
 
-首次部署前，在后台填写正式站点地址和个人链接。推荐在构建与启动时均设置同一个 `SITE_URL`，它优先于后台配置，也用于生产构建的域名校验。检查 `/sitemap.xml`、`/robots.txt` 和 `/rss.xml` 中的链接是否指向实际域名。
+首次部署前，在后台填写正式站点地址，核对公开联系方式与项目链接。推荐在构建与启动时均设置同一个 `SITE_URL`，它优先于后台配置，也用于生产构建的域名校验。检查 `/sitemap.xml`、`/robots.txt` 和 `/rss.xml` 中的链接是否指向实际域名。
 
 ```bash
 export SITE_URL=https://your-domain.com
@@ -191,6 +227,8 @@ docker compose logs --tail 30 site
 ```
 
 默认仅绑定宿主机 `127.0.0.1:4321`。通过 `BIND_IP` 和 `PORT` 调整。数据库和上传文件使用 `site-data` 卷，自动备份使用独立的 `site-backups` 卷。镜像以非 root 用户运行，构建上下文排除了本机数据及配置。新容器使用独立数据卷，不会自动导入开发目录的数据库。未设置管理口令时，首次访问后在本机终端执行 `docker compose exec site cat data/INITIAL_ADMIN_PASSWORD.txt` 查看。升级时保留卷，避免使用会删除卷的 `down -v`。
+
+<a id="backup-and-restore"></a>
 
 ### 5. 备份、校验与恢复
 

@@ -26,14 +26,14 @@ export function useDisplayColor(material: THREE.MeshBasicMaterial) {
   };
 }
 
-function printFolio(titles: string[]) {
+function printFolio(titles: string[], brand: string) {
   const canvas = document.createElement('canvas');
   canvas.width = 768;
   canvas.height = 1086;
   const ctx = canvas.getContext('2d')!;
   ctx.fillStyle = '#412a19';
   ctx.font = 'italic 76px Georgia, serif';
-  ctx.fillText('Lumen Ink', 78, 154);
+  ctx.fillText(brand, 78, 154, 580);
   ctx.font = '26px Georgia, serif';
   ctx.fillText('近期笔墨    /    RECENT WRITING', 82, 216);
   ctx.fillRect(82, 244, 576, 2);
@@ -203,8 +203,9 @@ export function createShore(
   const paper = load('/lettra/textures/sheet-paper.webp', false);
   const edge = load('/lettra/textures/paper-edge.webp', false);
   const titles = JSON.parse(document.getElementById('scene-sheet')?.dataset.titles || '[]');
-  const ink = track(printFolio(titles));
-  const folio = createFolio(ink, titles, signal);
+  const brand = document.body.dataset.brand || document.title;
+  const ink = track(printFolio(titles, brand));
+  const folio = createFolio(ink, titles, brand, signal);
   const flutter = { value: 0 };
   const paperMat = track(
     new THREE.ShaderMaterial({

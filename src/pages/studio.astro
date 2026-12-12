@@ -29,7 +29,7 @@ const sidebarGroups = [
       { id: 'tab-post', icon: '✍️', label: '发布 / 编辑文稿', badge: String(posts.length), alert: false },
       { id: 'tab-note', icon: '💭', label: '手记与思考', badge: String(notes.length), alert: false },
       { id: 'tab-curation', icon: '📚', label: '书影音与好物', badge: String(curations.length), alert: false },
-      { id: 'tab-project', icon: '🧪', label: '造物实验室', badge: String(projects.length), alert: false },
+      { id: 'tab-project', icon: '🧪', label: '项目管理', badge: String(projects.length), alert: false },
     ],
   },
   {
@@ -59,7 +59,7 @@ const sidebarGroups = [
   <div class="mx-auto max-w-6xl px-5 pt-8 lg:px-8">
     {!isAuthed ? (
       <div class="mx-auto mt-12 max-w-md rounded-2xl bg-neutral-2/70 p-7 ring-1 ring-border">
-        <p class="font-mono text-caption-10 uppercase tracking-[1.5px] text-accent">LUMEN INK STUDIO</p>
+        <p class="font-mono text-caption-10 uppercase tracking-[1.5px] text-accent">{settings.brand_title} · Studio</p>
         <h1 class="mt-1.5 font-serif text-title-24 font-medium text-neutral-10">进入在线创作台</h1>
         <p class="mt-2 text-copy-13 text-neutral-7">
           无需打开代码编辑器，在此直接发布长文（支持截图粘贴直传）、手记、拾遗、友链审核或查看全站访客统计。
@@ -203,7 +203,7 @@ const sidebarGroups = [
           <header class="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
             <div>
               <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">DYNAMIC WEB CMS &amp; ANALYTICS</p>
-              <h1 class="mt-0.5 font-serif text-title-24 font-medium text-neutral-10">Lumen Ink · 微明笔墨创作台</h1>
+              <h1 class="mt-0.5 font-serif text-title-24 font-medium text-neutral-10">{settings.brand_title} · 创作台</h1>
             </div>
             <span id="studio-toast" class="rounded-full bg-success/10 px-3 py-1 text-label-12 font-medium text-success empty:hidden"></span>
           </header>

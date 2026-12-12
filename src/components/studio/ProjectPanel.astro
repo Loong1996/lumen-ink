@@ -9,7 +9,7 @@ const { projects } = Astro.props;
 
 <section id="tab-project" class="studio-panel hidden grid-cols-1 gap-8 lg:grid-cols-[1.2fr_1fr]">
   <form id="project-editor-form" class="space-y-4 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
-    <h2 class="font-serif text-title-20 font-medium text-neutral-10">添加造物 / 实验卡片</h2>
+    <h2 class="font-serif text-title-20 font-medium text-neutral-10">添加开源项目</h2>
     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
       <div>
         <label class="mb-1 block text-label-12 text-neutral-7">项目名称 *</label>
@@ -17,7 +17,7 @@ const { projects } = Astro.props;
           type="text"
           name="name"
           required
-          placeholder="例如：AgentFlow Studio"
+          placeholder="例如 TimeWheel"
           class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
         />
       </div>

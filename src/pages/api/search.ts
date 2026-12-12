@@ -53,7 +53,7 @@ export const GET: APIRoute = ({ url }) => {
       url: `/posts/${encodeURIComponent(p.slug)}`,
     })),
     ...projects.map((pr) => ({
-      type: '造物',
+      type: '项目',
       title: pr.name,
       snippet: `${pr.tagline} — ${pr.description}`,
       url: `/projects#project-${pr.id}`,

@@ -1,4 +1,5 @@
 ---
+import { relatedPosts } from '../../lib/database/related-posts';
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import CommentSection from '../../components/CommentSection.astro';
 import { db, getSettings, getVisitorFingerprint, isValidAdminSession, isValidPostUnlockCookie, recordPageVisit, SESSION_COOKIE } from '../../lib/database';
@@ -34,9 +35,11 @@ type AdjacentPost = {
 const post = db.prepare('SELECT * FROM posts WHERE slug = ?').get(slug || '') as PostRow | undefined;
 
 if (!post || (post.draft === 1 && !isOwnerViewer)) {
-  return Astro.redirect('/posts');
+  return Astro.rewrite('/404');
 }
 
+const isPublic = !post.draft && !post.access_password;
+if (!isPublic) Astro.response.headers.set('Cache-Control', 'private, no-store');
 const isLocked =
   Boolean(post.access_password) &&
   !isOwnerViewer &&
@@ -46,15 +49,17 @@ const isLocked =
     post.access_password
   );
 
+const related = isPublic ? relatedPosts(post) : [];
 const reactionsEnabled = settings.enable_reactions !== '0';
 const sponsorEnabled = settings.enable_sponsor !== '0';
 const hasSponsorQr = Boolean(settings.sponsor_wechat_qr || settings.sponsor_alipay_qr);
 
 recordPageVisit(Astro.request, Astro.clientAddress);
-if (!isLocked) {
+const countView = !isLocked && settings.enable_visit_logging !== '0' && !post.draft;
+if (countView) {
   db.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').run(post.id);
 }
-const views = isLocked ? post.views : post.views + 1;
+const views = post.views + Number(countView);
 
 const { html: htmlContent, toc } = isLocked
   ? { html: '', toc: [] }
@@ -101,7 +106,7 @@ const reactionsConfig = [
 ];
 ---
 
-<SiteLayout title={post.title} description={isLocked ? '此文设有阅读暗语' : post.summary} activeNav="posts">
+<SiteLayout title={post.title} description={isPublic ? post.summary : '非公开文稿'} activeNav="posts" noindex={!isPublic} article={isPublic ? post : undefined}>
   <!-- Top 2px Terracotta Ink Reading Progress Bar -->
   <div class="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] bg-transparent">
     <div
@@ -118,6 +123,13 @@ const reactionsConfig = [
           <a href="/posts" class="inline-flex items-center gap-1 font-serif text-label-12 text-neutral-6 transition-colors hover:text-accent">
             <span>← 返回文稿目录</span>
           </a>
+          {isPublic && (
+            <div hidden id="reading-resume" class="text-label-12 text-neutral-7">
+              <span></span>
+              <button type="button" id="reading-continue" class="ml-3 cursor-pointer font-medium text-accent hover:underline">继续阅读 ↓</button>
+              <button type="button" id="reading-clear" aria-label="清除阅读位置" class="ml-3 cursor-pointer hover:underline">清除</button>
+            </div>
+          )}
           {post.draft === 1 && (
             <span class="rounded-full bg-warning/15 px-3 py-0.5 font-mono text-caption-10 font-medium text-warning ring-1 ring-warning/30">
               草稿预览 · 仅管理员可见
@@ -237,7 +249,8 @@ const reactionsConfig = [
             )}
 
             <div
-              id="essay-prose"
+              id="essay-prose" tabindex="-1"
+              data-reading-key={isPublic ? post.id + '-' + post.updated_at : undefined}
               class="lumen-prose"
               data-post-title={post.title}
               data-post-author={settings.owner_name}
@@ -354,6 +367,17 @@ const reactionsConfig = [
           </div>
         )}
 
+            {related.length > 0 && (
+              <nav class="mt-12" aria-label="相关阅读" id="related-posts">
+                <h2 class="mb-3 font-serif text-title-20 text-neutral-10">相关阅读</h2>
+                {related.map((item) => (
+                  <a href={'/posts/' + encodeURIComponent(item.slug)} class="group flex items-baseline gap-3 border-t border-border py-3 font-serif">
+                    <span class="min-w-0 flex-1 text-copy-15 text-neutral-9 group-hover:text-accent">{item.title}</span>
+                    <span class="text-label-12 text-neutral-6">{item.category} ↗</span>
+                  </a>
+                ))}
+              </nav>
+            )}
             {/* Prev / Next Essay Navigation */}
             {(prevPost || nextPost) && (
               <nav aria-label="相邻文稿导航" class="mt-10 grid grid-cols-1 gap-3.5 sm:grid-cols-2">
@@ -483,6 +507,7 @@ const reactionsConfig = [
   </div>
 
   <script>
+    import { bindReading } from '../../lib/ui/reading';
     let essayAbort: AbortController | null = null;
 
     function bindEssayEnhancements() {
@@ -520,17 +545,7 @@ const reactionsConfig = [
       const article = document.getElementById('essay-prose');
       if (!article) return;
 
-      // 1. Reading progress bar
-      const bar = document.getElementById('reading-progress-bar');
-      const updateProgress = () => {
-        if (!bar || !article) return;
-        const rect = article.getBoundingClientRect();
-        const total = Math.max(1, article.offsetHeight - window.innerHeight * 0.55);
-        const scrolled = Math.min(total, Math.max(0, -rect.top + window.innerHeight * 0.2));
-        bar.style.width = `${Math.round((scrolled / total) * 100)}%`;
-      };
-      window.addEventListener('scroll', updateProgress, { passive: true, signal });
-      updateProgress();
+      bindReading(article, signal);
 
       // 2. Scroll to top button
       document.getElementById('scroll-top-btn')?.addEventListener(

@@ -1,4 +1,5 @@
 ---
+import { isPublicLink } from '../lib/validation';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import { db, recordPageVisit } from '../lib/database';
 
@@ -36,11 +37,12 @@ const statusLabels: Record<string, { text: string; cls: string }> = {
     </header>
 
     <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+      {!projects.length && <p class="col-span-full py-8 text-center font-serif text-copy-14 text-neutral-7">还没有发布的项目。</p>}
       {projects.map((p) => {
         const st = statusLabels[p.status] || statusLabels.running;
         const stacks = p.tech_stack ? p.tech_stack.split(',').map((s) => s.trim()).filter(Boolean) : [];
         return (
-          <article class="lumen-tilt-sheet flex flex-col justify-between rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border transition-colors hover:bg-neutral-2">
+          <article id={`project-${p.id}`} data-search-target tabindex="-1" class="lumen-tilt-sheet flex flex-col justify-between rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border transition-colors hover:bg-neutral-2">
             <div>
               <div class="flex items-center justify-between gap-3">
                 <span class={`rounded-full border px-2.5 py-0.5 font-mono text-caption-10 ${st.cls}`}>
@@ -66,7 +68,7 @@ const statusLabels: Record<string, { text: string; cls: string }> = {
               )}
 
               <div class="flex items-center gap-3 text-label-12">
-                {p.demo_url && p.demo_url !== '#' && (
+                {isPublicLink(p.demo_url) && (
                   <a
                     href={p.demo_url}
                     class="inline-flex items-center gap-1 rounded-md bg-accent px-3 py-1.5 font-medium text-white transition-opacity hover:opacity-90"
@@ -74,7 +76,7 @@ const statusLabels: Record<string, { text: string; cls: string }> = {
                     <span>访问预览 ↗</span>
                   </a>
                 )}
-                {p.repo_url && (
+                {isPublicLink(p.repo_url) && (
                   <a
                     href={p.repo_url}
                     target="_blank"

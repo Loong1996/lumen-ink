@@ -45,3 +45,24 @@ export function sanitizeHexColor(raw: unknown, fallback = '#af5744'): string {
   const s = String(raw || '').trim();
   return /^#[0-9a-fA-F]{6}$/.test(s) ? s.toLowerCase() : fallback;
 }
+
+// Ignore scaffold links on public pages without overwriting saved Studio values.
+const placeholders = new Set([
+  'x.com',
+  'twitter.com',
+  't.me',
+  'space.bilibili.com',
+  'music.163.com',
+  'github.com',
+]);
+export function isPublicLink(raw: string): boolean {
+  if (!raw || raw === '#') return false;
+  if (raw.startsWith('/')) return !raw.startsWith('//');
+  if (raw.startsWith('mailto:')) return !/@example\.com(?:\?|$)/i.test(raw);
+  const safe = sanitizeHttpUrl(raw);
+  if (!safe) return false;
+  const { hostname, pathname, hash } = new URL(safe);
+  const host = hostname.replace(/^www\./, '');
+  if (host === 'example.com') return false;
+  return !placeholders.has(host) || pathname !== '/' || hash.length > 2;
+}

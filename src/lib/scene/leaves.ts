@@ -52,7 +52,7 @@ export function createLeaves(
   const tumblingLeaves: TumblingLeaf[] = [];
   const leafRand = lcg(99173);
   const bgLeafCount = isHome ? 18 : 16;
-  const fgLeafCount = isHome ? 2 : 0;
+  const fgLeafCount = isHome && !ctx.quality.compact ? 2 : 0;
 
   for (let i = 0; i < bgLeafCount + fgLeafCount; i++) {
     const isFg = i >= bgLeafCount;
@@ -85,14 +85,14 @@ export function createLeaves(
     tumblingLeaves.push(tl);
   }
 
-  // Act II: 320 Wind-Gust Leaves (/lettra/textures/gust-leaves.webp 3x2 atlas)
+  // Act II: Wind-Gust Leaves (/lettra/textures/gust-leaves.webp 3x2 atlas)
   let gustMesh: THREE.InstancedMesh | null = null;
   const uGustAirborne = { value: 0 };
   let messageLeafMesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial> | null = null;
 
-  if (isHome) {
+  const gustCount = 240;
+  function prepareFlight() {
     const gustTex = loadTex('/lettra/textures/gust-leaves.webp', true, false);
-    const gustCount = 240;
     const gustGeom = track(new THREE.PlaneGeometry(0.46, 1.0, 4, 8));
     const gSeeds = new Float32Array(gustCount * 4);
     const gRand = lcg(75428);
@@ -251,15 +251,14 @@ export function createLeaves(
     messageLeafMesh = new THREE.Mesh(msgGeom, msgMat);
     messageLeafMesh.frustumCulled = false;
     messageLeafMesh.renderOrder = 7;
+    msgRoot.add(messageLeafMesh);
+    scene.add(msgAnchor);
   }
   const msgAnchor = new THREE.Group();
   msgAnchor.matrixAutoUpdate = false;
   const msgRoot = new THREE.Group();
   msgAnchor.add(msgRoot);
-  if (messageLeafMesh) {
-    msgRoot.add(messageLeafMesh);
-    scene.add(msgAnchor);
-  }
+
   const camRight = new THREE.Vector3();
   const camUp = new THREE.Vector3();
   const camFwd = new THREE.Vector3();
@@ -268,6 +267,7 @@ export function createLeaves(
   let flutterClock = 0;
 
   function update(journey: number, dt: number, width: number, landLeaf?: (world: THREE.Vector3) => void) {
+    if (isHome && journey > 0.005 && !gustMesh) prepareFlight();
     const { pondStopCamDummy, pondDistance: currentPondDist } = rig;
     uGustAirborne.value = warpedRange(journey, 0.08, 1.12);
     if (journey < 1.38) leafSplashed = false;
@@ -378,6 +378,7 @@ export function createLeaves(
     }
     // Keep Gust Leaves locked in camera space during Act I -> Act II transition
     if (gustMesh) {
+      gustMesh.count = Math.round(gustCount * ctx.quality.density);
       gustMesh.visible = uGustAirborne.value > 0.005 && uGustAirborne.value < 0.995;
       if (gustMesh.visible) {
         if (journey <= 1.0) {
@@ -394,8 +395,10 @@ export function createLeaves(
     frontCanvas.style.opacity = isHome ? Math.max(0, 1 - smoothstep(0.24, 0.58, journey)).toFixed(3) : '0';
 
     if (leafVisibility > 0.01) {
+      let remaining = Math.round(bgLeafCount * ctx.quality.density);
       for (const tl of tumblingLeaves) {
-        tl.mesh.visible = true;
+        tl.mesh.visible = tl.fg || remaining-- > 0;
+        if (!tl.mesh.visible) continue;
         const flutter = Math.sin(uTime.value * 1.4 + tl.phase) * 0.55;
         tl.offset.x += (tl.vel.x + flutter) * dt;
         tl.offset.y += (tl.vel.y + Math.cos(uTime.value * 1.1 + tl.phase) * 0.22) * dt;

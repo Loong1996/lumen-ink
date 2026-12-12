@@ -50,6 +50,7 @@ const posts = listPublishedPosts({ category: selectedCat });
     </header>
 
     <div class="divide-y divide-border">
+      {!posts.length && <p class="col-span-full py-8 text-center font-serif text-copy-14 text-neutral-7">这里还没有公开的文稿。</p>}
       {posts.map((post) => (
         <a
           href={`/posts/${post.slug}`}

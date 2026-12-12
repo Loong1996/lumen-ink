@@ -1,0 +1,22 @@
+---
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { getSettings } from '../lib/database';
+const settings = getSettings();
+---
+<SiteLayout activeNav="privacy" title="隐私说明" description="本站如何记录访问、保存阅读进度和处理互动信息。">
+  <article class="lumen-prose mx-auto max-w-2xl px-6 py-12">
+    <h1>隐私说明</h1>
+    <h2>访问记录</h2>
+    <p>{settings.enable_visit_logging === '0'
+      ? '本站已关闭新增访问统计。此前的记录可能仍保留。'
+      : '本站记录访问时间、IP 地址、设备与浏览器、页面路径、来源及可用的地区信息，用于统计访问量。数据库最多保留最近 500 条访问记录和 10,000 个访客档案。'}
+      站主可以另外控制是否公开汇总数字。</p>
+    <h2>浏览器中的数据</h2>
+    <p>主题、场景偏好、公开长文的阅读位置以及上次评论时的昵称和网址保存在当前浏览器。可以通过清除此站点的浏览数据移除。信笺和显示器的输入只用于本页预览。</p>
+    <h2>留言和互动</h2>
+    <p>发布留言或申请友链时，请只填写愿意提交的资料。昵称、网址和留言可能公开。评论会保存 IP 地址，互动去重、请求限流和登录保护也会使用访问信息，这些功能独立于访问统计。</p>
+    <h2>外部请求</h2>
+    <p>加载字体、头像或外部插图时，浏览器可能会向对应服务请求资源。使用「问知识库」时，若站主配置了外部模型服务，你的问题和相关公开内容会发送到该服务。请勿在问题中填写敏感信息。</p>
+    <p>如需联系站主，可访问<a href="/about">关于页</a>。</p>
+  </article>
+</SiteLayout>

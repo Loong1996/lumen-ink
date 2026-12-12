@@ -1,0 +1,29 @@
+services:
+  site:
+    build:
+      context: .
+      args:
+        LUMEN_ORIGIN: ${SITE_URL:-}
+    image: ${LUMEN_IMAGE:-lumen-ink:local}
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${BIND_IP:-127.0.0.1}:${PORT:-4321}:4321"
+    environment:
+      SITE_URL: ${SITE_URL:-}
+      TZ: ${TZ:-Asia/Shanghai}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      SEED_DEMO: ${SEED_DEMO:-false}
+      BACKUP_INTERVAL_HOURS: ${BACKUP_INTERVAL_HOURS:-24}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+    volumes:
+      - site-data:/app/data
+      - site-backups:/app/backups
+volumes:
+  site-data:
+  site-backups:

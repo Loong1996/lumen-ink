@@ -4,7 +4,7 @@ import { smoothstep } from './math';
 
 // The focus plane follows the maple. Sample the depth attachment rather than
 // blurring a strip of the screen, keeping the crest and distant sky sharp.
-export function createDepthOfField({ renderer, camera, scene, track }: SceneContext) {
+export function createDepthOfField({ renderer, camera, scene, track, quality }: SceneContext) {
   const target = track(new THREE.WebGLRenderTarget(1, 1, { depthTexture: new THREE.DepthTexture(1, 1) }));
   const output = new THREE.Scene();
   const lens = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
@@ -58,13 +58,13 @@ export function createDepthOfField({ renderer, camera, scene, track }: SceneCont
   );
   output.add(new THREE.Mesh(track(new THREE.PlaneGeometry(2, 2)), material));
   return (journey: number) => {
-    if (journey >= 0.32) return false;
+    if (journey >= 0.32 || !quality.focus) return false;
     const { width, height } = renderer.domElement;
     const scale = Math.min(1, 2200 / Math.max(width, height));
     target.setSize(Math.round(width * scale), Math.round(height * scale));
     uniforms.focus.value = camera.position.z - 3.5;
     uniforms.texel.value.set(1 / target.width, 1 / target.height);
-    uniforms.aperture.value = target.height * 0.0145 * (1 - smoothstep(0.04, 0.32, journey));
+    uniforms.aperture.value = target.height * 0.0145 * quality.focus * (1 - smoothstep(0.04, 0.32, journey));
     renderer.setRenderTarget(target);
     renderer.render(scene, camera);
     renderer.setRenderTarget(null);

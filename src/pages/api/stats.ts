@@ -1,9 +1,13 @@
 import type { APIRoute } from 'astro';
-import { db, extractVisitorMeta, getSiteStats } from '../../lib/database';
+import { db, extractVisitorMeta, getSettings, getSiteStats } from '../../lib/database';
 import { nowFormatted } from '../../lib/time';
 import { readBoundedJson } from '../../lib/http';
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
+  const settings = getSettings();
+  if (settings.enable_visit_logging === '0' || settings.enable_visitor_stats === '0') {
+    return new Response(null, { status: 204 });
+  }
   let pagePath = '/';
   try {
     const body = await readBoundedJson<{ path?: string }>(request, 4 * 1024);

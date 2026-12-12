@@ -1,19 +1,12 @@
 // Exercise the actual SSR build against an isolated, disposable SQLite database.
+import { randomUUID } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
-import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
-import net from 'node:net';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
-import { setTimeout as wait } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
+import { startSite } from './fixture.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { join } from 'node:path';
 
-const cwd = await mkdtemp(path.join(tmpdir(), 'lumen-site-test-'));
-const password = randomUUID();
-let server, origin;
+let origin, password, site;
 const get = (pathname) => fetch(origin + pathname);
 const post = (pathname, body, cookie = '') =>
   fetch(origin + pathname, {
@@ -24,39 +17,19 @@ const post = (pathname, body, cookie = '') =>
 const cookie = (response) => response.headers.get('set-cookie').split(';')[0];
 
 before(async () => {
-  const host = '127.0.0.1';
-  const probe = net.createServer().listen(0, host);
-  await once(probe, 'listening');
-  const port = String(probe.address().port);
-  await new Promise((resolve) => probe.close(resolve));
-  origin = 'http://' + host + ':' + port;
-  server = spawn(process.execPath, [fileURLToPath(new URL('../dist/server/entry.mjs', import.meta.url))], {
-    cwd,
-    stdio: ['ignore', 'ignore', 'inherit'],
-    env: {
-      ...process.env,
-      HOST: host,
-      PORT: port,
-      SITE_URL: origin,
-      ADMIN_PASSWORD: password,
-      COOKIE_SECURE: 'false',
-    },
-  });
-  for (let attempt = 0; attempt < 100; attempt++) {
-    if (server.exitCode !== null) throw new Error('SSR server exited before startup');
-    const response = await get('/rss.xml').catch(() => null);
-    if (response?.ok) return;
-    await wait(100);
-  }
-  throw new Error('SSR server did not start');
+  site = await startSite();
+  ({ password, origin } = site);
 });
-after(async () => {
-  if (server && server.exitCode === null) {
-    const closed = once(server, 'exit');
-    server.kill('SIGTERM');
-    await closed;
-  }
-  await rm(cwd, { recursive: true });
+after(async () => site?.close());
+
+test('clean production install has no demo records or placeholder contacts', async () => {
+  const home = await (await get('/')).text();
+  assert.doesNotMatch(
+    home,
+    /hello@example|href="https:\/\/(?:x.com|t.me|music.163.com|space.bilibili.com)\/?"/
+  );
+  assert.match(home, /第一篇文稿还在酝酿中/);
+  assert.doesNotMatch(await (await get('/projects')).text(), /AgentFlow Studio/);
 });
 
 test('public routes, scene anchors and interactive controls', async () => {
@@ -118,7 +91,7 @@ test('the studio mounts all panels only after sign-in', async () => {
   for (const name of ['post', 'note', 'curation', 'project', 'friend', 'timeline', 'visitors', 'profile']) {
     assert.equal(studio.split('id="tab-' + name + '"').length, 2, name);
   }
-  assert.equal(studio.match(/data-switch-key=/g)?.length, 7);
+  assert.equal(studio.match(/data-switch-key=/g)?.length, 8);
 });
 
 test('private post body and summary remain private across the new list and detail modules', async () => {
@@ -157,4 +130,101 @@ test('private post body and summary remain private across the new list and detai
     await fetch(origin + '/posts/test-folio', { headers: { cookie: cookie(auth) } })
   ).text();
   assert.ok(preview.includes(content));
+});
+
+test('only public content gets canonical URLs, social cards, related links and sitemap entries', async () => {
+  const auth = cookie(await post('/api/studio', { action: 'login', password }));
+  for (const [slug, extra] of [
+    ['alpha', {}],
+    ['beta', {}],
+    ['hidden', { draft: true }],
+    ['locked', { access_password: 'private' }],
+    ['中文文章', {}],
+  ]) {
+    const result = await post(
+      '/api/studio',
+      {
+        action: 'save_post',
+        slug,
+        title: slug + ' </script> & writing',
+        category: '笔墨',
+        tags: '技术,测试',
+        summary: 'summary ' + slug,
+        content: 'WebGL 测试与文稿 writing ' + slug,
+        ...extra,
+      },
+      auth
+    );
+    assert.equal(result.status, 200);
+  }
+  const html = await (await get('/posts/alpha?theme=dark')).text();
+  assert.ok(html.includes('rel="canonical" href="' + origin + '/posts/alpha"'));
+  assert.ok(html.includes('property="og:image" content="' + origin + '/share.png"'));
+  assert.equal((await get('/share.png')).status, 200);
+  const ld = JSON.parse(html.match(/type="application\/ld\+json"[^>]*>(.*?)<\/script>/s)[1]);
+  assert.equal(ld['@type'], 'BlogPosting');
+  assert.equal(ld.headline, 'alpha </script> & writing');
+  const related = html.match(/id="related-posts"(.*?)<\/nav>/s)[1];
+  assert.match(related, /posts\/beta/);
+  assert.doesNotMatch(related, /posts\/(?:locked|hidden|alpha)/);
+  const map = await (await get('/sitemap.xml')).text();
+  assert.ok(map.includes(origin + '/posts/alpha'));
+  assert.doesNotMatch(map, /posts\/(?:hidden|locked|test-folio)|\/studio|\/api\//);
+  assert.ok((await (await get('/robots.txt')).text()).includes('Sitemap: ' + origin + '/sitemap.xml'));
+  for (const route of ['/posts/hidden', '/posts/no-such-post', '/not-found']) {
+    const missing = await get(route);
+    assert.equal(missing.status, 404, route);
+    assert.match(await missing.text(), /这片叶子漂远了/);
+  }
+  assert.equal((await get('/posts/' + encodeURIComponent('中文文章'))).status, 200);
+  for (const route of ['/studio', '/posts/locked']) {
+    const page = await (await get(route)).text();
+    assert.match(page, /noindex/);
+    assert.doesNotMatch(page, /og:image|application\/ld\+json|summary locked|data-reading-key/);
+  }
+});
+
+test('disabling visit collection stops statistics and article increments', async () => {
+  const auth = cookie(await post('/api/studio', { action: 'login', password }));
+  const result = await post(
+    '/api/studio',
+    { action: 'save_settings', settings: { enable_visit_logging: '0' } },
+    auth
+  );
+  assert.equal(result.status, 200);
+  const db = new DatabaseSync(join(site.cwd, 'data', 'lumen.db'), { readOnly: true });
+  try {
+    const read = () =>
+      db
+        .prepare(
+          "SELECT (SELECT count(*) FROM visit_logs) AS logs, (SELECT value FROM site_settings WHERE key='total_views') AS views,(SELECT sum(views) FROM posts) AS articles"
+        )
+        .get();
+    const initial = read();
+    await get('/');
+    await get('/posts/alpha');
+    assert.equal((await post('/api/stats', { path: '/' })).status, 204);
+    assert.deepEqual(read(), initial);
+  } finally {
+    db.close();
+  }
+});
+
+test('demo content is opt-in and does not come back after intentional deletion', async () => {
+  const demo = await startSite({ demo: true });
+  try {
+    const db = new DatabaseSync(join(demo.cwd, 'data', 'lumen.db'));
+    try {
+      assert.ok(db.prepare('SELECT count(*) AS n FROM projects').get().n > 0);
+      db.exec('DELETE FROM projects; DELETE FROM posts;');
+    } finally {
+      db.close();
+    }
+    await demo.restart();
+    const html = await (await fetch(demo.origin + '/')).text();
+    assert.match(html, /第一篇文稿还在酝酿中/);
+    assert.doesNotMatch(html, /AgentFlow Studio/);
+  } finally {
+    await demo.close();
+  }
 });

@@ -1,0 +1,14 @@
+**
+!package.json
+!package-lock.json
+!astro.config.mjs
+!tsconfig.json
+!public/
+!public/**
+public/lettra/compact/
+!src/
+!src/**
+!scripts/
+!scripts/**
+!LICENSE
+**/.DS_Store

@@ -170,12 +170,7 @@ export function createPond(ctx: SceneContext, pondOrigin: THREE.Vector3, falling
 
   window.addEventListener(
     'pointermove',
-    (e) => {
-      pointerNdc.set(
-        (e.clientX / Math.max(1, window.innerWidth)) * 2 - 1,
-        -(e.clientY / Math.max(1, window.innerHeight)) * 2 + 1
-      );
-
+    () => {
       const journey = computeScrollJourney();
       if (
         !document.querySelector('#folio-dialog[open]') &&

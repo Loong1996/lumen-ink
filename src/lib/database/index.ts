@@ -1,4 +1,4 @@
-// Initialise schema and demo data before serving the first request.
+// Initialize settings once before serving requests.
 import './seed';
 export * from './connection';
 export { DEFAULT_AVATAR } from './defaults';

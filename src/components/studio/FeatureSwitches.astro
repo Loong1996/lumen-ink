@@ -38,9 +38,14 @@ const { settings } = Astro.props;
         desc: '关闭后仅展示已有友链，隐藏访客在线申请表单',
       },
       {
+        key: 'enable_visit_logging',
+        title: '记录访问足迹',
+        desc: '关闭后停止记录访问 IP、路径和浏览量，保留历史记录。互动和登录仍单独处理。',
+      },
+      {
         key: 'enable_visitor_stats',
         title: '前台公开访客统计条',
-        desc: '关闭后前台页脚隐藏 PV / UV / 在线人数（后台仍正常统计）',
+        desc: '控制页脚和关于页的数据展示，访问记录单独设置',
       },
       {
         key: 'enable_ai_assistant',

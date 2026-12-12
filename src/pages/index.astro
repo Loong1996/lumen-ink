@@ -118,7 +118,7 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
         </div>
 
         <!-- Bottom Center Connected Frosted Double-Pill: [ Scroll Down ][ v ] -->
-        <div id="hero-scroll-wrap" class="lumen-reveal lumen-delay-3 flex justify-center pt-4 will-change-transform">
+        <div id="hero-scroll-wrap" class="lumen-reveal lumen-delay-3 flex items-center justify-center gap-2 pt-4 will-change-transform">
           <button
             type="button"
             id="hero-scroll-btn"
@@ -128,7 +128,7 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
               style="font-family: var(--font-lumen-serif);"
               class="lumen-frosted-pill inline-flex h-10 items-center rounded-full px-5 text-[13px] tracking-[0.02em] transition-transform group-hover:scale-[1.02]"
             >
-              Scroll Down · 向下漫游
+              <span class="tour-english">Scroll Down ·&nbsp;</span>向下漫游
             </span>
             <span class="lumen-frosted-pill inline-flex size-10 items-center justify-center rounded-full transition-transform group-hover:translate-y-0.5">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -136,6 +136,7 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
               </svg>
             </span>
           </button>
+          <a id="skip-journey" href="#scene-sheet" class="lumen-frosted-pill inline-flex h-10 items-center rounded-full px-4 font-serif text-[13px]">直接阅读 ↘</a>
         </div>
       </section>
       <section
@@ -263,6 +264,7 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
      compact devices. Keep all seven links reachable on short screens. */
   @media (max-width: 767px) {
     #stage-act-hero { padding-block: 2rem calc(5rem + env(safe-area-inset-bottom, 0px)); }
+    :global(html[data-scene="sky"]) #hero-stage > p { text-shadow: 0 1px 4px #180b04cc, 0 1px 15px #241208b3; }
     #hero-cmd-pill { padding-inline: 12px; gap: 8px; }
   }
   @media (max-height: 640px) {
@@ -292,6 +294,11 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
     #stage-act-pond { padding-block: 12px 68px; }
   }
   #scene-exit { height: 290svh; }
+  @media (max-width: 767px), (max-height: 510px) {
+    #hero-scroll-btn > span:first-child { padding-inline: .85rem; }
+    .tour-english { display: none; }
+    #skip-journey { padding-inline: .75rem; }
+  }
   :global(html[data-scene="sky"]) #shore-link a,
   :global(html[data-scene="sky"]) #scene-finale a {
     background: rgba(28, 21, 14, .72);

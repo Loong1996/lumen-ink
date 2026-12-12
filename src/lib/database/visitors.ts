@@ -92,7 +92,9 @@ export function getVisitorFingerprint(request: Request, clientAddress?: string):
 }
 
 export function recordPageVisit(request?: Request, clientAddress?: string, overridePath?: string) {
-  const cur = parseInt(getSettings().total_views || '0', 10) || 0;
+  const settings = getSettings();
+  const cur = parseInt(settings.total_views || '0', 10) || 0;
+  if (settings.enable_visit_logging === '0') return cur;
   const next = cur + 1;
   updateSettings({ total_views: String(next) });
 
@@ -186,8 +188,8 @@ export function getSiteStats() {
     wanWords,
     days,
     totalViews: parseInt(settings.total_views || '0', 10) || 0,
-    uniqueVisitors: Math.max(1, uvRow?.c || 1),
-    todayVisitors: Math.max(1, todayRow?.c || 1),
-    onlineNow: Math.max(1, onlineRow?.c || 1),
+    uniqueVisitors: uvRow.c,
+    todayVisitors: todayRow.c,
+    onlineNow: onlineRow.c,
   };
 }

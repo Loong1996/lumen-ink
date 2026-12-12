@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import { ClientRouter } from 'astro:transitions';
+import PageMetadata from '../components/PageMetadata.astro';
 import SceneCanvas from '../components/SceneCanvas.astro';
 import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
@@ -10,8 +11,10 @@ import { sanitizeHexColor } from '../lib/validation';
 
 interface Props {
   title?: string;
+  noindex?: boolean;
+  article?: { title: string; created_at: string; updated_at: string; category: string };
   description?: string;
-  activeNav?: 'home' | 'posts' | 'notes' | 'curations' | 'projects' | 'friends' | 'timeline' | 'about' | 'studio';
+  activeNav?: 'home' | 'posts' | 'notes' | 'curations' | 'projects' | 'friends' | 'timeline' | 'about' | 'studio' | 'missing' | 'privacy';
 }
 
 const settings = getSettings();
@@ -46,6 +49,12 @@ const gfontsHref =
     <title>{pageTitle}</title>
     <link rel="icon" href={settings.avatar_url || DEFAULT_AVATAR} />
     <meta name="description" content={description} />
+    {Astro.props.noindex || activeNav === 'studio' ? (
+      <meta name="robots" content="noindex, nofollow" />
+    ) : (
+      <PageMetadata brand={settings.brand_title} author={settings.owner_name} siteUrl={settings.site_url}
+        title={pageTitle} description={description} article={Astro.props.article} />
+    )}
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link id="lumen-gfonts" rel="stylesheet" href={gfontsHref} media="print" />
@@ -96,7 +105,7 @@ const gfontsHref =
     </script>
   </head>
 
-  <body class="relative flex min-h-screen flex-col selection:bg-accent/20">
+  <body data-heartbeat={activeNav !== 'studio' && settings.enable_visit_logging !== '0' && settings.enable_visitor_stats !== '0' ? 'on' : 'off'} class="relative flex min-h-screen flex-col selection:bg-accent/20">
     <SceneCanvas isHome={activeNav === 'home'} />
 
     <SiteHeader settings={settings} activeNav={activeNav} defaultScene={defaultScene} />

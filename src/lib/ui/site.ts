@@ -13,6 +13,15 @@ function bindGlobalUI() {
   bindAudio(signal);
   bindDialogs(signal, setMobileOpen);
 
+  function findTarget() {
+    const target = document.getElementById(location.hash.slice(1));
+    if (!target?.hasAttribute('data-search-target')) return;
+    target.focus({ preventScroll: true });
+    target.scrollIntoView({ behavior: 'instant', block: 'center' });
+  }
+  findTarget();
+  window.addEventListener('hashchange', findTarget, { signal });
+
   // Interactive 3D Tilt Physics for Floating Paper Sheets (.lumen-tilt-sheet)
   document.querySelectorAll<HTMLElement>('.lumen-tilt-sheet').forEach((card) => {
     card.addEventListener(
@@ -46,6 +55,7 @@ document.addEventListener('astro:before-swap', () => {
 
 document.addEventListener('astro:page-load', () => {
   bindGlobalUI();
+  if (document.body.dataset.heartbeat !== 'on') return;
   // Live visitor heartbeat update with current pathname
   fetch('/api/stats', {
     method: 'POST',

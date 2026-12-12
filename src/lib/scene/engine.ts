@@ -8,6 +8,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import type { SceneContext, SceneCallbacks, SceneHandle } from './context';
+import { createQuality } from './quality';
 import { createJourneyReader } from './journey';
 import { createDepthOfField } from './depth-of-field';
 import { createSky } from './sky';
@@ -37,7 +38,9 @@ export function mountScene(
 
   let width = window.innerWidth;
   let height = window.innerHeight;
-  let dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const quality = createQuality();
+  const dpr = quality.pixelRatio(width, height);
+  backCanvas.dataset.quality = quality.name;
 
   const getMode = (): 'sky' | 'washi' =>
     document.documentElement.dataset.scene === 'washi' ? 'washi' : 'sky';
@@ -59,7 +62,7 @@ export function mountScene(
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
 
-    if (isHome) {
+    if (isHome && !quality.compact) {
       fgRenderer = new THREE.WebGLRenderer({
         canvas: frontCanvas,
         antialias: true,
@@ -100,6 +103,9 @@ export function mountScene(
   const texLoader = new THREE.TextureLoader(loading);
   const textures = new Map<string, THREE.Texture>();
   const loadTex = (url: string, srgb = true, repeat = false): THREE.Texture => {
+    if (quality.compact && /\/(leaf-clumps|hero-clouds-v2|falling-leaf|message-leaf-stem)\.webp$/.test(url)) {
+      url = url.replace('/textures/', '/compact/');
+    }
     const key = [url, srgb, repeat].join('|');
     const cached = textures.get(key);
     if (cached) return cached;
@@ -117,6 +123,7 @@ export function mountScene(
   const smoothPointer = new THREE.Vector2(0, 0);
 
   const ctx: SceneContext = {
+    quality,
     scene,
     camera,
     renderer,
@@ -137,12 +144,12 @@ export function mountScene(
   const rig = createCameraRig(ctx, createSky(ctx));
   rig.resize(width, height);
   const leaves = createLeaves(ctx, fgScene, frontCanvas, isHome, rig);
-  const pond = isHome ? createPond(ctx, rig.pondOrigin, leaves.fallingLeafTex) : undefined;
+  let pond: ReturnType<typeof createPond> | undefined;
   let canopy: ReturnType<typeof createCanopy> | undefined;
   let finale: ReturnType<typeof createFinale> | undefined;
   const footer = document.getElementById('scene-footer');
 
-  if (pond) {
+  if (isHome) {
     const dracoLoader = track(new DRACOLoader());
     dracoLoader.setDecoderPath('/lettra/draco/');
     const gltfLoader = new GLTFLoader();
@@ -153,19 +160,18 @@ export function mountScene(
       })
     );
 
-    canopy = createCanopy(ctx, gltfLoader, pond.shore);
+    canopy = createCanopy(ctx, gltfLoader);
     void Promise.all([imagesReady, canopy.ready]).then(() => {
       assetsReady = true;
     });
-  } else {
-    window.addEventListener(
-      'pointermove',
-      (e) => {
-        pointerNdc.set((2 * e.clientX) / width - 1, 1 - (2 * e.clientY) / height);
-      },
-      { passive: true, signal: abort.signal }
-    );
   }
+  window.addEventListener(
+    'pointermove',
+    (e) => {
+      pointerNdc.set((2 * e.clientX) / width - 1, 1 - (2 * e.clientY) / height);
+    },
+    { passive: true, signal: abort.signal }
+  );
   function syncThemeAndMode() {
     const mode = getMode();
     callbacks.onJourney?.(computeScrollJourney());
@@ -183,6 +189,14 @@ export function mountScene(
   }
 
   syncThemeAndMode();
+  function resizeRenderers() {
+    const ratio = quality.pixelRatio(width, height);
+    backCanvas.dataset.quality = quality.name;
+    for (const layer of [renderer, fgRenderer]) {
+      layer?.setDrawingBufferSize(width, height, ratio);
+    }
+  }
+
   let resizeTimer: ReturnType<typeof setTimeout>;
   window.addEventListener(
     'resize',
@@ -191,11 +205,7 @@ export function mountScene(
       resizeTimer = setTimeout(() => {
         width = window.innerWidth;
         height = window.innerHeight;
-        dpr = Math.min(window.devicePixelRatio || 1, 2);
-        renderer?.setPixelRatio(dpr);
-        renderer?.setSize(width, height, false);
-        fgRenderer?.setPixelRatio(dpr);
-        fgRenderer?.setSize(width, height, false);
+        resizeRenderers();
         rig.resize(width, height);
         if (getMode() === 'washi') drawPaper(washiCanvas);
       }, 100);
@@ -210,7 +220,8 @@ export function mountScene(
     if (disposed) return;
     rafId = requestAnimationFrame(animate);
 
-    const dt = Math.min(0.05, (now - lastNow) / 1000);
+    const frameTime = (now - lastNow) / 1000;
+    const dt = Math.min(0.05, frameTime);
     lastNow = now;
 
     const journey = computeScrollJourney();
@@ -221,6 +232,16 @@ export function mountScene(
 
     if (getMode() === 'washi' || !renderer) return;
 
+    if (initialFrame && quality.sample(frameTime)) resizeRenderers();
+    // Allocate the wave buffers, pond textures and koi only as the reader
+    // approaches the dive. This also works for deep links and instant jumps.
+    if (journey > 0.52 && canopy && !pond) {
+      const bank = createPond(ctx, rig.pondOrigin, leaves.fallingLeafTex);
+      pond = bank;
+      void canopy.ready.then((rocks) => {
+        if (rocks && !disposed) bank.shore.addRocks(rocks);
+      });
+    }
     const motionDt = motion.matches ? 0 : dt;
     uTime.value += motionDt;
 
@@ -233,7 +254,7 @@ export function mountScene(
 
     rig.place(journey, width, pond?.shore.folio.update(dt) ?? 0);
     if (canopy) canopy.heroGroup.visible = journey < 1.55;
-    if (journey > 1.2) finale?.prepare();
+    if (journey > 2.68) finale?.prepare();
     const leafVisibility = leaves.update(journey, motionDt, width, pond?.landLeaf);
     pond?.update(journey, motionDt, width, !!finale?.ready);
     const footerProgress =

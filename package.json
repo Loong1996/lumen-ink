@@ -13,8 +13,14 @@
     "check": "astro check",
     "build": "astro build",
     "preview": "node ./dist/server/entry.mjs",
-    "start": "node ./dist/server/entry.mjs",
-    "test": "npm run build && node --test tests/*.test.mjs"
+    "start": "node --import ./scripts/schedule.mjs ./dist/server/entry.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs",
+    "predev": "node scripts/textures.mjs",
+    "prebuild": "node scripts/textures.mjs",
+    "backup": "node scripts/backup.mjs create",
+    "backup:verify": "node scripts/backup.mjs verify",
+    "backup:restore": "node scripts/backup.mjs restore",
+    "test:e2e": "playwright test"
   },
   "dependencies": {
     "@astrojs/node": "^9.0.0",
@@ -30,9 +36,11 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
+    "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.11",
     "@types/qrcode": "^1.5.6",
     "@types/three": "^0.187.0",
+    "sharp": "^0.34.5",
     "typescript": "^5.9.3"
   }
 }

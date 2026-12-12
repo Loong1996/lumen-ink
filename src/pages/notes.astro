@@ -77,8 +77,9 @@ const notes = (
     </header>
 
     <div class="relative space-y-6 before:absolute before:top-2 before:bottom-2 before:left-[11px] before:w-px before:bg-border">
+      {!notes.length && <p class="col-span-full py-8 text-center font-serif text-copy-14 text-neutral-7">这里还没有手记。</p>}
       {notes.map((n) => (
-        <article class="relative pl-9">
+        <article id={`note-${n.id}`} data-search-target tabindex="-1" class="relative pl-9">
           <span
             aria-hidden="true"
             class="absolute top-2 left-[7px] size-[9px] rounded-full bg-paper ring-2 ring-accent"

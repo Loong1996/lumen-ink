@@ -16,6 +16,8 @@ export interface SiteSettings {
   status_emoji: string;
   status_text: string;
   site_launch_date: string;
+  site_url: string;
+  enable_visit_logging: string;
   total_views: string;
   social_github: string;
   social_x: string;

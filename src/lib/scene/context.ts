@@ -1,3 +1,4 @@
+import type { createQuality } from './quality';
 import type * as THREE from 'three';
 
 export interface SceneCallbacks {
@@ -13,6 +14,7 @@ export interface SceneHandle {
 }
 
 export interface SceneContext {
+  quality: ReturnType<typeof createQuality>;
   scene: THREE.Scene;
   camera: THREE.PerspectiveCamera;
   renderer: THREE.WebGLRenderer;

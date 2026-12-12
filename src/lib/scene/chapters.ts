@@ -33,6 +33,19 @@ function bindHomeInteractions() {
     .getElementById('hero-scroll-btn')
     ?.addEventListener('click', () => jumpTo('scene-sky'), { signal });
 
+  document.getElementById('skip-journey')?.addEventListener(
+    'click',
+    (event) => {
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      const sheet = document.getElementById('scene-sheet');
+      if (!sheet) return;
+      event.preventDefault();
+      sheet.scrollIntoView({ behavior: 'instant' });
+      sheet.focus({ preventScroll: true });
+    },
+    { signal }
+  );
+
   // 2. Hero Command Pill -> opens the global Cmd+K Search & AI Knowledge Modal
   document.getElementById('hero-cmd-pill')?.addEventListener(
     'click',

@@ -1,28 +1,22 @@
 import { db } from './connection';
-import { DEFAULT_AVATAR, DEFAULT_SETTINGS } from './defaults';
+import { DEFAULT_SETTINGS } from './defaults';
+import { nowFormatted } from '../time';
 
-function seedIfEmpty() {
-  const getSettingStmt = db.prepare('SELECT value FROM site_settings WHERE key = ?');
-  const insertSettingStmt = db.prepare('INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)');
-  for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) {
-    if (!getSettingStmt.get(k)) {
-      insertSettingStmt.run(k, v);
-    }
+function initializeSite() {
+  // Upgraded installations already have settings. An empty content table is
+  // never a signal to recreate demo material.
+  const firstRun = !db
+    .prepare("SELECT 1 FROM site_settings WHERE key IN ('owner_name','initialized') LIMIT 1")
+    .get();
+  const insert = db.prepare('INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)');
+  for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+    insert.run(key, key === 'site_launch_date' ? nowFormatted().slice(0, 10) : value);
   }
-  // Upgrade legacy pink accent & monochrome placeholder avatar from initial scaffold
-  const curAccent = getSettingStmt.get('accent_color') as { value: string } | undefined;
-  if (curAccent?.value === '#c56473') {
-    db.prepare('UPDATE site_settings SET value = ? WHERE key = ?').run('#af5744', 'accent_color');
-  }
-  const curAvatar = getSettingStmt.get('avatar_url') as { value: string } | undefined;
-  if (
-    curAvatar?.value?.includes('#f0efeb') ||
-    curAvatar?.value?.includes('rx%3D%22100%22') ||
-    curAvatar?.value?.includes('rx="100"')
-  ) {
-    db.prepare('UPDATE site_settings SET value = ? WHERE key = ?').run(DEFAULT_AVATAR, 'avatar_url');
-  }
+  insert.run('initialized', '1');
+  if (firstRun && process.env.SEED_DEMO === 'true') insertExamples();
+}
 
+function insertExamples() {
   const postCount = (db.prepare('SELECT COUNT(*) as c FROM posts').get() as { c: number }).c;
   if (postCount === 0) {
     const insertPost = db.prepare(`
@@ -175,7 +169,7 @@ type ExperimentStage = 'idea' | 'running' | 'shipped';
       'experiment',
       'TypeScript,LLM Agents,MCP,CLI',
       '#',
-      'https://github.com',
+      '',
       1,
       2,
       '2026-11-18'
@@ -188,7 +182,7 @@ type ExperimentStage = 'idea' | 'running' | 'shipped';
       'shipped',
       'React,Local-First,Markdown',
       '#',
-      'https://github.com',
+      '',
       1,
       3,
       '2026-10-02'
@@ -236,7 +230,7 @@ type ExperimentStage = 'idea' | 'running' | 'shipped';
       'guestbook',
       'Lin',
       '',
-      'https://example.com',
+      '',
       '首屏点进来真的好舒服！暖白纸张的底色加上恰到好处的留白，往下滚又有完整的项目门户，太耐看了。',
       0,
       null,
@@ -260,9 +254,30 @@ type ExperimentStage = 'idea' | 'running' | 'shipped';
     const insFriend = db.prepare(
       'INSERT INTO friends (name, url, avatar, description, approved, created_at) VALUES (?, ?, ?, ?, ?, ?)'
     );
-    insFriend.run('Innei · 静かな森', 'https://innei.in', 'https://avatars.githubusercontent.com/u/41265413?v=4', '余白 Yohaku 与 Shiro 设计者，独立创造者。', 1, '2026-12-05');
-    insFriend.run('Anthony Fu', 'https://antfu.me', 'https://avatars.githubusercontent.com/u/11247099?v=4', 'Vite / Vue / UnoCSS 核心团队成员，开源狂热者。', 1, '2026-12-05');
-    insFriend.run('Tangly1024', 'https://tangly1024.com', 'https://www.tangly1024.com/favicon.ico', 'AI 实践公开实验室与 NotionNext 作者。', 1, '2026-12-05');
+    insFriend.run(
+      'Innei · 静かな森',
+      'https://innei.in',
+      'https://avatars.githubusercontent.com/u/41265413?v=4',
+      '余白 Yohaku 与 Shiro 设计者，独立创造者。',
+      1,
+      '2026-12-05'
+    );
+    insFriend.run(
+      'Anthony Fu',
+      'https://antfu.me',
+      'https://avatars.githubusercontent.com/u/11247099?v=4',
+      'Vite / Vue / UnoCSS 核心团队成员，开源狂热者。',
+      1,
+      '2026-12-05'
+    );
+    insFriend.run(
+      'Tangly1024',
+      'https://tangly1024.com',
+      'https://www.tangly1024.com/favicon.ico',
+      'AI 实践公开实验室与 NotionNext 作者。',
+      1,
+      '2026-12-05'
+    );
   }
 
   const curCount = (db.prepare('SELECT COUNT(*) as c FROM curations').get() as { c: number }).c;
@@ -271,13 +286,80 @@ type ExperimentStage = 'idea' | 'running' | 'shipped';
       `INSERT INTO curations (kind, title, creator, status, rating, comment, link, cover_url, created_at)
        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
     );
-    insCur.run('book', '《设计中的设计》', '原研哉', '重读', 5, '关于「白」与「余白」最通透的东方设计哲学阐释：白不是没有颜色，而是感受性的容器。', '', '', '2026-12-04');
-    insCur.run('book', '《软件设计哲学》', 'John Ousterhout', '已读', 5, '对抗系统复杂性的深模块原则，每隔一年重翻都有新体会。', '', '', '2026-11-22');
-    insCur.run('screen', '《坂本龙一：杰作 Opus》', '空音央', '已看', 5, '黑白光影与呼吸声同频，钢琴最后一个音符落下后的留白胜过千言万语。', '', '', '2026-11-28');
-    insCur.run('music', 'Merry Christmas Mr. Lawrence', 'Ryuichi Sakamoto', '常听', 5, '深夜写代码与整理思绪时最常循环的一首纯钢琴曲。', '', '', '2026-12-01');
-    insCur.run('gear', 'MacBook Pro M4 Max + Studio Display', 'Apple', '主力生产力', 5, '安静、冷静、视网膜级中文字体渲染无可挑剔的主力工作台。', '', '', '2026-10-15');
-    insCur.run('gear', 'HHKB Professional Hybrid Type-S', 'PFU', '常备外设', 5, '温润克制的静电容段落感，长时间写长文手指毫无负担。', '', '', '2026-09-20');
+    insCur.run(
+      'book',
+      '《设计中的设计》',
+      '原研哉',
+      '重读',
+      5,
+      '关于「白」与「余白」最通透的东方设计哲学阐释：白不是没有颜色，而是感受性的容器。',
+      '',
+      '',
+      '2026-12-04'
+    );
+    insCur.run(
+      'book',
+      '《软件设计哲学》',
+      'John Ousterhout',
+      '已读',
+      5,
+      '对抗系统复杂性的深模块原则，每隔一年重翻都有新体会。',
+      '',
+      '',
+      '2026-11-22'
+    );
+    insCur.run(
+      'screen',
+      '《坂本龙一：杰作 Opus》',
+      '空音央',
+      '已看',
+      5,
+      '黑白光影与呼吸声同频，钢琴最后一个音符落下后的留白胜过千言万语。',
+      '',
+      '',
+      '2026-11-28'
+    );
+    insCur.run(
+      'music',
+      'Merry Christmas Mr. Lawrence',
+      'Ryuichi Sakamoto',
+      '常听',
+      5,
+      '深夜写代码与整理思绪时最常循环的一首纯钢琴曲。',
+      '',
+      '',
+      '2026-12-01'
+    );
+    insCur.run(
+      'gear',
+      'MacBook Pro M4 Max + Studio Display',
+      'Apple',
+      '主力生产力',
+      5,
+      '安静、冷静、视网膜级中文字体渲染无可挑剔的主力工作台。',
+      '',
+      '',
+      '2026-10-15'
+    );
+    insCur.run(
+      'gear',
+      'HHKB Professional Hybrid Type-S',
+      'PFU',
+      '常备外设',
+      5,
+      '温润克制的静电容段落感，长时间写长文手指毫无负担。',
+      '',
+      '',
+      '2026-09-20'
+    );
   }
 }
 
-seedIfEmpty();
+db.exec('BEGIN IMMEDIATE');
+try {
+  initializeSite();
+  db.exec('COMMIT');
+} catch (error) {
+  db.exec('ROLLBACK');
+  throw error;
+}

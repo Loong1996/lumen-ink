@@ -11,3 +11,9 @@ data/
 .env.*
 !.env.example
 .DS_Store
+
+# Generated textures, test output and local backup history
+public/lettra/compact/
+backups/
+playwright-report/
+test-results/

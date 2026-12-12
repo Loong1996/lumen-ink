@@ -697,3 +697,12 @@ html.dark:root[data-scene="washi"] .lumen-inner-sheet {
 html:has(#folio-dialog[open]) :is(#site-header, #mobile-capsule, #shore-link, #lumen-scene-rail) {
   display: none;
 }
+
+[data-search-target] { scroll-margin-block: 6rem; }
+[data-search-target]:target, [data-search-target]:focus-visible {
+  outline: 2px solid var(--lumen-accent);
+  outline-offset: 5px;
+  border-radius: .8rem;
+  background-color: color-mix(in srgb, var(--lumen-accent) 9%, transparent);
+}
+#essay-prose:focus, #scene-sheet:focus { outline: none; }

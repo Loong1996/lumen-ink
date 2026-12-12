@@ -1,4 +1,5 @@
 ---
+import { isPublicLink } from '../lib/validation';
 import type { SiteSettings } from '../lib/database';
 
 interface Props {
@@ -35,7 +36,7 @@ const links = [
     label: 'RSS 订阅', href: '/rss.xml', filled: false,
     path: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M7.5 12.5a4 4 0 0 1 4 4 M7.5 8.5a8 8 0 0 1 8 8 M8 16h.1',
   },
-].filter((link) => link.href);
+].filter((link) => isPublicLink(link.href));
 ---
 
 <nav aria-label="社交与订阅" class="lumen-reveal lumen-delay-3 mt-4 flex flex-wrap gap-2">

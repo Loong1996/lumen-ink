@@ -141,7 +141,26 @@ export function bindDialogs(signal: AbortSignal, setMobileOpen: (open: boolean) 
     { signal }
   );
 
+  resultsBox?.addEventListener(
+    'click',
+    (event) => {
+      if ((event.target as Element).closest('a')) closeModal();
+    },
+    { signal }
+  );
+  function highlight(el: HTMLElement, text: string, query: string) {
+    const start = text.toLowerCase().indexOf(query.toLowerCase());
+    if (start < 0) {
+      el.textContent = text;
+      return;
+    }
+    const mark = document.createElement('mark');
+    mark.className = 'bg-accent/15 text-accent';
+    mark.textContent = text.slice(start, start + query.length);
+    el.append(text.slice(0, start), mark, text.slice(start + query.length));
+  }
   let timer: ReturnType<typeof setTimeout>;
+  signal.addEventListener('abort', () => clearTimeout(timer), { once: true });
   input?.addEventListener(
     'input',
     () => {
@@ -160,9 +179,9 @@ export function bindDialogs(signal: AbortSignal, setMobileOpen: (open: boolean) 
       }
       timer = setTimeout(async () => {
         try {
-          const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`);
+          const res = await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal });
           const data = await res.json();
-          if (!resultsBox) return;
+          if (!resultsBox || input.value.trim() !== q) return;
           if (!data.items?.length) {
             renderSearchMessage(
               resultsBox,
@@ -184,7 +203,7 @@ export function bindDialogs(signal: AbortSignal, setMobileOpen: (open: boolean) 
 
             const titleEl = document.createElement('span');
             titleEl.className = 'font-serif font-medium text-neutral-10';
-            titleEl.textContent = String(it.title || '');
+            highlight(titleEl, it.title, q);
 
             const badgeEl = document.createElement('span');
             badgeEl.className = 'rounded bg-neutral-2 px-1.5 py-0.5 font-mono text-caption-10 text-neutral-7';
@@ -194,7 +213,7 @@ export function bindDialogs(signal: AbortSignal, setMobileOpen: (open: boolean) 
 
             const snippetEl = document.createElement('p');
             snippetEl.className = 'mt-0.5 line-clamp-1 text-label-12 text-neutral-7';
-            snippetEl.textContent = String(it.snippet || '');
+            highlight(snippetEl, it.snippet, q);
 
             link.append(topRow, snippetEl);
             frag.appendChild(link);

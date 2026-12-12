@@ -44,6 +44,7 @@ const archivePosts = db
     <section class="mb-16">
       <h2 class="mb-6 font-serif text-title-20 font-medium text-neutral-10">重要纪事</h2>
       <div class="relative space-y-7 before:absolute before:top-2 before:bottom-2 before:left-[11px] before:w-px before:bg-border">
+        {!milestones.length && <p class="col-span-full py-8 text-center font-serif text-copy-14 text-neutral-7">下一件值得记录的事，会写在这里。</p>}
         {milestones.map((m) => (
           <div class="relative pl-9">
             <span

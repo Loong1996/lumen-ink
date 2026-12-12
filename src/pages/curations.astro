@@ -67,8 +67,9 @@ const kindLabels: Record<string, string> = {
     </header>
 
     <div class="grid grid-cols-1 gap-6 md:grid-cols-2">
+      {!items.length && <p class="col-span-full py-8 text-center font-serif text-copy-14 text-neutral-7">这里还没有收录内容。</p>}
       {items.map((it) => (
-        <article class="flex gap-4 rounded-xl bg-neutral-2/55 p-5 ring-1 ring-border backdrop-blur-[2px] transition-colors hover:bg-neutral-2">
+        <article id={`curation-${it.id}`} data-search-target tabindex="-1" class="flex gap-4 rounded-xl bg-neutral-2/55 p-5 ring-1 ring-border backdrop-blur-[2px] transition-colors hover:bg-neutral-2">
           {it.cover_url && (
             <img
               src={it.cover_url}

@@ -1,4 +1,5 @@
 ---
+import { isPublicLink } from '../../lib/validation';
 import type { SiteSettings } from '../../lib/database';
 const accentPresets = [
   { name: '赤陶朱砂 (原版默认)', hex: '#af5744' },
@@ -18,6 +19,8 @@ interface Props {
   envManagedPw: boolean;
 }
 const { settings, envManagedPw } = Astro.props;
+const missingOrigin = !process.env.SITE_URL && !settings.site_url;
+const placeholders = Object.entries(settings).filter(([k,v]) => k.startsWith('social_') && v && !isPublicLink(v)).length;
 ---
 
 <section id="tab-profile" class="studio-panel hidden">
@@ -27,6 +30,13 @@ const { settings, envManagedPw } = Astro.props;
       <p class="mt-1 text-label-12 text-neutral-7">保存后，导航栏、首页、页脚和「关于」页会同步使用这些设置。</p>
     </div>
 
+    {(missingOrigin || placeholders > 0) && (
+      <aside class="space-y-1 rounded-xl border border-accent/25 bg-accent/5 px-5 py-4 text-copy-13 text-neutral-8">
+        <strong class="font-serif text-accent">发布前检查</strong>
+        {missingOrigin && <p>还未设置正式域名。请填写站点地址，让 RSS、分享二维码和搜索结果指向正确的网站。</p>}
+        {placeholders > 0 && <p>有 {placeholders} 个社交链接仍指向示例地址或平台首页，前台已隐藏。填写个人主页或留空即可。</p>}
+      </aside>
+    )}
     <IdentitySettings settings={settings} />
     <FeatureSwitches settings={settings} />
 

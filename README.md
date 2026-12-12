@@ -77,7 +77,7 @@ _以微光探新知，留余白载笔墨。_
 - **邻里 (`/friends`) & 时光 (`/timeline`) & 关于 (`/about`)**：支持**访客在线自助投递友链申请**、里程碑编年归档、站点统计面板与全站留言板。
 
 ### 3. 全栈动态能力与 `/studio` 在线创作台
-- **免代码左侧栏 Web 创作后台 (`/studio`)**：采用左侧分组垂直导航布局，支持浏览器直接撰写/编辑 Markdown 文稿（含**左右分栏实时预览、本地防丢自动存稿恢复、✦ AI 一键提炼导读与英文别名、单篇阅读暗语、草稿箱、实时检索与自动分页**）、可视化头像双预览上传、发公开/私密手记、管拾遗、一键审核友链、直接以「作者」认证身份回复评论、配置 **ICP 备案号 / 公网安备号**，以及 **7 项全站交互模块开关**。
+- **免代码左侧栏 Web 创作后台 (`/studio`)**：采用左侧分组垂直导航布局，支持浏览器直接撰写/编辑 Markdown 文稿（含**左右分栏实时预览、本地防丢自动存稿恢复、✦ AI 一键提炼导读与英文别名、单篇阅读暗语、草稿箱、实时检索与自动分页**）、可视化头像双预览上传、发公开/私密手记、管拾遗、一键审核友链、直接以「作者」认证身份回复评论、配置 **ICP 备案号 / 公网安备号**，以及 **8 项全站交互模块开关**。
 - **一键全站热备打包导出 (`/api/backup`)**：利用 SQLite `VACUUM INTO` 在线一致性快照技术，一键将 `lumen.db`、全量标准 YAML Frontmatter `.md` 文稿源文件、手记归档与 `uploads/` 图床打包为 `.tar.gz` 下载到本地。
 - **剪贴板截图粘贴直传图床**：在后台编辑器中直接按 `⌘V` / `Ctrl+V` 粘贴截图，自动上传至本地持久化图床 (`/uploads/*`) 并插入 Markdown 图片语法。
 - **多维访客统计与 IP 足迹审计**：精准统计 **独立访客 (UV)**、**总计阅览 (PV)**、**今日来访** 与 **实时在线人数**；后台专属「👣 访客 IP 与足迹」面板记录真实客户端 IP（兼容 Cloudflare / Nginx 反向代理头）、国家/网络归属、系统浏览器环境、访问路径与外部来源 (`Referer`)。
@@ -85,6 +85,14 @@ _以微光探新知，留余白载笔墨。_
 - **全局 `⌘K` 即时检索 + 站内知识库 AI 引用问答 (`/api/ai`) & `/rss.xml` 订阅源**（兼容 OpenAI / DeepSeek / Moonshot / 本地 Ollama，未配 Key 时自动启用内置本地摘录引擎）。
 
 ---
+
+### 4. 阅读、搜索与分享
+
+- 首页的「直接阅读」会跳到近期笔墨。窄屏设备优先加载小尺寸贴图，滑向天空时再加载翻转秋叶，接近水面时启动锦鲤和水波模拟。设备持续掉帧时，页面会自动降低渲染分辨率、景深和落叶数量。
+- 公开长文的阅读进度保存在本机浏览器，最多保留 40 条。重新打开文章后可选择「继续阅读」或「清除」。读到文末自动清除进度，章节链接优先定位到对应标题。
+- 文章末尾根据标签、分类和正文关键词推荐最多三篇公开文稿。搜索结果标出命中词，手记、拾遗、项目和友链可直接定位到相应条目。
+- 首页、频道和公开文章包含规范链接、Open Graph、Twitter Card 和 JSON-LD。文章分享使用各自的标题与摘要，预览图共用 [1200 × 630 枫树封面](./public/share.png)。草稿、受保护文章和创作台不加入站点地图。
+- 「记录访问足迹」和「前台公开访客统计条」可分别控制。关闭记录会停止写入新的访问明细、站点访问量和文稿阅读量，历史数据保留。详见站内 `/privacy`。
 
 ## 🗂️ 项目架构
 
@@ -117,7 +125,11 @@ lumen-ink/
 │   ├── pages/                # 页面和 API 文件路由
 │   ├── styles/global.css     # 通用样式和主题
 │   └── middleware.ts         # 请求检查与响应头
-└── tests/site.test.mjs       # 生产构建的集成测试
+├── scripts/                  # 贴图生成、定时快照、校验与恢复
+├── tests/                    # 生产构建集成测试与 Playwright 浏览器测试
+├── Dockerfile
+├── compose.yaml
+└── .github/workflows/site.yml
 ```
 
 场景入口是 `src/lib/scene/engine.ts`。`journey.ts` 根据章节的实际位置计算进度，`camera.ts` 和 `chapters.ts` 分别更新镜头与页面元素。枫树、落叶、池塘、岸边和桌面的入口依次是 `canopy.ts`、`leaves.ts`、`pond.ts`、`shore.ts` 和 `finale.ts`。信笺排版与主屏打字分别由 `folio.ts` 和 `terminal.ts` 处理。
@@ -136,40 +148,70 @@ lumen-ink/
 ### 环境要求
 - **Node.js** 建议使用 24 或 26。使用 22 系列时请选 22.19.0 及以上版本，以满足当前锁定的 `undici` 依赖。项目直接使用 Node 内置的 `node:sqlite`。
 
-### 1. 安装依赖与本地启动
+### 1. 本地开发
 
 ```bash
-npm install
+npm ci
 npm run dev
 ```
 
-启动后访问：
-- **门户前台**：`http://127.0.0.1:4321`
-- **在线创作台**：`http://127.0.0.1:4321/studio`（首次启动无任何硬编码默认密码，系统会自动生成随机强口令并保存在本地 `data/INITIAL_ADMIN_PASSWORD.txt` 中；登录后前往「状态、备案与安全设置」底部修改为专属强口令，该临时文件即自动销毁）
+打开 [首页](http://localhost:4321/) 和 [创作台](http://localhost:4321/studio)。第一次访问时，服务会在 `data/` 中建库，未设置 `ADMIN_PASSWORD` 时会把初始口令写入 `data/INITIAL_ADMIN_PASSWORD.txt`。修改密码后临时文件会自动删除。
 
-### 2. 类型检查、集成测试与生产环境部署
+新库默认从空站开始。需要演示内容时，在新环境首次启动前设置 `SEED_DEMO=true`。已初始化的数据库不会再次插入示例内容，清空某个频道后也不会自动补回。项目和社交链接中的平台首页、示例邮箱会从前台隐藏，原始设置可在后台修改。
+
+### 2. 检查和构建
 
 ```bash
-# 运行全量 Astro + TypeScript 静态类型检查
 npm run check
-
-# 构建并在临时目录中启动测试站，覆盖公开路由、后台面板与暗语文章
 npm test
-
-# 仅需构建时可使用以下命令
-npm run build
-
-# 启动生产服务器（默认监听 4321 端口）
-SITE_URL=https://your-domain.com HOST=0.0.0.0 PORT=4321 npm run start
+npx playwright install chromium
+npm run test:e2e
 ```
 
-> **Nginx / Cloudflare 反向代理安全提示**：默认情况下系统忽略所有客户端请求头中的 `X-Forwarded-For` 以防伪造绕过限流。
-> - 若前置 **Nginx** 反代：请启动时设置 `TRUST_PROXY=true`，并在 Nginx 配置覆盖可信跳：`proxy_set_header X-Forwarded-For $remote_addr;`、`proxy_set_header X-Real-IP $remote_addr;` 与 `proxy_set_header X-Forwarded-Proto $scheme;`。
-> - 若前置 **Cloudflare**：请启动时设置 `TRUST_PROXY=cloudflare`。
+`npm test` 会先构建生产版本。两组测试分别在临时目录启动独立的 SQLite 实例。已安装 Chrome 时也可使用 `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`。本地启动和生产构建会自动用 Sharp 生成窄屏贴图。
 
-### 3. 数据备份与迁移
+### 3. 生产环境
 
-全站所有文章、手记、友链、站点配置、访客记录与上传插图均收纳在项目根目录下的 **`data/`** 文件夹中。迁移服务器时，只需将 `data/` 文件夹完整拷贝过去即可 100% 无损恢复。
+首次部署前，在后台填写正式站点地址和个人链接。推荐在构建与启动时均设置同一个 `SITE_URL`，它优先于后台配置，也用于生产构建的域名校验。检查 `/sitemap.xml`、`/robots.txt` 和 `/rss.xml` 中的链接是否指向实际域名。
+
+```bash
+export SITE_URL=https://your-domain.com
+npm run build
+HOST=127.0.0.1 PORT=4321 npm start
+```
+
+反向代理需传递真实 Host 与协议。若使用 Nginx，请设置 `TRUST_PROXY=true` 并由可信代理覆盖 `X-Forwarded-For`、`X-Real-IP`、`X-Forwarded-Proto`。仅通过 Cloudflare 接入时可使用 `TRUST_PROXY=cloudflare`。在 HTTPS 下可配置 `COOKIE_SECURE=true`。Node 进程通过环境变量接收配置，Compose 可直接使用本地 `.env` 文件。
+
+### 4. Docker Compose
+
+```bash
+# 如尚无 .env，按 .env.example 填写站点配置
+docker compose up -d --build --wait
+docker compose logs --tail 30 site
+```
+
+默认仅绑定宿主机 `127.0.0.1:4321`。通过 `BIND_IP` 和 `PORT` 调整。数据库和上传文件使用 `site-data` 卷，自动备份使用独立的 `site-backups` 卷。镜像以非 root 用户运行，构建上下文排除了本机数据及配置。新容器使用独立数据卷，不会自动导入开发目录的数据库。未设置管理口令时，首次访问后在本机终端执行 `docker compose exec site cat data/INITIAL_ADMIN_PASSWORD.txt` 查看。升级时保留卷，避免使用会删除卷的 `down -v`。
+
+### 5. 备份、校验与恢复
+
+`npm start` 与 Compose 默认在数据库可用后生成首次快照，此后每 24 小时执行一次，保留最近 14 份自动快照。可用 `BACKUP_INTERVAL_HOURS` 和 `BACKUP_KEEP` 调整，间隔为 0 时禁用。开发服务器不执行定时任务。每份快照包含 SQLite 在线备份、上传目录和 SHA-256 清单。仅校验成功后轮换历史版本。手动快照单独保留。
+
+```bash
+npm run backup
+# 将路径替换为上一条命令打印的快照目录
+npm run backup:verify -- backups/manual-YYYY-MM-DDTHH-MM-SS-sssZ
+npm run backup:restore -- backups/manual-YYYY-MM-DDTHH-MM-SS-sssZ backups/recovered
+```
+
+恢复只写入尚不存在的新目录，校验数据库结构、SQLite 完整性与文件摘要，并清除恢复副本中的旧登录会话。确认内容后停服，保留旧目录，再将恢复副本作为新的 `data/` 启动。使用 Compose 时，在这些命令前加 `docker compose exec site`，可用 `docker compose cp site:/app/backups ./backup-export` 导出快照。使用独立目录或数据卷试运行恢复副本，再切换正式服务。
+
+快照可能包含私密文章、密钥和访客信息。请限制访问并定期保留异机副本。初始密码文件不会打包，应单独保管管理凭证。创作台的 `/api/backup` 仍提供含 Markdown 的手动压缩包，解压后可单独迁移其中的 `data/`。命令行校验和恢复针对含 `manifest.json` 的目录快照。
+
+### 6. GitHub Actions
+
+推送到 `main` 或发起合并请求会运行类型检查、生产构建、集成测试、浏览器测试以及容器启动检查。手动运行 Site 工作流时，默认仅验证。只有从 `main` 选择 `publish` 或 `deploy` 才会发布通过测试的镜像到 GHCR，镜像标签是完整提交哈希。
+
+生产发布前在仓库变量中设置 `SITE_URL`，并确认素材的使用范围。选择 `deploy` 时还会使用 `production` 环境和带 `lumen-deploy` 标签的专用 Linux x64 自托管运行器。主机需具备 Docker Compose，配置文件放在 `/srv/lumen-ink/.env`。部署使用固定项目名 `lumen-ink` 并等待健康检查。若此前使用其他 Compose 项目名，应先核对原数据卷。可以将 `LUMEN_IMAGE` 指向上次发布的镜像，使用同一配置执行 `docker compose -p lumen-ink up --no-build --wait` 回退应用版本。
 
 ---
 

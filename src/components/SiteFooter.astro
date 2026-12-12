@@ -1,4 +1,5 @@
 ---
+import { isPublicLink } from '../lib/validation';
 import type { SiteSettings, getSiteStats } from '../lib/database';
 
 interface Props {
@@ -80,19 +81,20 @@ const { settings, stats, activeNav } = Astro.props;
           <span>联络 · Connect</span>
         </div>
         <ul class="space-y-2.5 text-copy-14 text-white/82" style="font-family: var(--font-lumen-serif);">
-          {settings.social_github && (
+          {isPublicLink(settings.social_github) && (
             <li>
               <a href={settings.social_github} target="_blank" rel="noopener noreferrer" class="transition-colors hover:text-white">
                 GitHub ↗
               </a>
             </li>
           )}
-          {settings.social_email && (
+          {isPublicLink(settings.social_email) && (
             <li><a href={settings.social_email} class="transition-colors hover:text-white">电子书信 ↗</a></li>
           )}
           {settings.enable_comments !== '0' && (
             <li><a href="/about#guestbook" class="transition-colors hover:text-white">投递来信 →</a></li>
           )}
+          <li><a href="/privacy" class="transition-colors hover:text-white">隐私说明</a></li>
           <li><a href="/rss.xml" class="transition-colors hover:text-white">RSS 订阅 ↗</a></li>
         </ul>
       </div>

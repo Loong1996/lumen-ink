@@ -12,13 +12,8 @@ import {
 } from './data';
 import { COMMON_GLSL_WIND } from './wind';
 import { createTerrain } from './terrain';
-import type { createShore } from './shore';
 
-export function createCanopy(
-  ctx: SceneContext,
-  gltfLoader: GLTFLoader,
-  shore: ReturnType<typeof createShore>
-) {
+export function createCanopy(ctx: SceneContext, gltfLoader: GLTFLoader) {
   const { scene, track, loadTex, uNightMix, uWindStrength, uWindGust, uTime, signal } = ctx;
   const heroGroup = new THREE.Group();
   heroGroup.position.set(HERO_WORLD_OFFSET.x, HERO_WORLD_OFFSET.y, HERO_WORLD_OFFSET.z);
@@ -59,7 +54,6 @@ export function createCanopy(
         }
       });
 
-      shore.addRocks(rockDefs);
       for (const rp of HERO_ROCK_PLACEMENTS) {
         const def = rockDefs.get(rp.kind);
         if (!def) continue;
@@ -371,6 +365,7 @@ export function createCanopy(
       }
 
       heroGroup.add(treeHolder);
+      return rockDefs;
     })
     .catch((error) => {
       if (!signal.aborted) console.warn('Landscape models unavailable', error);

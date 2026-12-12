@@ -1,4 +1,5 @@
 ---
+import { isPublicLink } from '../lib/validation';
 import WritingHeatmap from './WritingHeatmap.astro';
 import { db, listPublishedPosts, type SiteSettings, type getSiteStats } from '../lib/database';
 
@@ -36,6 +37,7 @@ type CommentItem = {
 };
 
 type CurationMini = {
+  id: number;
   kind: string;
   title: string;
   status: string;
@@ -68,7 +70,7 @@ const latestLetter = db
   .get() as CommentItem | undefined;
 
 const recentCurations = db
-  .prepare('SELECT kind, title, status, created_at FROM curations ORDER BY id DESC LIMIT 2')
+  .prepare('SELECT id, kind, title, status, created_at FROM curations ORDER BY id DESC LIMIT 2')
   .all() as CurationMini[];
 
 function relativeTimeLabel(dateStr: string): string {
@@ -89,7 +91,7 @@ function chineseDateLabel(dateStr: string): string {
 
 <section id="scene-sheet-section" class="relative z-10 mx-auto max-w-[1240px] px-4 pt-6 pb-12 sm:px-8 lg:px-14">
   <div
-    id="scene-sheet"
+    id="scene-sheet" tabindex="-1"
     data-titles={JSON.stringify(recentPosts.map((post) => post.title))}
     class="scroll-mt-20 lumen-floating-sheet lumen-inner-sheet mx-auto max-w-[1140px] rounded-[26px] px-6 py-10 sm:px-11 sm:py-13 lg:px-16 lg:py-16"
   >
@@ -121,6 +123,7 @@ function chineseDateLabel(dateStr: string): string {
             class="pointer-events-none absolute left-[15px] top-2 h-[76%] w-[1.5px] bg-gradient-to-b from-accent/85 via-accent/30 to-transparent"
           ></span>
 
+          {recentPosts.length === 0 && <p class="pl-8 font-serif text-copy-14 text-neutral-7">第一篇文稿还在酝酿中。</p>}
           <div class="space-y-7">
             {recentPosts.map((post, idx) => {
               const num = String(idx + 1).padStart(2, '0');
@@ -195,10 +198,11 @@ function chineseDateLabel(dateStr: string): string {
           </h3>
 
           <div class="mt-6 space-y-5">
+            {!recentCurations.length && !recentNotes.length && <p class="font-serif text-copy-14 text-neutral-7">这里将收录生活手记与书影音。</p>}
             {recentCurations.map((cur) => (
               <div class="border-l-2 border-accent/55 pl-4">
                 <a
-                  href="/curations"
+                  href={`/curations#curation-${cur.id}`}
                   class="font-serif text-copy-14 leading-relaxed text-neutral-9 transition-colors hover:text-accent"
                 >
                   {cur.status} · {cur.title}
@@ -211,7 +215,7 @@ function chineseDateLabel(dateStr: string): string {
             {recentNotes.slice(0, 2).map((note) => (
               <div class="border-l border-neutral-4/80 pl-4">
                 <a
-                  href="/notes"
+                  href={`/notes#note-${note.id}`}
                   class="line-clamp-2 font-serif text-copy-14 leading-relaxed text-neutral-8 transition-colors hover:text-accent"
                 >
                   {note.title ? `「${note.title}」 — ` : ''}{note.content}
@@ -280,6 +284,7 @@ function chineseDateLabel(dateStr: string): string {
       </div>
 
       <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+        {!featuredProjects.length && <p class="font-serif text-copy-14 text-neutral-7">新项目将在这里亮相。</p>}
         {featuredProjects.map((proj, idx) => {
           const stacks = proj.tech_stack
             ? proj.tech_stack.split(',').map((s) => s.trim()).filter(Boolean)
@@ -289,7 +294,7 @@ function chineseDateLabel(dateStr: string): string {
               <div>
                 <div class="flex items-center justify-between font-mono text-caption-10 text-neutral-6">
                   <span>0{idx + 1} · {proj.status.toUpperCase()}</span>
-                  {proj.repo_url && (
+                  {isPublicLink(proj.repo_url) && (
                     <a href={proj.repo_url} target="_blank" rel="noopener noreferrer" class="hover:text-accent">
                       SOURCE ↗
                     </a>
@@ -299,7 +304,7 @@ function chineseDateLabel(dateStr: string): string {
                   style="font-family: var(--font-lumen-serif);"
                   class="mt-2.5 text-title-20 font-normal text-neutral-10 transition-colors group-hover:text-accent"
                 >
-                  {proj.demo_url && proj.demo_url !== '#' ? (
+                  {isPublicLink(proj.demo_url) ? (
                     <a href={proj.demo_url}>{proj.name}</a>
                   ) : (
                     proj.name

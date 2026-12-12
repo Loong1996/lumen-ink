@@ -18,7 +18,7 @@ function hashPasswordScryptSync(password: string, saltHex?: string): string {
   return `${salt}:${derived}`;
 }
 
-async function hashPasswordScryptAsync(password: string, saltHex?: string): Promise<string> {
+export async function hashPasswordScryptAsync(password: string, saltHex?: string): Promise<string> {
   const salt = saltHex || crypto.randomBytes(16).toString('hex');
   const derived = (await scryptAsync(password, salt, 64)) as Buffer;
   return `${salt}:${derived.toString('hex')}`;
@@ -45,7 +45,7 @@ function ensureBootstrapAdminPassword() {
   updateSettings({ admin_password_hash: hashed });
   fs.writeFileSync(
     BOOTSTRAP_PW_FILE,
-    `Lumen Ink 首次启动随机管理口令（登录 /studio 修改口令后此文件会自动销毁）：\n${generated}\n`,
+    `Lumen Ink 初始管理口令（完成安装或修改口令后此文件会自动移除）：\n${generated}\n`,
     { mode: 0o600 }
   );
   console.warn(`\n[Lumen Ink] 首次启动已生成随机管理口令，请查看本地文件 data/INITIAL_ADMIN_PASSWORD.txt\n`);
@@ -75,13 +75,21 @@ export async function verifyAdminPassword(pw: string): Promise<boolean> {
   const row = db.prepare("SELECT value FROM site_settings WHERE key = 'admin_password_hash'").get() as
     { value: string } | undefined;
   if (!row?.value) return false;
-  return verifyPasswordScryptAsync(pw, row.value);
+  if (!(await verifyPasswordScryptAsync(pw, row.value))) return false;
+  // A concurrent password change can finish while scrypt is running.
+  return !!db
+    .prepare("SELECT 1 FROM site_settings WHERE key='admin_password_hash' AND value=?")
+    .get(row.value);
 }
 
 export async function setCustomAdminPassword(newPassword: string): Promise<void> {
   const hashed = await hashPasswordScryptAsync(newPassword);
   updateSettings({ admin_password_hash: hashed });
   db.prepare('DELETE FROM sessions').run();
+  removeBootstrapFile();
+}
+
+export function removeBootstrapFile() {
   try {
     if (fs.existsSync(BOOTSTRAP_PW_FILE)) {
       fs.unlinkSync(BOOTSTRAP_PW_FILE);

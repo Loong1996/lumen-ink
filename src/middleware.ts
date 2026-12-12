@@ -1,3 +1,4 @@
+import { needsSetup } from './lib/database';
 import { defineMiddleware } from 'astro:middleware';
 
 const DEFAULT_CSP = [
@@ -73,8 +74,30 @@ export const onRequest = defineMiddleware(async (context, next) => {
     }
   }
 
+  const pending = needsSetup();
+  const path = url.pathname.replace(/\/+$/, '') || '/';
+  const installing = path === '/setup';
+  const privateHeaders = { 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow' };
+  if (pending) {
+    if (path === '/robots.txt') {
+      return new Response('User-agent: *\nDisallow: /\n', { headers: privateHeaders });
+    }
+    if (isApi && path !== '/api/studio' && path !== '/api/upload') {
+      return Response.json({error: '站点尚未完成安装。'}, {status: 503, headers: privateHeaders});
+    }
+    // The empty RSS feed is also the container's health probe.
+    if (!isApi && !installing && path !== '/rss.xml' && !path.startsWith('/uploads/')) {
+      return new Response(null, {status: 302, headers: {...privateHeaders, Location: '/setup'}});
+    }
+  } else if (installing) {
+    return new Response(null, {status: 302, headers: {...privateHeaders, Location: '/'}});
+  }
+
   const response = await next();
   const headers = new Headers(response.headers);
+  if (pending || installing) {
+    for (const [key, value] of Object.entries(privateHeaders)) headers.set(key, value);
+  }
 
   if (!headers.has('Content-Security-Policy')) {
     headers.set('Content-Security-Policy', DEFAULT_CSP);

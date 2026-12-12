@@ -8,7 +8,7 @@ _心若有所向往，何惧道阻且长。_
 我开发游戏和 AI Agent，也把代码背后的故事写下来。<br />
 基于 **Astro 5 SSR + Three.js WebGL2 + Tailwind CSS v4 + Node Native SQLite** 构建，零外部数据库依赖，开箱即用。
 
-[Docker 快速启动](#docker-quickstart) · [个人资料和首批内容](#个人资料和首批内容) · [备份与恢复](#backup-and-restore)
+[Docker 快速启动](#docker-quickstart) · [首次安装向导](#first-install) · [已有站点与预设](#site-presets) · [备份与恢复](#backup-and-restore)
 
 <br />
 
@@ -55,24 +55,55 @@ _心若有所向往，何惧道阻且长。_
 
 ## Docker 快速启动
 
-安装 Git 和带 Compose 的 Docker 即可。镜像内已包含 Node.js 和 SQLite。
+安装 Git 和带 Compose 的 Docker 即可。容器自带 Node.js 和 SQLite。首次安装可直接使用默认配置。
 
 ```bash
 git clone https://github.com/Loong1996/lumen-ink.git
 cd lumen-ink
 cp .env.example .env
+docker compose up -d --build --wait
 ```
 
-首次启动前，在 `.env` 中选择初始内容。保留默认配置可预览 Loong 的完整站点。搭建自己的站点时，将 `SEED_PROFILE` 改为 `false`，保持 `SEED_DEMO=false`。**空内容库仍沿用 Loong 的个人资料**，公开前请在创作台修改昵称、简介、头像、邮箱和社交链接，并替换 `public/share.png`。已有数据库会保留原有设置和文章。
+打开 [首页](http://127.0.0.1:4321/)，新站会自动进入 [安装向导](http://127.0.0.1:4321/setup)。已安装的站点会直接打开原有首页。升级已有站点时请保留原来的 `.env` 和数据卷。
+
+默认只监听本机的 4321 端口。端口被占用时，修改 `.env` 中的 `PORT` 后重新启动。如果从外网使用，请先配置域名、HTTPS 和反向代理，详见 [生产环境](#3-生产环境)。
+
+<a id="first-install"></a>
+
+## 首次安装向导
+
+![Lumen Ink 首次安装向导，左侧为枫树首页预览，右侧为口令验证表单](./docs/screenshots/setup.png)
+
+### 第一步　验证站长身份
+
+在部署机器的项目目录中运行以下命令，将输出的最后一行填入向导。请勿将口令发送给他人或贴进公开日志。
 
 ```bash
-docker compose up -d --build --wait
 docker compose exec site cat data/INITIAL_ADMIN_PASSWORD.txt
 ```
 
-打开 [首页](http://127.0.0.1:4321/) 和 [创作台](http://127.0.0.1:4321/studio)，用初始口令登录后修改密码。已设置 `ADMIN_PASSWORD` 时直接使用该口令，跳过第二条命令。
+直接使用 Node.js 时，打开项目目录下的 `data/INITIAL_ADMIN_PASSWORD.txt`。如果已设置环境变量 `ADMIN_PASSWORD`，直接输入该口令，系统不会生成临时口令文件。
 
-默认仅限本机访问。端口冲突时修改 `.env` 中的 `PORT`。正式上线前设置 `SITE_URL` 并配置反向代理，再执行上面的构建启动命令。数据存储和升级方法见 [Docker Compose 部署说明](#4-docker-compose)。
+### 第二步　填写个人资料
+
+输入昵称，预览区会显示你的首页署名。可选择上传头像、填写一句话介绍和公开邮箱。头像支持 JPG、PNG、WebP 和 GIF，最大 10 MB。留空时使用枫叶图标。**邮箱会公开显示在联系入口**，不希望公开时请留空。上传的头像在最后提交时才会发送到本站。
+
+### 第三步　设置站点
+
+给网站取名，选择「晴空」三维首页或「宣纸」轻量首页。站点地址可填 `https://example.com` 这样的根地址，已有 `SITE_URL` 时向导会显示环境配置。还没有域名可以先留空。
+
+使用初始口令时，设置并确认新的管理口令（8 至 200 个字符）。完成后初始口令失效，临时文件会被移除。使用 `ADMIN_PASSWORD` 时跳过改密步骤，口令继续由环境变量管理。
+
+点击「完成安装」后即可访问首页或直接进入 [创作台](http://127.0.0.1:4321/studio) 发布第一篇文章。新站从空内容开始，不会显示 Loong 的署名、邮箱和作品。分享卡使用无署名的秋枫封面。
+
+<details>
+<summary>常见问题</summary>
+
+- **刷新后要重新填写吗？** 最后提交前，表单内容仅保存在当前页面。已验证且会话有效时，重新打开向导会从个人资料步骤继续。
+- **为什么没有看到向导？** 已有数据库、已完成的安装和显式选择预设的站点会跳过向导。请先确认使用了正确的数据库和 Compose 卷。日常改名、换头像和修改联系方式可直接在创作台完成，无需清空数据库。
+- **验证后又回到第一步怎么办？** 请确认浏览器允许本站 Cookie，使用同一个域名完成安装。本地 HTTP 测试时不要设置 `COOKIE_SECURE=true`，正式站点请使用 HTTPS。
+- **容器已启动但没有初始口令文件？** 请先访问首页，确认没有配置 `ADMIN_PASSWORD`。如果已经改过口令，请用当前管理员口令登录创作台。
+</details>
 
 ---
 
@@ -150,8 +181,8 @@ lumen-ink/
 │   │   ├── validation.ts     # 输入与显示值校验
 │   │   ├── time.ts           # 时间格式化
 │   │   └── http.ts           # 请求读取与连接判断
-│   ├── pages/                # 页面和 API 文件路由
-│   ├── styles/global.css     # 通用样式和主题
+│   ├── pages/                # 页面和 API 文件路由，含首次安装页 setup.astro
+│   ├── styles/               # 全站主题与独立安装页样式
 │   └── middleware.ts         # 请求检查与响应头
 ├── scripts/                  # 贴图生成、定时快照、校验与恢复
 ├── tests/                    # 生产构建集成测试与 Playwright 浏览器测试
@@ -183,17 +214,23 @@ npm ci
 npm run dev
 ```
 
-打开 [首页](http://localhost:4321/) 和 [创作台](http://localhost:4321/studio)。第一次访问时，服务会在 `data/` 中建库，未设置 `ADMIN_PASSWORD` 时会把初始口令写入 `data/INITIAL_ADMIN_PASSWORD.txt`。修改密码后临时文件会自动删除。
+打开 [首页](http://localhost:4321/)，按照[首次安装向导](#first-install)完成设置。Node.js 开发环境直接从项目的 `data/` 目录读取初始口令和数据库。
 
-### 个人资料和首批内容
+<a id="site-presets"></a>
 
-新库默认使用 [Loong 的公开资料](https://github.com/Loong1996) 和[旧主页](https://github.com/Loong1996/homepage/blob/main/pug/intro.pug)上的自我介绍。初始资料在 `src/lib/database/defaults.ts`，头像在 `public/profile/loong.jpg`。在创作台修改署名、中文昵称、个人身份、问候语、联系方式和站名后，首页、关于页、信笺、终幕主屏及订阅信息会读取保存的设置。分享封面是静态文件 `public/share.png`，更换身份时请同步更新。
+### 已有站点与可选预设
 
-首次建库时，`src/lib/database/portfolio.ts` 写入公开作品、开发文章、手记、工具与项目时间线。项目日期采用公开仓库的创建日期，文章和手记采用首次导入时间。日后直接在创作台维护，重启不会回填删除的内容。
+首次创建数据库时按下表决定启动方式。Compose 读取项目的 `.env`，直接使用 Node.js 时请在启动进程前设置环境变量。
 
-- 需要空白内容库时，在首次启动前设置 `SEED_PROFILE=false`。该选项仅控制作品和内容，个人资料仍按默认值初始化。
-- `SEED_DEMO=true` 优先采用旧版演示数据，供测试使用。
-- 复用本仓库搭建其他站点时，请先替换公开资料、邮箱、头像、封面和作品，已有数据库中的资料以创作台保存的内容为准。
+| 启动方式 | 配置 | 首次访问 |
+| --- | --- | --- |
+| 新建自己的站点（默认） | 两个变量均未设置或均为 `false` | 进入三步向导，使用自己的资料和空内容库 |
+| 预览 Loong 的个人站 | `SEED_PROFILE=true`、`SEED_DEMO=false` | 跳过向导，载入公开个人资料、作品、开发笔记和时间线 |
+| 演示与测试 | `SEED_DEMO=true` | 优先载入演示数据，跳过向导 |
+
+这些选项只在首次建库时生效。旧版 `.env` 可能包含 `SEED_PROFILE=true`，用它搭建新站前请检查。升级原站会保留现有资料、内容、密码和访问记录。重启、删除文章或更改预设开关都不会重新开启向导。安装完成后访问 `/setup` 会返回首页。
+
+预设资料位于 `src/lib/database/defaults.ts` 和 `src/lib/database/portfolio.ts`。安装向导使用的默认分享封面为 `public/profile/autumn.png`，Loong 预设及旧站沿用 `public/share.png`。如果需要自定义，可以替换对应的 1200 × 630 图片后重新构建。
 
 ### 2. 检查和构建
 
@@ -208,7 +245,7 @@ npm run test:e2e
 
 ### 3. 生产环境
 
-首次部署前，在后台填写正式站点地址，核对公开联系方式与项目链接。推荐在构建与启动时均设置同一个 `SITE_URL`，它优先于后台配置，也用于生产构建的域名校验。检查 `/sitemap.xml`、`/robots.txt` 和 `/rss.xml` 中的链接是否指向实际域名。
+正式上线时请核对公开联系方式和站点地址。推荐在构建与启动时均设置同一个 `SITE_URL`，它优先于后台配置，也用于生产构建的域名校验。检查 `/sitemap.xml`、`/robots.txt` 和 `/rss.xml` 中的链接是否指向实际域名。
 
 ```bash
 export SITE_URL=https://your-domain.com
@@ -226,7 +263,7 @@ docker compose up -d --build --wait
 docker compose logs --tail 30 site
 ```
 
-默认仅绑定宿主机 `127.0.0.1:4321`。通过 `BIND_IP` 和 `PORT` 调整。数据库和上传文件使用 `site-data` 卷，自动备份使用独立的 `site-backups` 卷。镜像以非 root 用户运行，构建上下文排除了本机数据及配置。新容器使用独立数据卷，不会自动导入开发目录的数据库。未设置管理口令时，首次访问后在本机终端执行 `docker compose exec site cat data/INITIAL_ADMIN_PASSWORD.txt` 查看。升级时保留卷，避免使用会删除卷的 `down -v`。
+默认仅绑定宿主机 `127.0.0.1:4321`。通过 `BIND_IP` 和 `PORT` 调整。数据库和上传文件使用 `site-data` 卷，自动备份使用独立的 `site-backups` 卷。镜像以非 root 用户运行，构建上下文排除了本机数据及配置。新容器使用独立数据卷，不会自动导入开发目录的数据库。初次访问时按[安装向导](#first-install)验证身份。升级时保留卷，避免使用会删除卷的 `down -v`。
 
 <a id="backup-and-restore"></a>
 

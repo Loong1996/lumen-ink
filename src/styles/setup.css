@@ -1,0 +1,594 @@
+/* The installer is independent of site settings, remote fonts and WebGL. */
+:root {
+  color-scheme: light;
+  font:
+    15px/1.6 -apple-system,
+    BlinkMacSystemFont,
+    'PingFang SC',
+    'Microsoft YaHei',
+    sans-serif;
+  color: #252b25;
+  background: #f4f1ea;
+  --paper: #fffefa;
+  --line: #dddcd2;
+  --muted: #656b61;
+  --accent: #a5482e;
+  --serif: Georgia, 'Songti SC', 'Noto Serif CJK SC', serif;
+}
+* {
+  box-sizing: border-box;
+}
+[hidden] {
+  display: none !important;
+}
+body {
+  display: grid;
+  margin: 0;
+  min-height: 100svh;
+  place-items: center;
+  padding: clamp(22px, 5vh, 64px) 28px;
+  background:
+    radial-gradient(ellipse at top left, #fcfaf4, transparent 68%),
+    radial-gradient(ellipse at bottom right, #e8e2d2, transparent 60%);
+}
+h1,
+p,
+ol,
+fieldset {
+  margin: 0;
+  padding: 0;
+}
+h1 {
+  font: 600 clamp(28px, 3vw, 37px)/1.25 var(--serif);
+  letter-spacing: -0.02em;
+  outline: none;
+}
+button,
+a,
+input,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button,
+a {
+  cursor: pointer;
+  text-decoration: none;
+}
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+}
+button:disabled {
+  cursor: progress;
+  opacity: 0.55;
+}
+button:focus-visible,
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #b55738;
+  outline-offset: 4px;
+}
+#setup {
+  width: min(100%, 1030px);
+}
+header,
+.wordmark,
+ol,
+li,
+.actions,
+.primary,
+.preview-nav,
+.signature,
+.avatar-picker,
+.command,
+.file-buttons {
+  display: flex;
+  align-items: center;
+}
+header {
+  justify-content: space-between;
+  margin: 0 10px 24px;
+}
+.wordmark {
+  font: italic 27px var(--serif);
+  letter-spacing: -1.3px;
+  gap: 8px;
+}
+.wordmark img {
+  object-fit: contain;
+  transform: rotate(-27deg);
+}
+ol {
+  list-style: none;
+  gap: 15px;
+  color: var(--muted);
+  font-size: 13px;
+}
+li {
+  gap: 8px;
+}
+li + li::before {
+  content: '';
+  width: clamp(12px, 3.5vw, 44px);
+  height: 1px;
+  background: #cecdc2;
+  margin-right: 6px;
+}
+li span {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid #cccdc2;
+  font:
+    14px Georgia,
+    serif;
+}
+li[aria-current] {
+  color: var(--accent);
+  font-weight: 600;
+}
+li[aria-current] span {
+  color: white;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+li.done span {
+  font-size: 0;
+  background: #e0e7da;
+  border-color: #d4dece;
+  color: #305141;
+}
+li.done span::after {
+  content: '✓';
+  font: 600 13px/1 sans-serif;
+  position: absolute;
+}
+.book {
+  display: grid;
+  grid-template-columns: 43% 1fr;
+  min-height: 560px;
+  border: 1px solid #dedcd2;
+  border-radius: 28px;
+  padding: 10px;
+  background: var(--paper);
+  box-shadow:
+    0 25px 60px -32px #55462740,
+    0 3px 6px #57482308;
+}
+#preview {
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 26px 28px 50px;
+  min-width: 0;
+  overflow: hidden;
+  isolation: isolate;
+  position: relative;
+  color: white;
+  background: #086fc2 url('/profile/autumn.png') 21% 50% / cover no-repeat;
+}
+#preview::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(0deg, #211309da 0%, #39180870 36%, transparent 68%);
+}
+.preview-nav {
+  justify-content: space-between;
+  gap: 0.7rem;
+  min-width: 0;
+}
+.signature {
+  min-width: 0;
+  font: italic 18px var(--serif);
+  letter-spacing: -0.03em;
+  gap: 8px;
+  padding: 5px 14px 5px 6px;
+  background: #0d314445;
+  backdrop-filter: blur(10px);
+  border: 1px solid #fff8;
+  border-radius: 40px;
+}
+.signature img {
+  background: #fff7ea;
+  object-fit: cover;
+  border-radius: 50%;
+}
+.signature span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.preview-label {
+  font-size: 12px;
+  white-space: nowrap;
+  letter-spacing: 0.1em;
+  text-shadow: 0 1px 5px #0008;
+}
+.preview-copy {
+  padding-inline: 10px;
+  overflow-wrap: anywhere;
+}
+.greeting {
+  font: clamp(46px, 6.1vw, 76px)/0.99 var(--serif);
+  letter-spacing: -0.055em;
+}
+.greeting em {
+  display: block;
+  color: #ffebc9;
+  padding: 0.03em 0.09em 0.12em 0;
+}
+#preview-name,
+#preview-intro {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+}
+#preview-intro {
+  margin-top: 20px;
+  line-height: 1.7;
+  font-family: var(--serif);
+}
+#preview[data-scene='washi'] {
+  color: #3b342b;
+  background-color: #f0e8d5;
+  background-image: url('/lettra/textures/sheet-paper.webp');
+}
+#preview[data-scene='washi']::before {
+  background: #fffaeb70;
+}
+#preview[data-scene='washi'] em {
+  color: var(--accent);
+}
+#preview[data-scene='washi'] .signature {
+  background: #fff9;
+}
+#preview[data-scene='washi'] .preview-label {
+  text-shadow: none;
+}
+.panel {
+  min-width: 0;
+  align-self: center;
+  padding: 38px clamp(34px, 5vw, 76px);
+}
+.eyebrow {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  color: var(--accent);
+  margin-bottom: 12px;
+}
+.lede {
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--muted);
+  margin-top: 12px;
+}
+.field,
+fieldset {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-top: 19px;
+  border: 0;
+}
+label,
+legend {
+  font-size: 14px;
+  font-weight: 500;
+}
+legend {
+  padding: 0;
+  margin-bottom: 8px;
+}
+small {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--muted);
+}
+label small {
+  margin-left: 5px;
+}
+input:not([type='radio']),
+textarea {
+  width: 100%;
+  min-width: 0;
+  display: block;
+  padding: 10px 13px;
+  line-height: 1.5;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: #fff;
+}
+input:read-only {
+  background: #f4f3ee;
+}
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid #b45c3444;
+  border-color: #ab5938;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #888e84;
+}
+textarea {
+  resize: vertical;
+  min-height: 67px;
+  max-height: 200px;
+}
+.secret {
+  position: relative;
+}
+.secret input {
+  padding-right: 62px;
+}
+.reveal {
+  font-size: 13px;
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--muted);
+}
+.help {
+  background: #f6f5ee;
+  border-radius: 12px;
+  margin: 18px 0 28px;
+  padding: 15px 16px;
+  font-size: 13px;
+  color: var(--muted);
+}
+summary {
+  cursor: pointer;
+  color: #3e453a;
+  font-weight: 500;
+}
+.help p {
+  margin-top: 8px;
+}
+code {
+  font:
+    12px/1.5 ui-monospace,
+    Menlo,
+    monospace;
+  overflow-wrap: anywhere;
+}
+.command {
+  justify-content: space-between;
+  background: var(--paper);
+  border: 1px solid #e7e5d9;
+  gap: 12px;
+  border-radius: 7px;
+  padding: 9px 10px;
+  margin: 7px 0;
+  color: #313828;
+}
+.command button {
+  flex: none;
+  color: var(--accent);
+  font-weight: 500;
+}
+.primary {
+  justify-content: center;
+  gap: 16px;
+  min-height: 47px;
+  border-radius: 30px;
+  background: #283d31;
+  color: white;
+  padding: 10px 23px;
+  font-weight: 500;
+  transition: background 0.2s;
+}
+.primary:hover {
+  background: #395645;
+}
+.primary span {
+  font-size: 19px;
+  line-height: 1;
+}
+#setup-login .primary {
+  width: 100%;
+}
+.actions {
+  margin-top: 28px;
+  justify-content: space-between;
+  gap: 14px;
+}
+.quiet {
+  color: var(--muted);
+  font-size: 14px;
+}
+.quiet:hover,
+.reveal:hover,
+#reset-avatar:hover {
+  color: var(--accent);
+}
+.avatar-picker {
+  gap: 15px;
+  margin: 22px 0;
+}
+.avatar-picker img {
+  border-radius: 50%;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  background: #faf7ec;
+}
+.file-buttons {
+  gap: 12px;
+  margin-bottom: 5px;
+  font-size: 13px;
+}
+#pick-avatar {
+  border-radius: 30px;
+  border: 1px solid var(--line);
+  padding: 5px 15px;
+}
+#pick-avatar:hover {
+  border-color: var(--accent);
+}
+.scenes,
+.passwords {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.scenes label {
+  display: flex;
+  align-items: center;
+  border-radius: 10px;
+  cursor: pointer;
+  border: 1px solid var(--line);
+  padding: 11px;
+}
+.scenes label:has(:checked) {
+  background: #f0f3ec;
+  border-color: #718975;
+}
+.scenes input {
+  accent-color: #365540;
+  margin: 0 8px 0 0;
+}
+.passwords > small {
+  grid-column: 1/-1;
+}
+.managed {
+  color: var(--muted);
+  margin-top: 18px;
+  font-size: 13px;
+}
+#error,
+#reload,
+noscript {
+  font-size: 14px;
+  margin-top: 16px;
+  color: #a3301a;
+}
+#reload {
+  display: inline-block;
+  text-decoration: underline;
+}
+@media (max-width: 870px) {
+  .book {
+    grid-template-columns: 36% 1fr;
+  }
+  .panel {
+    padding: 28px;
+  }
+  #preview {
+    padding: 20px 15px 35px;
+  }
+}
+@media (max-width: 700px) {
+  body {
+    padding: 22px 12px;
+    align-items: start;
+  }
+  header {
+    margin: 0 6px 16px;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .wordmark {
+    font-size: 24px;
+  }
+  ol {
+    gap: 8px;
+    font-size: 12px;
+  }
+  li {
+    gap: 5px;
+  }
+  li span {
+    width: 21px;
+    height: 21px;
+    font-size: 12px;
+  }
+  li + li::before {
+    margin-right: 2px;
+    width: 10px;
+  }
+  .book {
+    grid-template-columns: 100%;
+    padding: 6px;
+    border-radius: 21px;
+    min-height: 0;
+  }
+  #preview {
+    border-radius: 16px;
+    padding: 16px 18px;
+    min-height: 155px;
+    gap: 18px;
+    background-position: 33% 52%;
+  }
+  .preview-copy {
+    padding: 0;
+  }
+  .greeting {
+    font-size: 36px;
+    letter-spacing: -0.035em;
+  }
+  #preview-name {
+    display: inline;
+    padding-left: 0.18em;
+  }
+  #preview-intro {
+    margin-top: 5px;
+    font-size: 13px;
+  }
+  .signature {
+    font-size: 15px;
+  }
+  .panel {
+    padding: 24px 17px;
+  }
+  .eyebrow {
+    display: none;
+  }
+  .field,
+  fieldset {
+    margin-top: 15px;
+  }
+  input:not([type='radio']),
+  textarea {
+    font-size: 16px;
+  }
+  .scenes label {
+    padding: 10px 8px;
+  }
+  .scenes small {
+    font-size: 11px;
+  }
+  .actions {
+    margin-top: 22px;
+  }
+}
+@media (max-width: 380px) {
+  .command {
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .command button {
+    margin-left: auto;
+  }
+  .command code,
+  .help p code {
+    font-size: 11px;
+  }
+  .scenes small {
+    display: none;
+  }
+  .passwords {
+    grid-template-columns: 1fr;
+  }
+  .passwords .field + .field {
+    margin-top: 3px;
+  }
+}

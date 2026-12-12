@@ -1,0 +1,172 @@
+---
+import { DEFAULT_AVATAR, SESSION_COOKIE, isEnvManagedPassword, isValidAdminSession } from '../lib/database';
+import { sanitizeHttpUrl } from '../lib/validation';
+import '../styles/setup.css';
+
+const verified = isValidAdminSession(Astro.cookies.get(SESSION_COOKIE)?.value);
+const managed = isEnvManagedPassword();
+const configured = sanitizeHttpUrl(process.env.SITE_URL);
+const step = verified ? 2 : 1;
+const dockerCommand = 'docker compose exec site cat data/INITIAL_ADMIN_PASSWORD.txt';
+---
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>首次安装 · Lumen Ink</title>
+    <link rel="icon" href={DEFAULT_AVATAR} />
+  </head>
+  <body>
+    <main id="setup" data-step={step}>
+      <header>
+        <div class="wordmark"><img src={DEFAULT_AVATAR} alt="" width="32" height="32" />Lumen Ink</div>
+        <ol aria-label="安装进度">
+          {['验证身份', '个人资料', '站点设置'].map((label, i) => (
+            <li aria-current={step === i + 1 ? 'step' : undefined} class:list={[{done: step > i + 1}]}>
+              <span aria-hidden="true">{i + 1}</span>{label}
+            </li>
+          ))}
+        </ol>
+      </header>
+      <div class="book">
+        <aside id="preview" aria-label="首页资料预览" data-scene="sky">
+          <div class="preview-nav">
+            <span class="signature">
+              <img id="preview-avatar" src={DEFAULT_AVATAR} alt="" width="24" height="24" />
+              <span id="preview-brand">我的小站</span>
+            </span>
+            <span class="preview-label">首页预览</span>
+          </div>
+          <div class="preview-copy">
+            <div class="greeting"><span id="preview-hi">Hello,</span><em id="preview-name">world.</em></div>
+            <p id="preview-intro">欢迎来到我的小站。</p>
+          </div>
+        </aside>
+        <div class="panel">
+          <noscript>请在浏览器中启用 JavaScript，然后刷新页面以完成安装。</noscript>
+          {!verified ? (
+            <form id="setup-login">
+              <div class="eyebrow">首次安装　/　01</div>
+              <h1>开启你的小站</h1>
+              <p class="lede">{managed ? '输入部署时设置的管理员口令，验证后即可填写个人资料。' : '先用初始口令验证站长身份，再为小站取个名字。'}</p>
+              <div class="field">
+                <label for="password">{managed ? '管理员口令' : '初始口令'}</label>
+                <div class="secret">
+                  <input type="password" name="password" id="password" autocomplete="current-password" required maxlength="256" placeholder={managed ? '请输入管理员口令' : '粘贴初始口令'} />
+                  <button class="reveal" type="button" aria-controls="password" aria-pressed="false">显示</button>
+                </div>
+              </div>
+              {managed ? (
+                <p class="help">当前口令由环境变量 <code>ADMIN_PASSWORD</code> 管理。需要修改时请更新部署配置并重启服务。</p>
+              ) : (
+                <details class="help" open>
+                  <summary>在哪里找到初始口令？</summary>
+                  <p>使用 Docker Compose 时，在项目目录中运行</p>
+                  <div class="command">
+                    <code id="command">{dockerCommand}</code>
+                    <button id="copy-command" type="button" aria-label="复制命令">复制</button>
+                  </div>
+                  <p>直接运行 Node.js 时，打开项目目录下的 <code>data/INITIAL_ADMIN_PASSWORD.txt</code>，复制文件最后一行。</p>
+                </details>
+              )}
+              <button class="primary" type="submit">验证并继续 <span aria-hidden="true">→</span></button>
+            </form>
+          ) : (
+            <>
+              <form id="setup-form">
+                <section id="profile">
+                  <div class="eyebrow">首次安装　/　02</div>
+                  <h1 tabindex="-1">怎么称呼你？</h1>
+                  <p class="lede">这里的资料会展示在个人主页，以后也可以在创作台修改。</p>
+                  <div class="avatar-picker">
+                    <img id="avatar" src={DEFAULT_AVATAR} alt="头像预览" width="64" height="64" />
+                    <div>
+                      <div class="file-buttons">
+                        <button type="button" id="pick-avatar">上传头像</button>
+                        <button type="button" id="reset-avatar" hidden>恢复默认</button>
+                      </div>
+                      <small>可选 · JPG、PNG、WebP 或 GIF，最大 10&nbsp;MB</small>
+                    </div>
+                    <input type="file" id="avatar-input" accept="image/png,image/jpeg,image/webp,image/gif" hidden />
+                  </div>
+                  <div class="field">
+                    <label for="owner">昵称</label>
+                    <input id="owner" name="owner_name" required maxlength="24" autocomplete="nickname" placeholder="显示在首页和文章署名中" />
+                  </div>
+                  <div class="field">
+                    <label for="email">公开邮箱 <small>选填</small></label>
+                    <input id="email" type="email" name="email" maxlength="200" autocomplete="email" placeholder="you@example.com" aria-describedby="email-help"/>
+                    <small id="email-help">填写后会显示邮件联系入口。留空即可隐藏。</small>
+                  </div>
+                  <div class="field">
+                    <label for="intro">一句话介绍 <small>选填</small></label>
+                    <textarea id="intro" name="intro" maxlength="100" rows="2" placeholder="写下你在做的事，或想在这里分享的内容。"></textarea>
+                  </div>
+                  <div class="actions">
+                    <button class="quiet" type="button" id="logout">退出登录</button>
+                    <button class="primary" type="button" id="continue">下一步 <span aria-hidden="true">→</span></button>
+                  </div>
+                </section>
+                <section id="preferences" hidden>
+                  <div class="eyebrow">首次安装　/　03</div>
+                  <h1 tabindex="-1">为小站取个名字</h1>
+                  <div class="field">
+                    <label for="brand">站点名称</label>
+                    <input name="brand_title" id="brand" maxlength="40" required placeholder="例如，山间来信" />
+                  </div>
+                  <div class="field">
+                    <label for="address">站点地址 <small>{configured ? '由 SITE_URL 管理' : '选填'}</small></label>
+                    <input name="site_url" id="address" type="url" readonly={!!configured} value={configured ? new URL(configured).origin : ''} placeholder="https://example.com" maxlength="220" aria-describedby="url-help" />
+                    <small id="url-help">用于订阅和分享。{!configured && '域名未确定时可以先留空。'}</small>
+                  </div>
+                  <fieldset>
+                    <legend>默认首页</legend>
+                    <div class="scenes">
+                      <label><input type="radio" name="scene_style" value="sky" checked />晴空 <small>3D 漫游</small></label>
+                      <label><input type="radio" name="scene_style" value="washi" />宣纸 <small>轻量阅读</small></label>
+                    </div>
+                  </fieldset>
+                  {managed ? (
+                    <p class="managed">管理员口令已由部署环境设置。</p>
+                  ) : (
+                    <div class="passwords">
+                      <div class="field">
+                        <label for="new-password">新管理口令</label>
+                        <input id="new-password" name="new_password" type="password" required minlength="8" maxlength="200" autocomplete="new-password" placeholder="8 至 200 位" />
+                      </div>
+                      <div class="field">
+                        <label for="confirm">确认口令</label>
+                        <input id="confirm" type="password" required minlength="8" maxlength="200" autocomplete="new-password" placeholder="再次输入" />
+                      </div>
+                      <small>完成安装后，初始口令将失效。</small>
+                    </div>
+                  )}
+                  <div class="actions">
+                    <button type="button" class="quiet" id="back">← 上一步</button>
+                    <button class="primary" type="submit">完成安装 <span aria-hidden="true">→</span></button>
+                  </div>
+                </section>
+              </form>
+              <section id="success" hidden>
+                <div class="eyebrow">安装完成　✓</div>
+                <h1 tabindex="-1">小站准备好了</h1>
+                <p class="lede">去看看首页，或在创作台写下第一篇文章。</p>
+                <div class="actions">
+                  <a class="quiet" href="/studio">进入创作台</a>
+                  <a class="primary" href="/">访问首页 <span aria-hidden="true">→</span></a>
+                </div>
+              </section>
+            </>
+          )}
+          <p id="error" role="alert" hidden></p>
+          <a id="reload" href="/setup" hidden>重新打开安装页 →</a>
+        </div>
+      </div>
+    </main>
+    <script>
+      import '../lib/ui/setup';
+    </script>
+  </body>
+</html>

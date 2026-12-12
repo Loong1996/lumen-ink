@@ -53,7 +53,7 @@ const gfontsHref =
     {Astro.props.noindex || activeNav === 'studio' ? (
       <meta name="robots" content="noindex, nofollow" />
     ) : (
-      <PageMetadata alias={settings.owner_alias} avatar={settings.avatar_url} github={settings.social_github} brand={settings.brand_title} author={settings.owner_name} siteUrl={settings.site_url}
+      <PageMetadata shareImage={settings.share_image} alias={settings.owner_alias} avatar={settings.avatar_url} github={settings.social_github} brand={settings.brand_title} author={settings.owner_name} siteUrl={settings.site_url}
         title={pageTitle} description={description} article={Astro.props.article} />
     )}
     <link rel="preconnect" href="https://fonts.googleapis.com" />

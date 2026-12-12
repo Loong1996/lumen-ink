@@ -25,6 +25,10 @@ export function sanitizeSiteUrlOrPath(raw: unknown): string {
   return sanitizeHttpUrl(s);
 }
 
+export function isPublicEmail(email: string): boolean {
+  return email.length <= 200 && /^[^\s@?#,;:]+@[^\s@?#,;:]+\.[^\s@?#,;:]+$/.test(email);
+}
+
 export function sanitizeMailtoOrHttp(raw: unknown): string {
   const s = String(raw || '')
     .trim()

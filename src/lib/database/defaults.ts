@@ -1,27 +1,27 @@
-// Public identity. Private keys, credentials and visit data never belong here.
-export const DEFAULT_AVATAR = '/profile/loong.jpg';
+export const DEFAULT_AVATAR = '/lettra/textures/falling-leaf.webp';
 
+// A new installation must not inherit the author's identity.
 export const DEFAULT_SETTINGS: Record<string, string> = {
-  owner_name: 'Loong',
-  owner_alias: '龙小江',
-  brand_title: 'Loong',
+  owner_name: '站长',
+  owner_alias: '',
+  brand_title: '我的小站',
   hero_greeting: 'Hi, I’m',
-  hero_verb_1: '我开发游戏和',
-  hero_italic: 'AI Agent',
-  hero_verb_2: '，也把代码背后的故事写下来。',
-  hero_badge: '游戏开发者 · Agent 工程师 · 创作者',
-  hero_subtitle: '这里收录我的开源项目、开发笔记，以及关于游戏、AI Agent 和创作的思考。',
-  hero_quote: '心若有所向往，何惧道阻且长。',
+  hero_verb_1: '欢迎来到我的小站。',
+  hero_italic: '',
+  hero_verb_2: '',
+  hero_badge: '',
+  hero_subtitle: '记录生活与思考，分享我的作品。',
+  hero_quote: '每一次记录，都是写给未来的信。',
   avatar_url: DEFAULT_AVATAR,
   accent_color: '#af5744',
   status_emoji: '🟢',
-  status_text: '在维护 ImmortalWrt-Airoha',
+  status_text: '',
   site_launch_date: '',
   site_url: '',
   total_views: '0',
-  social_github: 'https://github.com/Loong1996',
+  social_github: '',
   social_x: '',
-  social_email: 'mailto:galletzeynep481@gmail.com',
+  social_email: '',
   social_music: '',
   social_bilibili: '',
   social_telegram: '',
@@ -43,6 +43,27 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   ai_base_url: 'https://api.openai.com/v1',
   ai_api_key: '',
   ai_model: 'gpt-4o-mini',
+  about_markdown: '',
+};
+
+// Only selected by explicitly opting into the portfolio / demo.
+export const LOONG_PROFILE = {
+  ...DEFAULT_SETTINGS,
+  owner_name: 'Loong',
+  owner_alias: '龙小江',
+  brand_title: 'Loong',
+  hero_greeting: 'Hi, I’m',
+  hero_verb_1: '我开发游戏和',
+  hero_italic: 'AI Agent',
+  hero_verb_2: '，也把代码背后的故事写下来。',
+  hero_badge: '游戏开发者 · Agent 工程师 · 创作者',
+  hero_subtitle: '这里收录我的开源项目、开发笔记，以及关于游戏、AI Agent 和创作的思考。',
+  hero_quote: '心若有所向往，何惧道阻且长。',
+  avatar_url: '/profile/loong.jpg',
+  status_emoji: '🟢',
+  status_text: '在维护 ImmortalWrt-Airoha',
+  social_github: 'https://github.com/Loong1996',
+  social_email: 'mailto:galletzeynep481@gmail.com',
   about_markdown: `我做游戏，也开发 **AI Agent**。做游戏时，我关心玩家按下一个键，屏幕上会发生什么。做 Agent 时，我关心用户说完一句话，程序该怎么把事情做完，又该在什么时候停下来问一句。
 
 我也喜欢写作。代码能告诉你一个功能是怎么运行的，文章还能讲清楚当初为什么这样做，试过哪些办法，又放弃了什么。

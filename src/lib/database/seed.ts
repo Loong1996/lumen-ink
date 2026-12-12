@@ -1,5 +1,5 @@
 import { db } from './connection';
-import { DEFAULT_SETTINGS } from './defaults';
+import { DEFAULT_SETTINGS, LOONG_PROFILE } from './defaults';
 import { insertPortfolio } from './portfolio';
 import { nowFormatted } from '../time';
 
@@ -9,14 +9,18 @@ function initializeSite() {
   const firstRun = !db
     .prepare("SELECT 1 FROM site_settings WHERE key IN ('owner_name','initialized') LIMIT 1")
     .get();
+  const demo = process.env.SEED_DEMO === 'true';
+  const profile = process.env.SEED_PROFILE === 'true';
+  const settings = firstRun && (profile || demo) ? LOONG_PROFILE : DEFAULT_SETTINGS;
   const insert = db.prepare('INSERT OR IGNORE INTO site_settings (key, value) VALUES (?, ?)');
-  for (const [key, value] of Object.entries(DEFAULT_SETTINGS)) {
+  for (const [key, value] of Object.entries(settings)) {
     insert.run(key, key === 'site_launch_date' ? nowFormatted().slice(0, 10) : value);
   }
   insert.run('initialized', '1');
   if (!firstRun) return;
-  if (process.env.SEED_DEMO === 'true') insertExamples();
-  else if (process.env.SEED_PROFILE !== 'false') insertPortfolio(db, nowFormatted());
+  if (demo) insertExamples();
+  else if (profile) insertPortfolio(db, nowFormatted());
+  else insert.run('setup_pending', '1');
 }
 
 function insertExamples() {
@@ -242,7 +246,7 @@ type ExperimentStage = 'idea' | 'running' | 'shipped';
 
     insertComment.run(
       'guestbook',
-      DEFAULT_SETTINGS.owner_name,
+      LOONG_PROFILE.owner_name,
       '',
       '/',
       '多谢来访！常来坐坐，后续会在这里持续更新实验项目与思考手记。',

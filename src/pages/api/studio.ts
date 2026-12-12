@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { completeSetup } from '../../lib/database/setup';
 import {
   DEFAULT_SETTINGS,
   checkLoginRateLimit,
@@ -10,6 +11,7 @@ import {
   hashPostPasscode,
   isEnvManagedPassword,
   isValidAdminSession,
+  needsSetup,
   recordLoginFailure,
   SESSION_COOKIE,
   setCustomAdminPassword,
@@ -95,7 +97,16 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
     const body = await readBoundedJson<Record<string, any>>(request, 512 * 1024);
     const action = String(body.action || '');
     const ip = extractClientIp(request, clientAddress);
-    const isHttps = isRequestSecure(request, url);
+    const signIn = (session: string) => {
+      cookies.set(SESSION_COOKIE, session, {
+        path: '/',
+        httpOnly: true,
+        secure: isRequestSecure(request, url),
+        sameSite: 'strict',
+        maxAge: 60 * 60 * 24 * 14,
+      });
+      return Response.json({ ok: true });
+    };
 
     if (action === 'login') {
       const limit = checkLoginRateLimit(ip);
@@ -118,15 +129,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
       }
 
       clearLoginFailures(ip);
-      const token = createAdminSession();
-      cookies.set(SESSION_COOKIE, token, {
-        path: '/',
-        httpOnly: true,
-        secure: isHttps,
-        sameSite: 'strict',
-        maxAge: 60 * 60 * 24 * 14,
-      });
-      return Response.json({ ok: true });
+      return signIn(createAdminSession());
     }
 
     if (action === 'logout') {
@@ -138,8 +141,18 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
 
     // Require valid admin session for all mutation actions below
     const token = cookies.get(SESSION_COOKIE)?.value;
-    if (!isValidAdminSession(token)) {
+    if (!token || !isValidAdminSession(token)) {
       return Response.json({ error: '未登录或会话已过期，请重新验证口令' }, { status: 401 });
+    }
+
+    if (action === 'complete_setup') {
+      const result = await completeSetup(body, token);
+      if ('error' in result) return Response.json({ error: result.error }, {status: result.status});
+      return signIn(result.session);
+    }
+
+    if (needsSetup()) {
+      return Response.json({error: '请先完成站点安装。'}, {status: 409});
     }
 
     if (action === 'save_settings') {
@@ -199,15 +212,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
         return Response.json({ error: '新口令长度需在 8 到 200 位字符之间' }, { status: 400 });
       }
       await setCustomAdminPassword(newPw);
-      const freshToken = createAdminSession();
-      cookies.set(SESSION_COOKIE, freshToken, {
-        path: '/',
-        httpOnly: true,
-        secure: isHttps,
-        sameSite: 'strict',
-        maxAge: 60 * 60 * 24 * 14,
-      });
-      return Response.json({ ok: true });
+      return signIn(createAdminSession());
     }
 
     if (action === 'save_post') {

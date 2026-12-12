@@ -19,16 +19,29 @@ const cookie = (response) => response.headers.get('set-cookie').split(';')[0];
 before(async () => {
   site = await startSite();
   ({ password, origin } = site);
+  const session = cookie(await post('/api/studio', { action: 'login', password }));
+  const installed = await post(
+    '/api/studio',
+    {
+      action: 'complete_setup',
+      owner_name: 'River',
+      brand_title: 'River Notes',
+    },
+    session
+  );
+  assert.equal(installed.status, 200);
 });
 after(async () => site?.close());
 
-test('explicit empty install has no demo records or placeholder contacts', async () => {
+test('installation wizard starts with no demo records or placeholder contacts', async () => {
   const home = await (await get('/')).text();
   assert.doesNotMatch(
     home,
     /hello@example|href="https:\/\/(?:x.com|t.me|music.163.com|space.bilibili.com)\/?"/
   );
   assert.match(home, /第一篇文稿还在酝酿中/);
+  assert.match(home, /River Notes/);
+  assert.doesNotMatch(home, /loong|龙小江|@gmail|mailto:/i);
   assert.doesNotMatch(await (await get('/projects')).text(), /AgentFlow Studio/);
 });
 
@@ -159,8 +172,8 @@ test('only public content gets canonical URLs, social cards, related links and s
   }
   const html = await (await get('/posts/alpha?theme=dark')).text();
   assert.ok(html.includes('rel="canonical" href="' + origin + '/posts/alpha"'));
-  assert.ok(html.includes('property="og:image" content="' + origin + '/share.png"'));
-  assert.equal((await get('/share.png')).status, 200);
+  assert.ok(html.includes('property="og:image" content="' + origin + '/profile/autumn.png"'));
+  assert.equal((await get('/profile/autumn.png')).status, 200);
   const ld = JSON.parse(html.match(/type="application\/ld\+json"[^>]*>(.*?)<\/script>/s)[1]);
   assert.equal(ld['@type'], 'BlogPosting');
   assert.equal(ld.headline, 'alpha </script> & writing');
@@ -236,6 +249,8 @@ test('personal portfolio uses public contact details, real projects and editable
     const home = await getPage('/');
     const about = await getPage('/about');
     const projects = await getPage('/projects');
+    assert.ok(home.includes(personal.origin + '/share.png'));
+    assert.equal((await fetch(personal.origin + '/setup', { redirect: 'manual' })).status, 302);
     for (const html of [home, about]) {
       assert.match(html, /龙小江/);
       assert.match(html, /游戏开发者 · Agent 工程师 · 创作者/);

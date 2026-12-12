@@ -2,6 +2,7 @@
 import { siteOrigin } from '../lib/site-url';
 interface Props {
   siteUrl: string;
+  shareImage?: string;
   brand: string;
   avatar: string;
   alias: string;
@@ -15,7 +16,7 @@ const { siteUrl, brand, author, title, description, article } = Astro.props;
 const origin = siteOrigin(Astro.url, siteUrl);
 const path = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const canonical = origin + path;
-const image = origin + '/share.png';
+const image = origin + (Astro.props.shareImage || '/share.png');
 const schema = {
   '@context': 'https://schema.org',
   '@type': article ? 'BlogPosting' : path === '/' ? 'WebSite' : 'WebPage',

@@ -47,6 +47,12 @@ export interface SiteSettings {
   [key: string]: string;
 }
 
+// Never derive this from article counts or the presence of the bootstrap file.
+// Sites created before the wizard have no flag and are already installed.
+export function needsSetup(): boolean {
+  return !!db.prepare("SELECT 1 FROM site_settings WHERE key='setup_pending' AND value='1'").get();
+}
+
 export function getSettings(): SiteSettings {
   const rows = db.prepare('SELECT key, value FROM site_settings').all() as { key: string; value: string }[];
   const out: Record<string, string> = { ...DEFAULT_SETTINGS };

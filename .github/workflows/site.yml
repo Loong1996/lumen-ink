@@ -42,11 +42,12 @@ jobs:
           trap 'docker rm -f smoke' EXIT
           # Docker can accept and reset connections before Node starts listening.
           if ! curl -fsS --retry 15 --retry-delay 1 --retry-all-errors --max-time 5 \
-            http://127.0.0.1:4321/sitemap.xml -o "$RUNNER_TEMP/sitemap.xml"; then
+            http://127.0.0.1:4321/setup -o "$RUNNER_TEMP/setup.html"; then
             docker logs smoke
             exit 1
           fi
-          grep -q "/posts</loc>" "$RUNNER_TEMP/sitemap.xml"
+          grep -q 'id="setup-login"' "$RUNNER_TEMP/setup.html"
+          curl -fsS http://127.0.0.1:4321/rss.xml -o /dev/null
           curl -fsS http://127.0.0.1:4321/share.png -o /dev/null
       - if: github.event_name == 'workflow_dispatch' && inputs.delivery != 'verify' && github.ref == 'refs/heads/main'
         run: docker save lumen-ink:verify -o /tmp/lumen.tar

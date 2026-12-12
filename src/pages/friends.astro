@@ -1,7 +1,7 @@
 ---
-import LumenLayout from '../layouts/LumenLayout.astro';
+import SiteLayout from '../layouts/SiteLayout.astro';
 import CommentSection from '../components/CommentSection.astro';
-import { db, getSettings, recordPageVisit } from '../lib/db';
+import { db, getSettings, recordPageVisit } from '../lib/database';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 const settings = getSettings();
@@ -20,7 +20,7 @@ const friends = db
   .all() as FriendRow[];
 ---
 
-<LumenLayout title="邻里与友链" activeNav="friends">
+<SiteLayout title="邻里与友链" activeNav="friends">
   <div class="mx-auto max-w-4xl px-6 pt-12 lg:px-10">
     <header class="mb-10 border-b border-border pb-7">
       <p class="font-mono text-caption-10 uppercase tracking-[1.8px] text-accent">NEIGHBORS &amp; LINKS</p>
@@ -169,4 +169,4 @@ const friends = db
     }
     document.addEventListener('astro:page-load', bindFriendApply);
   </script>
-</LumenLayout>
+</SiteLayout>

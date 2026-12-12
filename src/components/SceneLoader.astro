@@ -1,0 +1,36 @@
+<div id="scene-loader" hidden role="status" aria-live="polite">
+  <span class="stamp" aria-hidden="true"></span>
+  <span id="loading-label">Planting seeds…</span>
+  <span class="progress" aria-hidden="true"></span>
+</div>
+<script is:inline>
+  (() => {
+    const overlay = document.getElementById('scene-loader');
+    if (!overlay || location.hash || document.documentElement.dataset.scene !== 'sky'
+        || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    try { if (sessionStorage.getItem('lumen-intro')) return; } catch {}
+    overlay.hidden = false;
+    setTimeout(() => { overlay.hidden = true; }, 8000);
+  })();
+</script>
+<style>
+  #scene-loader:not([hidden]) {
+    --load: .04;
+    position:fixed; inset:0; z-index:100; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:16px; color:#211d19;
+    background:#f3eee7; font:500 19px var(--font-lumen-serif);
+    pointer-events:none; clip-path:inset(0);
+  }
+  :global(html.dark) #scene-loader:not([hidden]) { background:#191919; color:#f3eee7; }
+  .stamp {
+    width:68px; height:69px; background:currentColor;
+    mask:url('/lettra/ui/flower-stamp.png') 0 0 / 600% 100% no-repeat;
+    animation:stamp .8s steps(5) infinite alternate;
+  }
+  .progress { width:138px; height:2px; background:currentColor; opacity:.45;
+    transform:scaleX(var(--load)); transition:transform .3s; }
+  #scene-loader.done { animation:open-page .6s cubic-bezier(.67,0,.25,1) forwards; }
+  @keyframes stamp { to { mask-position:100% 0; } }
+  @keyframes open-page { to { clip-path:inset(50% 50% round 32px); opacity:0; } }
+  @media (prefers-reduced-motion:reduce) { #scene-loader:not([hidden]) { display:none; } }
+</style>

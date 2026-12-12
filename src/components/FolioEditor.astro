@@ -1,0 +1,56 @@
+<dialog id="folio-dialog" aria-label="编辑岸边信笺">
+  <div id="folio-page">
+    <div id="folio-writing" role="textbox" aria-label="信笺正文" aria-multiline="true"
+      contenteditable="true" spellcheck="false" tabindex="0"></div>
+  </div>
+  <div id="folio-tools" aria-label="信笺排版" role="group">
+    <button type="button" data-format="bold" aria-label="加粗" title="加粗"><strong>B</strong></button>
+    <button type="button" data-format="italic" aria-label="斜体" title="斜体"><em>I</em></button>
+    <label>行距<input type="range" min="1.05" max="2" step="0.05" value="1.45" id="folio-leading" /></label>
+    <label>字距<input type="range" min="-0.04" max="0.2" step="0.01" value="0" id="folio-tracking" /></label>
+    <button type="button" id="folio-reset">重置</button>
+    <button type="button" id="folio-done">完成 ✓</button>
+  </div>
+  <div id="folio-status" role="status">仅本页预览，不会发布</div>
+</dialog>
+<style>
+  :global(html:has(#folio-dialog[open])) { overflow:hidden; }
+  #folio-dialog {
+    position: fixed; margin: 0; inset: 0; width: 100%; height: 100%;
+    max-width: none; max-height: none; border: 0; padding: 0;
+    overflow: hidden; background: transparent; color: #432e1c;
+    --page: min(93vw, 65svh);
+  }
+  #folio-dialog::backdrop { background: transparent; }
+  #folio-dialog:not([data-ready]) #folio-page { opacity: 0; }
+  #folio-page {
+    position:absolute; left:50%; top:50%; width:var(--page); aspect-ratio:310/438;
+    transform:translate(-50%,-50%); font: 400 max(15px,calc(var(--page) * .034)) Georgia,"Songti SC",serif;
+  }
+  #folio-writing {
+    position:absolute; inset:12% 16% 13% 12%; outline:none;
+    line-height:1.45; white-space:pre-wrap; overflow-wrap:anywhere; overflow:auto;
+    caret-color:#ae3d19; scrollbar-width:thin;
+  }
+  #folio-writing :global(.folio-title) { font-size:1.78em; line-height:1.15; margin-bottom:.3em; }
+  #folio-tools, #folio-status {
+    position:absolute; left:50%; transform:translateX(-50%); display:flex;
+    color:#fff8ea; background:#181511e8; border:1px solid #fff4; align-items:center;
+    border-radius:24px; font: 12px var(--font-sans); backdrop-filter: blur(16px);
+  }
+  #folio-status { top:max(10px,env(safe-area-inset-top)); padding:6px 14px; white-space:nowrap; }
+  #folio-tools {
+    bottom:max(12px,env(safe-area-inset-bottom)); padding:4px; gap:4px;
+    justify-content:center; width:max-content; max-width:96vw; flex-wrap:wrap;
+  }
+  #folio-tools label { display:flex; align-items:center; gap:5px; padding-inline:5px; }
+  #folio-tools input { width:clamp(38px,6vw,76px); accent-color:#f5cca3; }
+  #folio-tools button { border-radius:20px; padding:8px 11px; cursor:pointer; }
+  #folio-tools button:hover, #folio-tools button[aria-pressed=true] { background:#fff3; }
+  #folio-tools [data-format] { font:16px Georgia,serif; }
+  #folio-tools #folio-done { background:#fff5e4; color:#21150d; }
+  @media(max-width:520px) {
+    #folio-tools button { padding:8px; }
+    #folio-tools label { display:grid; text-align:center; gap:0; padding:0; }
+  }
+</style>

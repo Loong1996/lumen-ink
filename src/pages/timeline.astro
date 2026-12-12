@@ -1,7 +1,7 @@
 ---
-import LumenLayout from '../layouts/LumenLayout.astro';
+import SiteLayout from '../layouts/SiteLayout.astro';
 import WritingHeatmap from '../components/WritingHeatmap.astro';
-import { db, recordPageVisit } from '../lib/db';
+import { db, recordPageVisit } from '../lib/database';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 
@@ -27,7 +27,7 @@ const archivePosts = db
   .all() as ArchivePost[];
 ---
 
-<LumenLayout title="时光与归档" activeNav="timeline">
+<SiteLayout title="时光与归档" activeNav="timeline">
   <div class="mx-auto max-w-3xl px-6 pt-12 lg:px-8">
     <header class="mb-10 border-b border-border pb-7">
       <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">TIMELINE &amp; FOOTPRINTS</p>
@@ -90,4 +90,4 @@ const archivePosts = db
       </div>
     </section>
   </div>
-</LumenLayout>
+</SiteLayout>

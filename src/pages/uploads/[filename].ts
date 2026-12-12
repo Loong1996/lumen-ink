@@ -1,7 +1,7 @@
 import type { APIRoute } from 'astro';
 import fs from 'node:fs';
 import path from 'node:path';
-import { UPLOADS_DIR } from '../../lib/db';
+import { UPLOADS_DIR } from '../../lib/database';
 
 const EXT_TO_MIME: Record<string, string> = {
   '.png': 'image/png',

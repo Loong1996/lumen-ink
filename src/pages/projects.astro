@@ -1,6 +1,6 @@
 ---
-import LumenLayout from '../layouts/LumenLayout.astro';
-import { db, recordPageVisit } from '../lib/db';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { db, recordPageVisit } from '../lib/database';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 
@@ -27,7 +27,7 @@ const statusLabels: Record<string, { text: string; cls: string }> = {
 };
 ---
 
-<LumenLayout title="项目与公开实验室" activeNav="projects">
+<SiteLayout title="项目与公开实验室" activeNav="projects">
   <div class="mx-auto max-w-5xl px-6 pt-12 lg:px-10">
     <header class="mb-10 border-b border-border pb-7">
       <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">PROJECTS &amp; PUBLIC LAB</p>
@@ -91,4 +91,4 @@ const statusLabels: Record<string, { text: string; cls: string }> = {
       })}
     </div>
   </div>
-</LumenLayout>
+</SiteLayout>

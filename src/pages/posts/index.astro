@@ -1,38 +1,18 @@
 ---
-import LumenLayout from '../../layouts/LumenLayout.astro';
-import { db, recordPageVisit } from '../../lib/db';
+import SiteLayout from '../../layouts/SiteLayout.astro';
+import { db, listPublishedPosts, recordPageVisit } from '../../lib/database';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 const selectedCat = Astro.url.searchParams.get('category') || '';
-
-type PostItem = {
-  id: number;
-  slug: string;
-  title: string;
-  summary: string;
-  category: string;
-  tags: string;
-  views: number;
-  likes: number;
-  pinned: number;
-  access_password: string;
-  created_at: string;
-}
 
 const allCategories = (
   db.prepare('SELECT DISTINCT category FROM posts WHERE draft = 0 ORDER BY category ASC').all() as { category: string }[]
 ).map((r) => r.category);
 
-const posts = (
-  selectedCat
-    ? db
-        .prepare('SELECT * FROM posts WHERE draft = 0 AND category = ? ORDER BY pinned DESC, id DESC')
-        .all(selectedCat)
-    : db.prepare('SELECT * FROM posts WHERE draft = 0 ORDER BY pinned DESC, id DESC').all()
-) as PostItem[];
+const posts = listPublishedPosts({ category: selectedCat });
 ---
 
-<LumenLayout title="文稿" activeNav="posts">
+<SiteLayout title="文稿" activeNav="posts">
   <div class="mx-auto max-w-3xl px-6 pt-12 lg:px-10">
     <header class="mb-8 border-b border-border pb-7">
       <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">ESSAYS &amp; ARCHIVE</p>
@@ -81,7 +61,7 @@ const posts = (
                 置顶
               </span>
             )}
-            {post.access_password && (
+            {post.locked === 1 && (
               <span class="rounded bg-neutral-2 px-1.5 py-0.5 font-mono text-caption-10 text-neutral-7 ring-1 ring-border">
                 🔒 暗语
               </span>
@@ -99,9 +79,9 @@ const posts = (
             <div class="mt-0.5 text-caption-10 text-neutral-6">{post.views} 阅读 · {post.likes} 共鸣</div>
           </div>
 
-          <p class="text-copy-13 text-neutral-7 sm:col-start-1">{post.summary}</p>
+          <p class="text-copy-13 text-neutral-7 sm:col-start-1">{post.locked ? '此文设有阅读暗语，解锁后可阅览全文' : post.summary}</p>
         </a>
       ))}
     </div>
   </div>
-</LumenLayout>
+</SiteLayout>

@@ -1,0 +1,85 @@
+---
+import type { SiteSettings } from '../../lib/database';
+
+interface Props {
+  settings: SiteSettings;
+}
+const { settings } = Astro.props;
+---
+
+<div class="rounded-xl bg-paper p-5 ring-1 ring-border">
+  <div class="mb-3.5">
+    <h3 class="font-serif text-copy-15 font-medium text-neutral-10">🎛️ 全站交互模块总开关</h3>
+    <p class="mt-0.5 text-label-12 text-neutral-6">
+      点击开关即刻全站实时生效，前后端接口同步拦截，无需改动任何代码。
+    </p>
+  </div>
+
+  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+    {[
+      {
+        key: 'enable_comments',
+        title: '全站评论与留言板',
+        desc: '控制文章回响、友链茶叙、关于页留言板及评论提交 API',
+      },
+      {
+        key: 'enable_reactions',
+        title: '四维共鸣印记与点赞',
+        desc: '控制文章末尾情绪印记、手记爱心与评论点赞功能',
+      },
+      {
+        key: 'enable_sponsor',
+        title: '文章末尾赞赏码展台',
+        desc: '控制每篇长文底部是否展示「赏 · 赞赏作者」二维码卡片',
+      },
+      {
+        key: 'enable_friend_apply',
+        title: '邻里友链自助投递',
+        desc: '关闭后仅展示已有友链，隐藏访客在线申请表单',
+      },
+      {
+        key: 'enable_visitor_stats',
+        title: '前台公开访客统计条',
+        desc: '关闭后前台页脚隐藏 PV / UV / 在线人数（后台仍正常统计）',
+      },
+      {
+        key: 'enable_ai_assistant',
+        title: '⌘K 站内知识库 AI 问答',
+        desc: '控制全局搜索框右上角是否开放「✦ 问知识库」问答入口',
+      },
+      {
+        key: 'enable_ambient_sound',
+        title: '顶栏秋风与风铃白噪音',
+        desc: '控制悬浮胶囊坞是否显示「|||」自然环境白噪音按钮',
+      },
+    ].map((sw) => {
+      const enabled = settings[sw.key] !== '0';
+      return (
+        <div class="flex items-center justify-between gap-3 rounded-lg bg-neutral-2/45 px-3.5 py-3 ring-1 ring-border">
+          <div class="min-w-0">
+            <div class="text-copy-13 font-medium text-neutral-10">{sw.title}</div>
+            <div class="mt-0.5 text-[11px] leading-snug text-neutral-6">{sw.desc}</div>
+          </div>
+          <button
+            type="button"
+            role="switch"
+            aria-label={sw.title}
+            aria-checked={enabled ? 'true' : 'false'}
+            data-switch-key={sw.key}
+            class:list={[
+              'feature-switch-btn relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors',
+              enabled ? 'bg-accent' : 'bg-neutral-4/60',
+            ]}
+          >
+            <span
+              class:list={[
+                'switch-knob inline-block size-4.5 rounded-full bg-white shadow-xs transition-transform',
+                enabled ? 'translate-x-5.5' : 'translate-x-0.5',
+              ]}
+            />
+          </button>
+        </div>
+      );
+    })}
+  </div>
+</div>

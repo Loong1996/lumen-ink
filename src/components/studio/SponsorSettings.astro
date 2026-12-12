@@ -1,0 +1,131 @@
+---
+import type { SiteSettings } from '../../lib/database';
+
+interface Props {
+  settings: SiteSettings;
+}
+const { settings } = Astro.props;
+---
+
+<!-- Article-End Sponsor / Appreciation QR Configuration Card -->
+<div class="rounded-xl bg-paper p-5 ring-1 ring-border">
+  <div class="mb-4">
+    <h3 class="font-serif text-copy-15 font-medium text-neutral-10">🍵 文章末尾赞赏支持（微信 / 支付宝收款码）</h3>
+    <p class="mt-0.5 text-label-12 text-neutral-6">
+      上传任意一张或两张收款二维码后，每篇文稿末尾会自动呈现雅致的「赏 · 赞赏作者」展开卡片。
+    </p>
+  </div>
+
+  <div class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+    <div>
+      <label class="mb-1 block text-label-12 text-neutral-7">赞赏标题</label>
+      <input
+        type="text"
+        name="sponsor_title"
+        value={settings.sponsor_title}
+        placeholder="杯水微光 · 赞赏支持"
+        class="w-full rounded-md bg-neutral-2/50 px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+      />
+    </div>
+    <div>
+      <label class="mb-1 block text-label-12 text-neutral-7">赞赏寄语文案</label>
+      <input
+        type="text"
+        name="sponsor_desc"
+        value={settings.sponsor_desc}
+        placeholder="若这篇文字曾带来片刻启发，欢迎请作者喝一杯清茶。"
+        class="w-full rounded-md bg-neutral-2/50 px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+      />
+    </div>
+  </div>
+
+  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+    <!-- WeChat QR -->
+    <div class="rounded-lg bg-neutral-2/45 p-3.5 ring-1 ring-border">
+      <div class="flex items-center justify-between">
+        <span class="inline-flex items-center gap-1.5 text-copy-13 font-medium text-neutral-9">
+          <span class="size-2 rounded-full bg-[#07c160]"></span>
+          <span>微信赞赏码</span>
+        </span>
+        <button
+          type="button"
+          data-qr-field="sponsor-wechat-input"
+          data-qr-img="sponsor-wechat-preview"
+          data-qr-key="sponsor_wechat_qr"
+          class="upload-qr-btn rounded bg-paper px-2.5 py-1 text-caption-10 font-medium text-accent ring-1 ring-border hover:bg-neutral-2"
+        >
+          📷 上传二维码
+        </button>
+      </div>
+
+      <div class="mt-3 flex items-center gap-3">
+        <div class="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-white p-1 ring-1 ring-border">
+          <img
+            id="sponsor-wechat-preview"
+            src={settings.sponsor_wechat_qr || ''}
+            alt="微信赞赏码预览"
+            class:list={['size-full object-contain', !settings.sponsor_wechat_qr && 'hidden']}
+          />
+          <span
+            id="sponsor-wechat-empty"
+            class:list={['font-mono text-[10px] text-neutral-4', settings.sponsor_wechat_qr && 'hidden']}
+          >
+            未上传
+          </span>
+        </div>
+        <input
+          type="text"
+          name="sponsor_wechat_qr"
+          id="sponsor-wechat-input"
+          value={settings.sponsor_wechat_qr}
+          placeholder="上传或粘贴二维码链接（留空不显示）"
+          class="w-full rounded-md bg-paper px-2.5 py-1.5 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none"
+        />
+      </div>
+    </div>
+
+    <!-- Alipay QR -->
+    <div class="rounded-lg bg-neutral-2/45 p-3.5 ring-1 ring-border">
+      <div class="flex items-center justify-between">
+        <span class="inline-flex items-center gap-1.5 text-copy-13 font-medium text-neutral-9">
+          <span class="size-2 rounded-full bg-[#1677ff]"></span>
+          <span>支付宝收款码</span>
+        </span>
+        <button
+          type="button"
+          data-qr-field="sponsor-alipay-input"
+          data-qr-img="sponsor-alipay-preview"
+          data-qr-key="sponsor_alipay_qr"
+          class="upload-qr-btn rounded bg-paper px-2.5 py-1 text-caption-10 font-medium text-accent ring-1 ring-border hover:bg-neutral-2"
+        >
+          📷 上传二维码
+        </button>
+      </div>
+
+      <div class="mt-3 flex items-center gap-3">
+        <div class="grid size-16 shrink-0 place-items-center overflow-hidden rounded-lg bg-white p-1 ring-1 ring-border">
+          <img
+            id="sponsor-alipay-preview"
+            src={settings.sponsor_alipay_qr || ''}
+            alt="支付宝赞赏码预览"
+            class:list={['size-full object-contain', !settings.sponsor_alipay_qr && 'hidden']}
+          />
+          <span
+            id="sponsor-alipay-empty"
+            class:list={['font-mono text-[10px] text-neutral-4', settings.sponsor_alipay_qr && 'hidden']}
+          >
+            未上传
+          </span>
+        </div>
+        <input
+          type="text"
+          name="sponsor_alipay_qr"
+          id="sponsor-alipay-input"
+          value={settings.sponsor_alipay_qr}
+          placeholder="上传或粘贴二维码链接（留空不显示）"
+          class="w-full rounded-md bg-paper px-2.5 py-1.5 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none"
+        />
+      </div>
+    </div>
+  </div>
+</div>

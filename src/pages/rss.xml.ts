@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
-import { db, getSettings, sanitizeHttpUrl } from '../lib/db';
+import { db, getSettings } from '../lib/database';
+import { sanitizeHttpUrl } from '../lib/validation';
 
 function resolveCanonicalOrigin(requestUrl: URL, configuredSiteUrl?: string): string {
   const candidate = sanitizeHttpUrl(process.env.SITE_URL || configuredSiteUrl || '');

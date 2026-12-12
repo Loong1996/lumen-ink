@@ -1,7 +1,18 @@
 Lettra 3D Scene Assets & Inspiration Attribution
 ================================================
-3D botanical models, sprite atlases, water textures, and ambient sound effects in this directory
-originate from the Lettra open-source project & demonstration by JOYCO Studio (https://lettra.dev / https://github.com/joyco-studio/lettra).
+The landscape and desk models, atlases, paper and water textures, preview images and video loops,
+and sound effects are from JOYCO Studio's Lettra demonstration at https://lettra.dev/.
+Asset sources
+https://r2.joyco.studio/lettra/v1/
+https://cdn.wtzliv26kus2rdck.joyco.studio/v1/loops/
+
+Local filenames
+models/tv-stack.glb comes from models/compressed/tv-stack-flying-next_4.glb.
+posters/sheet.webp comes from loops/posters/lost-paper.webp.
+
+The following notice is for the Lettra software repository at
+https://github.com/joyco-studio/lettra. The separate demo assets are credited
+above. Their redistribution terms have not been verified.
 
 MIT License
 Copyright (c) 2026 joyco.studio

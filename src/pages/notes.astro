@@ -1,13 +1,6 @@
 ---
-import LumenLayout from '../layouts/LumenLayout.astro';
-import {
-  db,
-  getSettings,
-  getVisitorFingerprint,
-  isValidAdminSession,
-  recordPageVisit,
-  SESSION_COOKIE,
-} from '../lib/db';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { db, getSettings, getVisitorFingerprint, isValidAdminSession, recordPageVisit, SESSION_COOKIE } from '../lib/database';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 const settings = getSettings();
@@ -55,7 +48,7 @@ const notes = (
 ) as NoteRow[];
 ---
 
-<LumenLayout title="手记与思考" activeNav="notes">
+<SiteLayout title="手记与思考" activeNav="notes">
   <div class="mx-auto max-w-2xl px-6 pt-12 lg:px-8">
     <header class="mb-8 border-b border-border pb-7">
       <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">NOTES &amp; THINKING</p>
@@ -162,4 +155,4 @@ const notes = (
     }
     document.addEventListener('astro:page-load', bindNoteLikes);
   </script>
-</LumenLayout>
+</SiteLayout>

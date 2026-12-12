@@ -1,15 +1,7 @@
 import type { APIRoute } from 'astro';
-import {
-  checkActionRateLimit,
-  db,
-  extractClientIp,
-  getSettings,
-  isValidAdminSession,
-  isValidTargetKey,
-  nowFormatted,
-  sanitizeHttpUrl,
-  SESSION_COOKIE,
-} from '../../lib/db';
+import { checkActionRateLimit, db, extractClientIp, getSettings, isValidAdminSession, isValidTargetKey, SESSION_COOKIE } from '../../lib/database';
+import { nowFormatted } from '../../lib/time';
+import { sanitizeHttpUrl } from '../../lib/validation';
 import { PayloadTooLargeError, readBoundedJson } from '../../lib/http';
 
 export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {

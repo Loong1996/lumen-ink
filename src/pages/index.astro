@@ -1,115 +1,29 @@
 ---
-import LumenLayout from '../layouts/LumenLayout.astro';
-import WritingHeatmap from '../components/WritingHeatmap.astro';
-import { db, getSettings, getSiteStats, recordPageVisit } from '../lib/db';
+import FolioEditor from '../components/FolioEditor.astro';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import SocialLinks from '../components/SocialLinks.astro';
+import ReadingSheet from '../components/ReadingSheet.astro';
+import { getSettings, getSiteStats, recordPageVisit } from '../lib/database';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 const settings = getSettings();
 const stats = getSiteStats();
 const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g, '');
 
-type PostItem = {
-  id: number;
-  slug: string;
-  title: string;
-  summary: string;
-  category: string;
-  views: number;
-  likes: number;
-  pinned: number;
-  access_password: string;
-  created_at: string;
-};
-
-type NoteItem = {
-  id: number;
-  kind: string;
-  title: string;
-  mood: string;
-  location: string;
-  content: string;
-  likes: number;
-  created_at: string;
-};
-
-type ProjectItem = {
-  id: number;
-  name: string;
-  tagline: string;
-  description: string;
-  status: string;
-  tech_stack: string;
-  demo_url: string;
-  repo_url: string;
-};
-
-type CommentItem = {
-  author: string;
-  content: string;
-};
-
-type CurationMini = {
-  kind: string;
-  title: string;
-  status: string;
-  created_at: string;
-};
-
-const recentPosts = db
-  .prepare(
-    'SELECT id, slug, title, summary, category, views, likes, pinned, access_password, created_at FROM posts WHERE draft = 0 ORDER BY pinned DESC, id DESC LIMIT 5'
-  )
-  .all() as PostItem[];
-
-const recentNotes = db
-  .prepare(
-    'SELECT id, kind, title, mood, location, content, likes, created_at FROM notes WHERE is_private = 0 ORDER BY id DESC LIMIT 3'
-  )
-  .all() as NoteItem[];
-
-const featuredProjects = db
-  .prepare(
-    'SELECT id, name, tagline, description, status, tech_stack, demo_url, repo_url FROM projects ORDER BY sort_order ASC, id DESC LIMIT 3'
-  )
-  .all() as ProjectItem[];
-
-const latestLetter = db
-  .prepare('SELECT author, content FROM comments WHERE is_owner = 0 ORDER BY id DESC LIMIT 1')
-  .get() as CommentItem | undefined;
-
-const recentCurations = db
-  .prepare('SELECT kind, title, status, created_at FROM curations ORDER BY id DESC LIMIT 2')
-  .all() as CurationMini[];
-
-function relativeTimeLabel(dateStr: string): string {
-  const ts = new Date(dateStr.replace(' ', 'T')).getTime();
-  if (Number.isNaN(ts)) return dateStr.slice(0, 10);
-  const diffDays = Math.max(0, Math.floor((Date.now() - ts) / 86400000));
-  if (diffDays === 0) return '今日';
-  return `${diffDays} 天前`;
-}
-
-function chineseDateLabel(dateStr: string): string {
-  const d = new Date(dateStr.replace(' ', 'T'));
-  if (Number.isNaN(d.getTime())) return dateStr.slice(0, 10);
-  const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
-  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${weekdays[d.getDay()]}`;
-}
 ---
 
-<LumenLayout activeNav="home">
-  <!-- Left-Edge 5-Stop Vertical Scene Scrubber Rail (Lettra.dev signature) -->
+<SiteLayout activeNav="home">
   <nav
-    id="lettra-scene-rail"
-    aria-label="四幕场景定位"
+    id="lumen-scene-rail"
+    aria-label="五幕场景定位"
     class="fixed top-1/2 left-4 z-30 hidden -translate-y-1/2 flex-col items-center gap-2.5 md:flex lg:left-5"
   >
     {[
       { id: 'scene-hero', label: '第一幕 · 秋枫山坡' },
       { id: 'scene-sky', label: '第二幕 · 万里晴空' },
       { id: 'scene-pond', label: '第三幕 · 碧水锦鲤' },
-      { id: 'scene-sheet', label: '浮笺 · 近期笔墨' },
-      { id: 'scene-footer', label: '终章 · 墨印页脚' },
+      { id: 'scene-shore', label: '第四幕 · 岸边信笺' },
+      { id: 'scene-finale', label: '第五幕 · 桌面放映' },
     ].map((sc, idx) => (
       <button
         type="button"
@@ -126,55 +40,46 @@ function chineseDateLabel(dateStr: string): string {
     ))}
   </nav>
 
-  <!-- ===================================================================== -->
-  <!-- ACTS I – III: Lettra Sticky 100svh 3D Scroll-Choreographed Cinema     -->
-  <!--   0.00 -> 0.36 : Act I   Autumn Maple Hill + "Ideas, unbound."        -->
-  <!--   0.38 -> 1.02 : Act II  Open Sky + Giant 3D Curved Leaf ("From every angle.") -->
-  <!--   1.02 -> 1.50 : Dive    Seamless #8fbbe2 Horizon -> Pond + Tumbling Leaf Splash -->
-  <!--   1.46 -> 2.34 : Act III Stationary Top-Down Emerald Koi Pond Hold    -->
-  <!-- ===================================================================== -->
-  <div id="lettra-cinema-track" class="relative h-[380svh] w-full">
-    <!-- Native Hash Scroll Anchors Mapped to Exact Journey Stops -->
-    <div id="scene-hero" aria-hidden="true" class="pointer-events-none absolute top-0 left-0 h-px w-px"></div>
-    <div id="scene-sky" aria-hidden="true" class="pointer-events-none absolute top-[80svh] left-0 h-px w-px"></div>
-    <div id="scene-pond" aria-hidden="true" class="pointer-events-none absolute top-[218svh] left-0 h-px w-px"></div>
+  <div id="lumen-cinema-track" class="relative w-full">
+    <div id="scene-hero" data-camera-stop class="absolute top-0"></div>
+    <div data-camera-stop style="position:absolute;top:var(--walk)"></div>
+    <div data-camera-stop style="position:absolute;top:calc(var(--walk) + var(--leaves))"></div>
+    <div data-camera-stop style="position:absolute;top:calc(var(--walk) + var(--leaves) + var(--pond))"></div>
+    <div id="scene-sky" class="absolute" style="top:calc(var(--walk) * .68)"></div>
+    <div id="scene-pond" class="absolute" style="top:calc(var(--walk) + var(--leaves) * .85)"></div>
+    <div id="scene-shore" class="absolute" style="top:calc(var(--walk) + var(--leaves) + var(--pond) * .91)"></div>
 
-    <div id="lettra-sticky-stage" class="pointer-events-none sticky top-0 h-[100svh] w-full overflow-hidden">
-      <!-- ----------------------------------------------------------------- -->
-      <!-- CHAPTER 1 (journey 0.00 -> 0.35): Autumn Maple Hill + Hero        -->
-      <!-- ----------------------------------------------------------------- -->
+    <div id="lumen-sticky-stage" class="pointer-events-none sticky top-0 h-[100svh] w-full overflow-hidden">
       <section
         id="stage-act-hero"
         aria-label="第一幕 · 秋枫山坡"
-        class="pointer-events-auto absolute inset-0 mx-auto flex max-w-[1440px] flex-col justify-between px-6 pt-22 pb-16 will-change-transform md:px-10 md:pt-24 md:pb-10 lg:px-14 lg:pt-28 lg:pb-12 xl:px-20"
+        class="pointer-events-auto absolute inset-0 mx-auto flex max-w-[1440px] flex-col justify-between px-6 pt-22 pb-16 will-change-transform md:px-10 md:pt-24 md:pb-10 lg:px-14 lg:pt-22 lg:pb-7 xl:px-20"
       >
-        <div class="my-auto grid grid-cols-1 items-center gap-8 md:grid-cols-[0.82fr_1.18fr] lg:grid-cols-[0.92fr_1.08fr]">
+        <div class="my-auto grid grid-cols-1 items-center gap-8 md:grid-cols-[0.82fr_1.18fr] lg:grid-cols-[1.05fr_0.95fr]">
           <!-- Left Reserve Space for 3D Autumn Maple Tree & Russet Hillside -->
           <div aria-hidden="true" class="hidden min-h-[300px] md:block lg:min-h-[340px]"></div>
-
-          <!-- Right Sculptural Lettra Hero Column (3D Maple Leaves pass behind AND in front!) -->
           <div id="hero-stage" class="max-w-2xl will-change-transform md:pl-4 lg:pl-6">
             <div class="lumen-reveal mb-5 inline-flex items-center gap-2.5 rounded-full border border-white/45 bg-white/18 px-3.5 py-1.5 backdrop-blur-md dark:border-white/15 dark:bg-black/25">
               <span class="lumen-squircle inline-flex size-5 overflow-hidden ring-1 ring-white/50">
                 <img src={settings.avatar_url} alt={settings.owner_name} width="20" height="20" class="size-full object-cover" />
               </span>
-              <span class="lettra-hero-sub font-mono text-[11.5px] tracking-[0.06em]">
+              <span class="lumen-hero-sub font-mono text-[11.5px] tracking-[0.06em]">
                 {settings.hero_greeting} {settings.owner_name} · {settings.status_emoji || '✦'} {settings.status_text || settings.brand_title}
               </span>
             </div>
 
             <h1
-              class="lettra-display lettra-hero-text lumen-reveal lumen-delay-1 font-normal tracking-[-0.03em] text-neutral-10"
-              style="font-size: clamp(3.15rem, 6.2vw, 5.5rem); line-height: 0.98;"
+              class="lumen-display lumen-hero-text lumen-reveal lumen-delay-1 font-normal tracking-[-0.03em] text-neutral-10"
+              style="line-height: 0.98;"
             >
               Ideas,
               <br />
-              <span class="italic font-light lettra-hero-accent">unbound.</span>
+              <span class="italic font-light lumen-hero-accent">unbound.</span>
             </h1>
 
             <p
-              style="font-family: var(--font-lettra-serif);"
-              class="lettra-hero-sub lumen-reveal lumen-delay-2 mt-6 max-w-xl text-[1.08rem] leading-[1.7] text-neutral-8 lg:text-[1.22rem]"
+              style="font-family: var(--font-lumen-serif);"
+              class="lumen-hero-sub lumen-reveal lumen-delay-2 mt-6 max-w-xl text-[1.08rem] leading-[1.45] text-neutral-8 lg:text-[1.18rem]"
             >
               {settings.hero_verb_1}{' '}
               <em class="font-medium not-italic underline decoration-white/45 underline-offset-4">
@@ -182,18 +87,16 @@ function chineseDateLabel(dateStr: string): string {
               </em>{' '}
               {settings.hero_verb_2} —— {settings.hero_subtitle}
             </p>
-
-            <!-- Exact Lettra Hero Command Box (#ededdf warm ivory-sage + black action button) -->
-            <div class="lumen-reveal lumen-delay-3 mt-8 flex flex-wrap items-center gap-2.5">
+            <div class="hero-actions lumen-reveal lumen-delay-3 mt-6 flex items-center gap-1.5">
               <button
                 type="button"
                 id="hero-cmd-pill"
                 title="点击唤起全站检索与 AI 知识库问答 (⌘K)"
-                class="lettra-command-box group inline-flex h-12 cursor-pointer items-center gap-3.5 rounded-2xl px-5 font-mono text-[12.5px] transition-transform hover:scale-[1.015]"
+                class="lumen-command-box group inline-flex min-w-0 h-10 cursor-pointer items-center gap-3.5 rounded-full px-5 font-mono text-[12.5px] transition-transform hover:scale-[1.015]"
               >
                 <span class="opacity-65">$</span>
-                <span>lumen-ink · {settings.hero_badge}</span>
-                <span class="ml-1 inline-flex size-7 items-center justify-center rounded-full bg-[#191919] text-[10.5px] text-white transition-transform group-hover:scale-105 dark:bg-white dark:text-[#191919]">
+                <span class="truncate">lumen-ink · {settings.hero_badge}</span>
+                <span class="ml-1 inline-flex size-7 shrink-0 items-center justify-center rounded-full bg-[#191919] text-[10.5px] text-white transition-transform group-hover:scale-105 dark:bg-white dark:text-[#191919]">
                   ⌘K
                 </span>
               </button>
@@ -202,43 +105,15 @@ function chineseDateLabel(dateStr: string): string {
                 href="/posts"
                 aria-label="进入文稿目录"
                 title="阅读最新长文"
-                class="lettra-pill inline-flex size-11 items-center justify-center rounded-full text-white/90 transition-transform hover:scale-105 hover:text-white"
+                class="lumen-pill inline-flex size-10 shrink-0 items-center justify-center rounded-full text-white/90 transition-transform hover:scale-105 hover:text-white"
               >
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M5 12h14"></path>
                   <path d="m12 5 7 7-7 7"></path>
                 </svg>
               </a>
-
-              {settings.social_github && (
-                <a
-                  href={settings.social_github}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  aria-label="GitHub"
-                  title="GitHub"
-                  class="lettra-frosted-pill inline-flex size-11 items-center justify-center rounded-full transition-transform hover:scale-105"
-                >
-                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85">
-                    <path d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"></path>
-                    <path d="M9 18c-4.51 2-5-2-7-2"></path>
-                  </svg>
-                </a>
-              )}
-              <a
-                href="/rss.xml"
-                aria-label="RSS 订阅"
-                title="RSS 订阅"
-                class="lettra-frosted-pill inline-flex size-11 items-center justify-center rounded-full transition-transform hover:scale-105"
-              >
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85">
-                  <rect width="18" height="18" x="3" y="3" rx="3.5"></rect>
-                  <path d="M7.5 12.5a4 4 0 0 1 4 4"></path>
-                  <path d="M7.5 8.5a8 8 0 0 1 8 8"></path>
-                  <circle cx="8" cy="16" r="0.85" fill="currentColor"></circle>
-                </svg>
-              </a>
             </div>
+            <SocialLinks settings={settings} />
           </div>
         </div>
 
@@ -250,12 +125,12 @@ function chineseDateLabel(dateStr: string): string {
             class="group inline-flex cursor-pointer items-center gap-1"
           >
             <span
-              style="font-family: var(--font-lettra-serif);"
-              class="lettra-frosted-pill inline-flex h-10 items-center rounded-full px-5 text-[13px] tracking-[0.02em] transition-transform group-hover:scale-[1.02]"
+              style="font-family: var(--font-lumen-serif);"
+              class="lumen-frosted-pill inline-flex h-10 items-center rounded-full px-5 text-[13px] tracking-[0.02em] transition-transform group-hover:scale-[1.02]"
             >
               Scroll Down · 向下漫游
             </span>
-            <span class="lettra-frosted-pill inline-flex size-10 items-center justify-center rounded-full transition-transform group-hover:translate-y-0.5">
+            <span class="lumen-frosted-pill inline-flex size-10 items-center justify-center rounded-full transition-transform group-hover:translate-y-0.5">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="m6 9 6 6 6-6"></path>
               </svg>
@@ -263,39 +138,19 @@ function chineseDateLabel(dateStr: string): string {
           </button>
         </div>
       </section>
-
-      <!-- ----------------------------------------------------------------- -->
-      <!-- CHAPTER 2 (journey 0.38 -> 1.02, holds around 0.68):              -->
-      <!--   Left = Giant 3D Curved Maple Leaf · Right = "From every angle." -->
-      <!-- ----------------------------------------------------------------- -->
       <section
         id="stage-act-sky"
         aria-label="第二幕 · 万里晴空"
         style="opacity: 0; visibility: hidden;"
         class="pointer-events-none absolute inset-0 mx-auto flex max-w-[1360px] items-center px-6 will-change-transform md:px-10 lg:px-16"
       >
-        <div class="grid w-full grid-cols-1 items-center gap-8 md:grid-cols-[0.82fr_1.18fr] lg:grid-cols-[0.88fr_1.12fr]">
-          <!-- Left Open Sky Frame for the Hovering Giant 3D Curved Veined Maple Leaf -->
-          <div aria-hidden="true" class="hidden min-h-[260px] md:block"></div>
-
-          <div id="sky-stage-card" class="max-w-2xl text-center md:pl-4 md:text-left">
-            <p class="lettra-hero-sub font-mono text-[11px] uppercase tracking-[0.26em] opacity-85">
-              ACT II · OPEN SKY &amp; LIVING INK
-            </p>
-            <h2
-              class="lettra-display lettra-hero-text mt-4 font-normal text-neutral-10"
-              style="font-size: clamp(2.65rem, 5.4vw, 4.75rem); line-height: 1.02;"
-            >
-              From every <span class="italic font-light lettra-hero-accent">angle.</span>
-            </h2>
-            <p
-              style="font-family: var(--font-lettra-serif);"
-              class="lettra-hero-sub mx-auto mt-6 max-w-xl text-[1.12rem] italic leading-[1.85] text-neutral-7 md:mx-0 lg:text-[1.3rem]"
-            >
-              「{cleanHeroQuote}」
-            </p>
-
-            <div class="lettra-sky-glass-pill mt-8 inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-full px-5 py-2 font-mono text-[11.5px] md:justify-start">
+        <div id="sky-stage-card" class="mx-auto text-center">
+          <h2 class="scene-heading lumen-display text-5xl">From every angle.</h2>
+          <details class="scene-detail">
+            <summary>读一句 <span aria-hidden="true">＋</span></summary>
+            <p>「{cleanHeroQuote}」</p>
+          </details>
+            <div class="lumen-sky-glass-pill inline-flex flex-wrap items-center justify-center gap-x-4 gap-y-2 rounded-full px-5 py-2 font-mono text-[11.5px] md:justify-start">
               <span>{stats.postCount} 篇长文</span>
               <span class="opacity-55">·</span>
               <span>{stats.noteCount} 则手记</span>
@@ -304,14 +159,9 @@ function chineseDateLabel(dateStr: string): string {
               <span class="opacity-55">·</span>
               <span>已笔耕 {stats.days} 天</span>
             </div>
-          </div>
         </div>
       </section>
-
-      <!-- ----------------------------------------------------------------- -->
-      <!-- CHAPTER 3 (journey 1.44 -> 2.34, camera stationary 1.50 -> 2.30): -->
       <!--   Top-Down Emerald Koi Pond + Live Interactive Water Ripples      -->
-      <!-- ----------------------------------------------------------------- -->
       <section
         id="stage-act-pond"
         aria-label="第三幕 · 碧水锦鲤"
@@ -319,32 +169,16 @@ function chineseDateLabel(dateStr: string): string {
         class="pointer-events-none absolute inset-0 mx-auto flex max-w-[1320px] flex-col justify-between px-6 pt-24 pb-12 will-change-transform sm:px-10 lg:px-16 lg:pt-28"
       >
         <div id="pond-stage-card" class="max-w-xl">
-          <p class="lettra-pond-sub font-mono text-[11px] uppercase tracking-[0.24em]">
-            ACT III · EMERALD KOI POND
-          </p>
-          <h2
-            class="lettra-display lettra-pond-heading mt-3 font-normal"
-            style="font-size: clamp(2.85rem, 5.8vw, 5.1rem); line-height: 1.0;"
-          >
-            Notes from
-            <br />
-            <span class="italic font-light">the pond.</span>
-          </h2>
-          <p
-            style="font-family: var(--font-lettra-serif);"
-            class="lettra-pond-sub mt-4 max-w-lg text-copy-15 leading-relaxed"
-          >
-            秋叶随风旋落碧水，惊起圈圈涟漪——轻移指针或点击池面即可与锦鲤互动；继续向下滚动，展开漂浮水上的近期笔墨信笺。
-          </p>
-
-          <div id="pond-cta-group" class="mt-7 flex flex-wrap items-center gap-3">
+          <h2 class="scene-heading lumen-display text-5xl">Notes from the pond.</h2>
+          <p class="sr-only">轻触水面激起涟漪，继续向下滚动，沿水面移向岸边的信笺。</p>
+          <div id="pond-cta-group" class="flex flex-wrap items-center gap-3">
             <a href="/posts" class="group inline-flex items-center gap-1">
-              <span class="lettra-frosted-pill inline-flex size-10 items-center justify-center rounded-full font-mono text-[16px] transition-transform group-hover:rotate-90">
+              <span class="lumen-frosted-pill inline-flex size-10 items-center justify-center rounded-full font-mono text-[16px] transition-transform group-hover:rotate-90">
                 +
               </span>
               <span
-                style="font-family: var(--font-lettra-serif);"
-                class="lettra-frosted-pill inline-flex h-10 items-center rounded-full px-5 text-[13.5px] transition-transform group-hover:translate-x-0.5"
+                style="font-family: var(--font-lumen-serif);"
+                class="lumen-frosted-pill inline-flex h-10 items-center rounded-full px-5 text-[13.5px] transition-transform group-hover:translate-x-0.5"
               >
                 展阅全部文稿
               </span>
@@ -352,8 +186,8 @@ function chineseDateLabel(dateStr: string): string {
 
             <a
               href="/notes"
-              style="font-family: var(--font-lettra-serif);"
-              class="lettra-frosted-pill inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13px] transition-transform hover:scale-[1.02]"
+              style="font-family: var(--font-lumen-serif);"
+              class="lumen-frosted-pill inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13px] transition-transform hover:scale-[1.02]"
             >
               <span>吉光片羽 · 手记</span>
               <span>→</span>
@@ -366,510 +200,172 @@ function chineseDateLabel(dateStr: string): string {
           <span>CLICK OR GLIDE ACROSS THE WATER · 轻触水面激起涟漪</span>
         </div>
       </section>
+      <div id="shore-link" class="absolute inset-0 flex items-end justify-center pb-[14svh] md:pb-[8svh]" style="visibility:hidden">
+        <button id="edit-folio" type="button" aria-haspopup="dialog" aria-controls="folio-dialog"
+          class="pointer-events-auto absolute top-[13%] cursor-pointer rounded-full border border-white/40 bg-black/85 px-5 py-2 text-sm text-white backdrop-blur-md hover:bg-black">✎　编辑信笺</button>
+        <a href="#scene-sheet" class="lumen-frosted-pill pointer-events-auto inline-flex items-center gap-3 rounded-full px-5 py-2.5 text-sm">
+          展开近期笔墨 <span aria-hidden="true">↓</span>
+        </a>
+      </div>
     </div>
   </div>
 
-  <!-- ===================================================================== -->
-  <!-- ACT IV: THE "LOST PAGE" FLOATING PAPER SHEET ON THE KOI POND          -->
-  <!--   Settles onto the pond with Lettra's pendulum leaf-flutter (2.34->2.76)-->
-  <!-- ===================================================================== -->
-  <section id="scene-sheet-section" class="relative z-10 mx-auto -mt-[34svh] max-w-[1240px] px-4 pt-6 pb-12 sm:px-8 lg:px-14">
-    <div
-      id="scene-sheet"
-      class="lumen-floating-sheet lumen-inner-sheet mx-auto max-w-[1140px] rounded-[26px] px-6 py-10 will-change-transform sm:px-11 sm:py-13 lg:px-16 lg:py-16"
-    >
-      <!-- Sheet Masthead Folio Line -->
-      <div class="mb-10 flex flex-wrap items-center justify-between gap-3 border-b border-hair pb-5 font-mono text-[11px] uppercase tracking-[0.18em] text-neutral-6">
-        <span>✿ LUMEN INK · FLOATING FOLIO</span>
-        <span>{settings.owner_name.toUpperCase()} · {stats.postCount + stats.noteCount} ENTRIES</span>
-      </div>
-
-      <!-- Part 1: Two-Column Editorial Split (Recent Essays + Musings & Guestbook) -->
-      <div class="grid grid-cols-1 gap-14 lg:grid-cols-[1.56fr_1fr] lg:gap-12">
-        <!-- Left Main Column: RECENT WRITING / 近期笔墨 -->
-        <div>
-          <div class="mb-7">
-            <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
-              RECENT WRITING
-            </p>
-            <h3
-              style="font-family: var(--font-lettra-serif);"
-              class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
-            >
-              近期笔墨
-            </h3>
-          </div>
-
-          <div class="relative pl-1">
-            <span
-              aria-hidden="true"
-              class="pointer-events-none absolute left-[15px] top-2 h-[76%] w-[1.5px] bg-gradient-to-b from-accent/85 via-accent/30 to-transparent"
-            ></span>
-
-            <div class="space-y-7">
-              {recentPosts.map((post, idx) => {
-                const num = String(idx + 1).padStart(2, '0');
-                const isFirst = idx === 0;
-                return (
-                  <a href={`/posts/${post.slug}`} class="group relative grid grid-cols-[26px_1fr_auto] items-baseline gap-x-4">
-                    <span
-                      class:list={[
-                        'relative z-[1] inline-flex h-[18px] w-[22px] items-center justify-center rounded-[3px] font-mono text-[10px]',
-                        isFirst
-                          ? 'bg-neutral-10 font-medium text-paper'
-                          : 'bg-paper text-neutral-6 ring-1 ring-border',
-                      ]}
-                    >
-                      {num}
-                    </span>
-
-                    <div>
-                      {isFirst && (
-                        <div class="mb-1 font-mono text-[11px] text-neutral-6">
-                          {post.category} · {relativeTimeLabel(post.created_at)}
-                          {post.access_password ? ' · 🔒 私密口令' : ''}
-                        </div>
-                      )}
-                      <h4
-                        style="font-family: var(--font-lettra-serif);"
-                        class:list={[
-                          'font-normal text-neutral-10 transition-colors duration-200 group-hover:text-accent',
-                          isFirst ? 'text-title-20 leading-snug' : 'text-copy-16 leading-snug',
-                        ]}
-                      >
-                        {post.title}
-                        {!isFirst && post.access_password && (
-                          <span class="ml-1.5 text-label-12 text-neutral-5" title="口令保护">🔒</span>
-                        )}
-                      </h4>
-                      {isFirst && post.summary && (
-                        <p class="mt-2 line-clamp-2 font-serif text-copy-13 leading-relaxed text-neutral-7">
-                          {post.summary}
-                        </p>
-                      )}
-                      {!isFirst && (
-                        <div class="mt-1 font-serif text-label-12 text-neutral-6">
-                          文稿 · {post.category}
-                        </div>
-                      )}
-                    </div>
-
-                    {!isFirst && (
-                      <span class="font-mono text-[11px] text-neutral-6">
-                        {relativeTimeLabel(post.created_at)}
-                      </span>
-                    )}
-                  </a>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-
-        <!-- Right Sidebar Column: MUSINGS (碎念与拾遗) + LETTERS (来信) -->
-        <div class="lg:border-l lg:border-hair lg:pl-12">
-          <div>
-            <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
-              MUSINGS &amp; CURATIONS
-            </p>
-            <h3
-              style="font-family: var(--font-lettra-serif);"
-              class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
-            >
-              碎念与拾遗
-            </h3>
-
-            <div class="mt-6 space-y-5">
-              {recentCurations.map((cur) => (
-                <div class="border-l-2 border-accent/55 pl-4">
-                  <a
-                    href="/curations"
-                    class="font-serif text-copy-14 leading-relaxed text-neutral-9 transition-colors hover:text-accent"
-                  >
-                    {cur.status} · {cur.title}
-                  </a>
-                  <div class="mt-1 font-mono text-[11px] text-neutral-6">
-                    {chineseDateLabel(cur.created_at + ' 12:00')}
-                  </div>
-                </div>
-              ))}
-              {recentNotes.slice(0, 2).map((note) => (
-                <div class="border-l border-neutral-4/80 pl-4">
-                  <a
-                    href="/notes"
-                    class="line-clamp-2 font-serif text-copy-14 leading-relaxed text-neutral-8 transition-colors hover:text-accent"
-                  >
-                    {note.title ? `「${note.title}」 — ` : ''}{note.content}
-                  </a>
-                  <div class="mt-1 font-mono text-[11px] text-neutral-6">
-                    {chineseDateLabel(note.created_at)}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {settings.enable_comments !== '0' && (
-            <div class="mt-10 border-t border-hair pt-8">
-              <div class="flex items-baseline justify-between">
-                <div>
-                  <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
-                    LETTERS
-                  </p>
-                  <h3
-                    style="font-family: var(--font-lettra-serif);"
-                    class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
-                  >
-                    来信
-                  </h3>
-                </div>
-                <a href="/about#guestbook" class="font-serif text-label-12 text-neutral-6 hover:text-accent">
-                  投递一封 →
-                </a>
-              </div>
-
-              {latestLetter ? (
-                <blockquote class="mt-5 rounded-xl bg-neutral-2/55 p-4 ring-1 ring-border">
-                  <p class="font-serif text-copy-14 italic leading-relaxed text-neutral-8">
-                    “{latestLetter.content}”
-                  </p>
-                  <footer class="mt-2.5 text-right font-mono text-[11px] text-neutral-6">
-                    — {latestLetter.author}
-                  </footer>
-                </blockquote>
-              ) : (
-                <p class="mt-4 font-serif text-copy-13 text-neutral-6">尚无来信，静候佳音。</p>
-              )}
-            </div>
-          )}
-        </div>
-      </div>
-
-      <!-- Part 2: Craft & Experiments Inside the Floating Pond Sheet -->
-      <div class="mt-14 border-t border-hair pt-12">
-        <div class="mb-7 flex items-end justify-between">
-          <div>
-            <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
-              CRAFT &amp; EXPERIMENTS
-            </p>
-            <h3
-              style="font-family: var(--font-lettra-serif);"
-              class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
-            >
-              造物与实验
-            </h3>
-          </div>
-          <a href="/projects" class="font-serif text-label-12 text-neutral-6 transition-colors hover:text-accent">
-            翻阅全部造物 →
-          </a>
-        </div>
-
-        <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
-          {featuredProjects.map((proj, idx) => {
-            const stacks = proj.tech_stack
-              ? proj.tech_stack.split(',').map((s) => s.trim()).filter(Boolean)
-              : [];
-            return (
-              <article class="group flex flex-col justify-between rounded-2xl bg-neutral-2/55 p-5 ring-1 ring-border transition-colors hover:bg-neutral-2">
-                <div>
-                  <div class="flex items-center justify-between font-mono text-caption-10 text-neutral-6">
-                    <span>0{idx + 1} · {proj.status.toUpperCase()}</span>
-                    {proj.repo_url && (
-                      <a href={proj.repo_url} target="_blank" rel="noopener noreferrer" class="hover:text-accent">
-                        SOURCE ↗
-                      </a>
-                    )}
-                  </div>
-                  <h4
-                    style="font-family: var(--font-lettra-serif);"
-                    class="mt-2.5 text-title-20 font-normal text-neutral-10 transition-colors group-hover:text-accent"
-                  >
-                    {proj.demo_url && proj.demo_url !== '#' ? (
-                      <a href={proj.demo_url}>{proj.name}</a>
-                    ) : (
-                      proj.name
-                    )}
-                  </h4>
-                  <p class="mt-1 font-serif text-copy-13 text-neutral-8">{proj.tagline}</p>
-                  <p class="mt-2 text-copy-13 leading-relaxed text-neutral-6">{proj.description}</p>
-                </div>
-
-                {stacks.length > 0 && (
-                  <div class="mt-4 flex flex-wrap gap-2 border-t border-hair pt-3 font-mono text-caption-10 text-neutral-6">
-                    {stacks.map((s) => (
-                      <span>#{s}</span>
-                    ))}
-                  </div>
-                )}
-              </article>
-            );
-          })}
-        </div>
-      </div>
-
-      <!-- Part 3: Seasonal Cadence & Writing Heatmap Strip -->
-      <div class="mt-12 border-t border-hair pt-10">
-        <div class="mb-5 flex flex-wrap items-baseline justify-between gap-2">
-          <div>
-            <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
-              WRITING CADENCE
-            </p>
-            <h3
-              style="font-family: var(--font-lettra-serif);"
-              class="mt-1 text-title-20 font-normal text-neutral-10"
-            >
-              笔耕不辍 · 岁时热力
-            </h3>
-          </div>
-          <a href="/timeline" class="font-serif text-label-12 text-neutral-6 transition-colors hover:text-accent">
-            翻阅完整时间线 →
-          </a>
-        </div>
-
-        <WritingHeatmap compact />
-      </div>
-    </div>
+  <ReadingSheet settings={settings} stats={stats} />
+  <FolioEditor />
+  <div id="scene-exit" aria-hidden="true"></div>
+  <textarea
+    hidden
+    id="desk-input"
+    aria-label="在主显示器输入文字"
+    title="点击打字，Esc 退出"
+    maxlength="360"
+    spellcheck="false"
+    autocomplete="off"
+    autocapitalize="off"
+    class="fixed top-0 left-0 z-[3] cursor-text resize-none rounded-[10%] border-none bg-transparent text-base text-transparent caret-transparent outline-none"
+  ></textarea>
+  <nav aria-label="从显示器返回场景">
+    {[
+      ['canopy', 'scene-hero', '秋枫山坡'],
+      ['leaves', 'scene-sky', '万里晴空'],
+      ['pond', 'scene-pond', '碧水锦鲤'],
+      ['sheet', 'scene-shore', '岸边信笺'],
+    ].map(([channel, id, label]) => (
+      <a
+        hidden
+        data-monitor={channel}
+        href={`#${id}`}
+        title={`返回${label}`}
+        aria-label={`返回${label}`}
+        class="fixed top-0 left-0 z-[2] rounded-[14%] focus-visible:outline-2 focus-visible:outline-white"
+      />
+    ))}
+  </nav>
+  <section id="scene-finale" aria-label="第五幕 · 桌面放映" class="relative flex h-[100svh] items-end justify-center pb-[14svh] md:pb-[8svh]">
+    <a href="#scene-hero" class="lumen-frosted-pill rounded-full px-5 py-2.5 text-sm">回到秋枫山坡 ↑</a>
   </section>
 
   <script>
-    let homeAbort: AbortController | null = null;
-
-    function clampVal(v: number, lo: number, hi: number): number {
-      return v < lo ? lo : v > hi ? hi : v;
-    }
-
-    function smoothStepVal(e0: number, e1: number, x: number): number {
-      const t = clampVal((x - e0) / Math.max(1e-5, e1 - e0), 0, 1);
-      return t * t * (3 - 2 * t);
-    }
-
-    function bindHomeInteractions() {
-      homeAbort?.abort();
-      homeAbort = new AbortController();
-      const { signal } = homeAbort;
-
-      const trackEl = document.getElementById('lettra-cinema-track');
-      const stageHero = document.getElementById('stage-act-hero');
-      const heroInner = document.getElementById('hero-stage');
-      const heroScrollWrap = document.getElementById('hero-scroll-wrap');
-      const stageSky = document.getElementById('stage-act-sky');
-      const stagePond = document.getElementById('stage-act-pond');
-      const pondCtaGroup = document.getElementById('pond-cta-group');
-      const sheetSection = document.getElementById('scene-sheet-section');
-      const sheetEl = document.getElementById('scene-sheet');
-      const footerEl = document.getElementById('scene-footer');
-      const dotBtns = Array.from(document.querySelectorAll<HTMLElement>('.scene-dot'));
-
-      let ptrX = 0;
-      let ptrY = 0;
-      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      function readFallbackJourney(): number {
-        const vh = Math.max(1, window.innerHeight);
-        const sy = Math.max(0, window.scrollY);
-        if (trackEl) {
-          const span = Math.max(1, trackEl.offsetHeight - vh);
-          const rel = sy - trackEl.offsetTop;
-          if (rel <= span) return clampVal((rel / span) * 2.38, 0, 2.38);
-          return 2.38 + clampVal((rel - span) / (vh * 0.85), 0, 1) * 0.62;
-        }
-        return 0;
-      }
-
-      function scrollToJourney(targetJ: number) {
-        if (!trackEl) return;
-        const vh = Math.max(1, window.innerHeight);
-        const span = Math.max(1, trackEl.offsetHeight - vh);
-        const top =
-          targetJ <= 2.38
-            ? trackEl.offsetTop + (targetJ / 2.38) * span
-            : trackEl.offsetTop + span + ((targetJ - 2.38) / 0.62) * (vh * 0.85);
-        window.scrollTo({ top, behavior: reducedMotion ? 'instant' : 'smooth' });
-      }
-
-      // 1. Scroll down button -> smooth glide to Act II Perspective Stop (journey = 0.68)
-      document.getElementById('hero-scroll-btn')?.addEventListener(
-        'click',
-        () => scrollToJourney(0.68),
-        { signal }
-      );
-
-      // 2. Hero Command Pill -> opens the global Cmd+K Search & AI Knowledge Modal
-      document.getElementById('hero-cmd-pill')?.addEventListener(
-        'click',
-        () => {
-          document.getElementById('open-search-btn')?.click();
-        },
-        { signal }
-      );
-
-      // 3. Left-Edge 5-Stop Lettra Scene Scrubber Dots
-      dotBtns.forEach((btn) => {
-        btn.addEventListener(
-          'click',
-          () => {
-            const id = btn.getAttribute('data-scene-jump') || '';
-            if (id === 'scene-hero') scrollToJourney(0);
-            else if (id === 'scene-sky') scrollToJourney(0.68);
-            else if (id === 'scene-pond') scrollToJourney(1.85);
-            else if (id === 'scene-sheet') {
-              sheetSection?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth' });
-            } else if (id === 'scene-footer') {
-              footerEl?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth' });
-            }
-          },
-          { signal }
-        );
-      });
-
-      // 4. Synchronize Sticky Viewport Chapters & Falling Sheet to Exact 3D Journey (0.0 -> 3.0)
-      function applyChoreography(journey: number) {
-        // --- Act I: Hero (0.00 -> 0.34) ---
-        if (stageHero) {
-          const heroOut = smoothStepVal(0.04, 0.34, journey);
-          const heroAlpha = 1 - heroOut;
-          stageHero.style.opacity = heroAlpha.toFixed(3);
-          stageHero.style.visibility = heroAlpha < 0.01 ? 'hidden' : 'visible';
-          stageHero.style.pointerEvents = heroAlpha > 0.25 ? 'auto' : 'none';
-          if (heroInner && heroAlpha >= 0.01) {
-            const tx = -heroOut * 135 + ptrX * (1 - heroOut);
-            const ty = ptrY * (1 - heroOut);
-            heroInner.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
-          }
-          if (heroScrollWrap) {
-            const sdOut = smoothStepVal(0.0, 0.08, journey);
-            heroScrollWrap.style.opacity = (1 - sdOut).toFixed(3);
-            heroScrollWrap.style.transform = `translate3d(0, ${(sdOut * 14).toFixed(1)}px, 0)`;
-          }
-        }
-
-        // --- Act II: Open Sky & Giant Curved Leaf (0.38 -> 1.02, holds around 0.68) ---
-        if (stageSky) {
-          const skyIn = smoothStepVal(0.38, 0.54, journey);
-          const skyOut = smoothStepVal(0.84, 1.02, journey);
-          const skyAlpha = skyIn * (1 - skyOut);
-          stageSky.style.opacity = skyAlpha.toFixed(3);
-          stageSky.style.visibility = skyAlpha < 0.01 ? 'hidden' : 'visible';
-          stageSky.style.pointerEvents = skyAlpha > 0.35 ? 'auto' : 'none';
-          if (skyAlpha >= 0.01) {
-            const tx = (1 - skyIn) * 60;
-            const ty = -skyOut * 54;
-            stageSky.style.transform = `translate3d(${tx.toFixed(1)}px, ${ty.toFixed(1)}px, 0)`;
-          }
-        }
-
-        // --- Act III: Top-Down Emerald Koi Pond (1.44 -> 2.34, holds 1.50 -> 2.30) ---
-        // Note: stagePond itself stays pointer-events-none so open pond water receives clicks & ripples!
-        if (stagePond) {
-          const pondIn = smoothStepVal(1.44, 1.6, journey);
-          const pondOut = smoothStepVal(2.15, 2.34, journey);
-          const pondAlpha = pondIn * (1 - pondOut);
-          stagePond.style.opacity = pondAlpha.toFixed(3);
-          stagePond.style.visibility = pondAlpha < 0.01 ? 'hidden' : 'visible';
-          if (pondCtaGroup) {
-            pondCtaGroup.style.pointerEvents = pondAlpha > 0.35 ? 'auto' : 'none';
-          }
-          if (pondAlpha >= 0.01) {
-            const ty = (1 - pondIn) * 36 - pondOut * 52;
-            stagePond.style.transform = `translate3d(0, ${ty.toFixed(1)}px, 0)`;
-          }
-        }
-
-        // --- Act IV: Falling "Lost Page" Paper Sheet Settle onto Pond (fall.json: 2.28 -> 2.74) ---
-        if (sheetEl) {
-          if (reducedMotion) {
-            sheetEl.style.opacity = '1';
-            sheetEl.style.transform = '';
-            sheetEl.style.pointerEvents = 'auto';
-          } else if (journey < 2.26) {
-            sheetEl.style.opacity = '0';
-            sheetEl.style.pointerEvents = 'none';
-          } else if (journey < 2.75) {
-            const sheetAlpha = smoothStepVal(2.26, 2.42, journey);
-            const fallT = clampVal((journey - 2.32) / 0.43, 0, 1);
-            const damp = Math.pow(1 - fallT, 1.75);
-            const swayX = Math.sin(fallT * Math.PI * 2.5) * 42 * damp;
-            const liftY = -68 * damp;
-            const rollZ = Math.sin(fallT * Math.PI * 2.5) * 3.8 * damp;
-            const pitchX = 13 * damp;
-            const scale = 0.92 + 0.08 * (1 - damp);
-
-            sheetEl.style.opacity = sheetAlpha.toFixed(3);
-            sheetEl.style.pointerEvents = sheetAlpha > 0.45 ? 'auto' : 'none';
-            sheetEl.style.transform = `perspective(1400px) translate3d(${swayX.toFixed(1)}px, ${liftY.toFixed(1)}px, 0) rotateX(${pitchX.toFixed(2)}deg) rotateZ(${rollZ.toFixed(2)}deg) scale(${scale.toFixed(3)})`;
-          } else {
-            // Completely settled on the pond: zero transform so serif typography is razor-sharp!
-            sheetEl.style.opacity = '1';
-            sheetEl.style.transform = '';
-            sheetEl.style.pointerEvents = 'auto';
-          }
-        }
-
-        // --- Sync 5-Stop Scene Scrubber Rail ---
-        const isWashi = document.documentElement.dataset.scene === 'washi';
-        let activeIdx = 0;
-        if (footerEl && footerEl.getBoundingClientRect().top <= window.innerHeight * 0.55) {
-          activeIdx = 4;
-        } else if (journey >= 2.34) {
-          activeIdx = 3;
-        } else if (journey >= 1.32) {
-          activeIdx = 2;
-        } else if (journey >= 0.36) {
-          activeIdx = 1;
-        }
-
-        dotBtns.forEach((btn, idx) => {
-          const active = idx === activeIdx;
-          btn.className = active
-            ? isWashi
-              ? 'scene-dot h-8 w-2 cursor-pointer rounded-full bg-accent transition-all duration-300'
-              : 'scene-dot h-8 w-2 cursor-pointer rounded-full bg-white shadow-[0_0_12px_rgba(0,0,0,0.28)] transition-all duration-300'
-            : isWashi
-              ? 'scene-dot size-2 cursor-pointer rounded-full bg-neutral-5/45 hover:bg-accent transition-all duration-300'
-              : 'scene-dot size-2 cursor-pointer rounded-full bg-white/55 hover:bg-white/95 transition-all duration-300';
-        });
-
-        // Sync top dock glass ink tone AFTER sheet opacity & transform have updated!
-        (window as unknown as { __lumenSyncDockTone?: () => void }).__lumenSyncDockTone?.();
-      }
-
-      window.addEventListener(
-        'pointermove',
-        (e) => {
-          if (window.scrollY > window.innerHeight * 0.6) return;
-          ptrX = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * -12;
-          ptrY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * -8;
-        },
-        { passive: true, signal }
-      );
-
-      window.addEventListener(
-        'lettra:journey',
-        (ev) => {
-          const j = (ev as CustomEvent<number>).detail;
-          if (typeof j === 'number') applyChoreography(j);
-        },
-        { signal }
-      );
-
-      window.addEventListener(
-        'scroll',
-        () => {
-          const win = window as unknown as { __lettraJourney?: number };
-          applyChoreography(typeof win.__lettraJourney === 'number' ? win.__lettraJourney : readFallbackJourney());
-        },
-        { passive: true, signal }
-      );
-
-      // Initialize immediately at current scroll offset
-      const initialJ = (window as unknown as { __lettraJourney?: number }).__lettraJourney ?? readFallbackJourney();
-      applyChoreography(initialJ);
-    }
-
-    document.addEventListener('astro:before-swap', () => {
-      homeAbort?.abort();
-      homeAbort = null;
-    });
-    document.addEventListener('astro:page-load', bindHomeInteractions);
+    import '../lib/scene/chapters';
   </script>
-</LumenLayout>
+</SiteLayout>
+
+<style>
+  #lumen-cinema-track {
+    --walk: 260svh;
+    --leaves: 230svh;
+    --pond: 265svh;
+    height: calc(var(--walk) + var(--leaves) + var(--pond) + 100svh);
+  }
+  #hero-stage h1 { font-size: clamp(3.15rem, 7.15vw, 6.5rem); }
+  #pond-stage-card h2 { font-size: clamp(2.85rem, 5.8vw, 5.1rem); }
+  /* Reserve space for the bottom navigation and the scroll control on
+     compact devices. Keep all seven links reachable on short screens. */
+  @media (max-width: 767px) {
+    #stage-act-hero { padding-block: 2rem calc(5rem + env(safe-area-inset-bottom, 0px)); }
+    #hero-cmd-pill { padding-inline: 12px; gap: 8px; }
+  }
+  @media (max-height: 640px) {
+    #hero-stage > div:first-child { margin-bottom: 10px; }
+    #hero-stage > p, .hero-actions { margin-top: 12px; }
+    #hero-stage > p { font-size: 14px; line-height: 1.45; }
+    #hero-stage h1 { font-size: clamp(30px, 8svh, 46px); }
+    #hero-scroll-wrap { padding-top: 8px; }
+    #stage-act-hero > div:first-child > div[aria-hidden] { min-height: 0; }
+  }
+  @media (max-height: 510px) {
+    #stage-act-hero { padding-block: 66px 10px; }
+    #hero-stage > div:first-child { margin-bottom: 6px; }
+    #hero-stage > p { font-size: 13px; line-height: 1.3; margin-top: 6px; }
+    #hero-scroll-wrap { position: absolute; bottom: 16px; left: 24px; }
+    #stage-act-pond { padding-block: 66px 12px; }
+    #pond-stage-card h2 { font-size: 32px; }
+    #pond-cta-group { margin-top: 10px; }
+  }
+  @media (max-width: 767px) and (max-height: 510px) {
+    #stage-act-hero { padding-block: 8px calc(4.5rem + env(safe-area-inset-bottom, 0px)); }
+    #hero-stage { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: 16px; align-items: center; }
+    #hero-stage > div:first-child, #hero-stage h1, .hero-actions { grid-column: 1; }
+    #hero-stage > p { grid-column: 2; grid-row: 1 / 3; }
+    #hero-stage :global(nav) { grid-column: 2; grid-row: 3; }
+    #hero-scroll-wrap { position: static; }
+    #stage-act-pond { padding-block: 12px 68px; }
+  }
+  #scene-exit { height: 290svh; }
+  :global(html[data-scene="sky"]) #shore-link a,
+  :global(html[data-scene="sky"]) #scene-finale a {
+    background: rgba(28, 21, 14, .72);
+    box-shadow: inset 0 1px 2px #ffffff40, 0 4px 16px #25130040;
+    border-color: #fff7;
+    color: #fff9ed;
+  }
+  #scene-finale::before {
+    content: "";
+    position: fixed;
+    pointer-events: none;
+    inset: 0;
+    opacity: var(--desk-fog, 0);
+    background: linear-gradient(#090b0bba, transparent 25%, transparent 84%, #090b0b);
+  }
+  #scene-finale a { position: relative; z-index: 10; transition: opacity 180ms; }
+  :global(html[data-scene="washi"]) #scene-finale::before,
+  :global(body:has(#lumen-webgl-back[data-fallback])) #scene-finale::before { display: none; }
+  @media (max-aspect-ratio: 4/5) {
+    #scene-finale::before {
+      background: linear-gradient(#090b0b 21%, transparent 34%, transparent 68%, #090b0b 80%);
+    }
+  }
+  @media (max-width: 767px) {
+    #lumen-cinema-track { --walk: 230svh; --leaves: 210svh; --pond: 240svh; }
+    #scene-exit { height: 260svh; }
+  }
+  :global(html[data-scene="washi"]) #lumen-cinema-track {
+    --walk: 115svh;
+    --leaves: 110svh;
+    --pond: 100svh;
+    height: calc(var(--walk) + var(--leaves) + var(--pond));
+  }
+  :global(html[data-scene="washi"]) #shore-link { display: none; }
+  :global(html[data-scene="washi"]) #scene-exit,
+  :global(body:has(#lumen-webgl-back[data-fallback])) #scene-exit { height: 0; }
+  :global(html[data-scene="washi"]) #scene-finale,
+  :global(body:has(#lumen-webgl-back[data-fallback])) #scene-finale { height: 20svh; padding-bottom: 8svh; }
+
+  /* HTML headings remain available to screen readers and in paper mode. */
+  :global(html[data-scene="sky"]) .scene-heading {
+    position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%);
+  }
+  #sky-stage-card, #pond-stage-card { text-align:center; }
+  .scene-detail { position: relative; width: max-content; margin: 1.5rem auto; }
+  .scene-detail summary, .scene-detail p {
+    color:#fff; background:#171714b8; backdrop-filter:blur(14px); border:1px solid #fff4;
+    box-shadow:0 4px 16px #0002; border-radius:22px; font-family:var(--font-lumen-serif);
+  }
+  .scene-detail summary { list-style:none; cursor:pointer; padding:7px 15px; }
+  .scene-detail summary::-webkit-details-marker { display:none; }
+  .scene-detail p { padding:1rem; width:min(320px,80vw); margin-top:8px; line-height:1.8; }
+  :global(html[data-scene="sky"]) .scene-detail { position:absolute; top:43%; left:72%; margin:0; }
+  :global(html[data-scene="sky"]) .scene-detail p { position:absolute; top:100%; right:0; }
+  :global(html[data-scene="sky"]) .lumen-sky-glass-pill {
+    position:absolute; bottom:6%; left:50%; transform:translateX(-50%); width:max-content; max-width:92%;
+    background:rgb(15 44 72 / 48%);
+  }
+  #pond-stage-card { margin:auto; }
+  :global(html[data-scene="sky"]) #pond-stage-card { position:absolute; left:60%; top:52%; }
+  :global(html[data-scene="washi"]) #pond-cta-group { justify-content:center; margin-top:2rem; }
+  @media (max-width: 767px), (max-aspect-ratio: 1/1) {
+    :global(html[data-scene="sky"]) .lumen-sky-glass-pill { bottom: max(13%,80px); }
+    :global(html[data-scene="sky"]) .scene-detail { top:16%; left:auto; right:8%; }
+    :global(html[data-scene="sky"]) #pond-stage-card { top:64%; left:0; width:100%; }
+    #pond-cta-group { justify-content:center; }
+  }
+
+
+  @media (max-width:767px), (max-aspect-ratio:4/5) {
+    #desk-input:focus ~ #scene-finale::before { opacity: 0; }
+  }
+  #desk-input { opacity: .001; font-size:16px; }
+  #desk-input:focus { opacity:1; }
+  #desk-input:focus-visible { box-shadow:inset 0 0 0 2px #fff6; }
+  #desk-input::selection { color:transparent; background:transparent; }
+</style>

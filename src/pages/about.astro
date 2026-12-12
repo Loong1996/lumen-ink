@@ -1,7 +1,8 @@
 ---
-import LumenLayout from '../layouts/LumenLayout.astro';
+import SiteLayout from '../layouts/SiteLayout.astro';
 import CommentSection from '../components/CommentSection.astro';
-import { getSettings, getSiteStats, recordPageVisit, renderMarkdown } from '../lib/db';
+import { getSettings, getSiteStats, recordPageVisit } from '../lib/database';
+import { renderMarkdown } from '../lib/markdown';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 const settings = getSettings();
@@ -9,7 +10,7 @@ const stats = getSiteStats();
 const aboutHtml = renderMarkdown(settings.about_markdown);
 ---
 
-<LumenLayout title="关于与留言" activeNav="about">
+<SiteLayout title="关于与留言" activeNav="about">
   <div class="mx-auto max-w-[46rem] px-6 pt-12 lg:px-8">
     <header class="mb-10 flex flex-col items-start justify-between gap-6 border-b border-border pb-8 sm:flex-row sm:items-center">
       <div>
@@ -51,4 +52,4 @@ const aboutHtml = renderMarkdown(settings.about_markdown);
       <CommentSection targetKey="guestbook" heading="访客留言板" />
     </div>
   </div>
-</LumenLayout>
+</SiteLayout>

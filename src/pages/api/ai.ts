@@ -1,12 +1,5 @@
 import type { APIRoute } from 'astro';
-import {
-  checkActionRateLimit,
-  db,
-  extractClientIp,
-  getSettings,
-  isValidAdminSession,
-  SESSION_COOKIE,
-} from '../../lib/db';
+import { checkActionRateLimit, db, extractClientIp, getSettings, isValidAdminSession, SESSION_COOKIE } from '../../lib/database';
 import { PayloadTooLargeError, readBoundedJson } from '../../lib/http';
 
 function resolveAiConfig(settings: Record<string, string>) {

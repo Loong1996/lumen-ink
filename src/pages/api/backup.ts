@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { db, getSettings, isValidAdminSession, SESSION_COOKIE, UPLOADS_DIR } from '../../lib/db';
+import { db, getSettings, isValidAdminSession, SESSION_COOKIE, UPLOADS_DIR } from '../../lib/database';
 
 function yamlEscape(str: string): string {
   return JSON.stringify(str || '');

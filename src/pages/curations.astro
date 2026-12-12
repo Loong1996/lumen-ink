@@ -1,6 +1,6 @@
 ---
-import LumenLayout from '../layouts/LumenLayout.astro';
-import { db, recordPageVisit } from '../lib/db';
+import SiteLayout from '../layouts/SiteLayout.astro';
+import { db, recordPageVisit } from '../lib/database';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 const kindFilter = Astro.url.searchParams.get('kind') || '';
@@ -40,7 +40,7 @@ const kindLabels: Record<string, string> = {
 };
 ---
 
-<LumenLayout title="拾遗 · 书影音与好物装备" activeNav="curations">
+<SiteLayout title="拾遗 · 书影音与好物装备" activeNav="curations">
   <div class="mx-auto max-w-5xl px-6 pt-12 lg:px-10">
     <header class="mb-10 border-b border-border pb-7">
       <p class="font-mono text-caption-10 uppercase tracking-[1.8px] text-accent">CURATIONS &amp; USES</p>
@@ -118,4 +118,4 @@ const kindLabels: Record<string, string> = {
       ))}
     </div>
   </div>
-</LumenLayout>
+</SiteLayout>

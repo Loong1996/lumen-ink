@@ -1,0 +1,101 @@
+---
+import type { SiteSettings } from '../../lib/database';
+import { DEFAULT_AVATAR } from '../../lib/database';
+
+interface Props {
+  settings: SiteSettings;
+}
+const { settings } = Astro.props;
+---
+
+<!-- Dedicated Visual Avatar Upload & Dual-Preview Studio Card -->
+<div id="avatar-studio-card" class="rounded-xl bg-paper p-5 ring-1 ring-border">
+  <div class="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
+    <div class="flex items-center gap-4 sm:gap-5">
+      <div class="flex shrink-0 flex-col items-center gap-1.5">
+        <div class="size-16 overflow-hidden rounded-full bg-neutral-2 ring-1 ring-border">
+          <img
+            id="avatar-preview-circle"
+            src={settings.avatar_url}
+            alt="关于页头像预览"
+            class="block size-full object-cover"
+          />
+        </div>
+        <span class="whitespace-nowrap font-mono text-[10px] text-neutral-5">关于页圆框</span>
+      </div>
+
+      <div class="flex shrink-0 flex-col items-center gap-1.5">
+        <div class="lumen-squircle size-11 overflow-hidden bg-neutral-2 ring-1 ring-border">
+          <img
+            id="avatar-preview-squircle"
+            src={settings.avatar_url}
+            alt="导航栏头像预览"
+            class="block size-full object-cover"
+          />
+        </div>
+        <span class="whitespace-nowrap font-mono text-[10px] text-neutral-5">顶栏方框</span>
+      </div>
+
+      <div class="min-w-0">
+        <h3 class="font-serif text-copy-15 font-medium text-neutral-10">个人头像与顶栏图标</h3>
+        <p class="mt-0.5 text-label-12 leading-relaxed text-neutral-6">
+          支持 PNG / JPG / WebP / GIF（≤10MB），自动居中裁剪铺满圆角方框与关于页圆形头像。
+        </p>
+      </div>
+    </div>
+
+    <div class="flex shrink-0 flex-wrap items-center gap-2.5">
+      <button
+        type="button"
+        id="upload-avatar-main-btn"
+        class="rounded-lg bg-accent px-4 py-2 text-copy-13 font-medium text-white transition-opacity hover:opacity-90"
+      >
+        📷 上传新头像
+      </button>
+      <button
+        type="button"
+        id="reset-default-avatar-btn"
+        data-default-avatar={DEFAULT_AVATAR}
+        class="rounded-lg bg-neutral-2 px-3 py-2 text-label-12 text-neutral-8 ring-1 ring-border transition-colors hover:bg-neutral-3"
+      >
+        恢复默认头像
+      </button>
+    </div>
+  </div>
+
+  <div class="mt-4 border-t border-border pt-3">
+    <label class="mb-1 block text-label-12 text-neutral-6">
+      自定义头像链接（选填，支持 <code>https://...</code> 或本站 <code>/uploads/...</code>）
+    </label>
+    <input type="hidden" name="avatar_url" id="avatar-url-hidden" value={settings.avatar_url} />
+    <input
+      type="text"
+      id="avatar-url-input"
+      value={settings.avatar_url.startsWith('data:image/svg+xml') ? '' : settings.avatar_url}
+      placeholder="当前使用内置默认山水头像；可点击上方按钮上传，或在此粘贴外部图片 URL"
+      class="w-full rounded-md bg-neutral-2/50 px-3 py-2 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none focus:ring-accent"
+    />
+  </div>
+</div>
+
+<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+  <label class="text-label-12 text-neutral-7">
+    首页问候语
+    <input
+      type="text"
+      name="hero_greeting"
+      value={settings.hero_greeting}
+      class="mt-1 w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+    />
+  </label>
+  <label class="text-label-12 text-neutral-7">
+    站点地址（RSS 与分享二维码，优先使用 SITE_URL）
+    <input
+      type="url"
+      name="site_url"
+      placeholder="https://example.com"
+      value={settings.site_url || ''}
+      class="mt-1 w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+    />
+  </label>
+</div>

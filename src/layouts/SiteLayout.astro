@@ -1,0 +1,119 @@
+---
+import '../styles/global.css';
+import { ClientRouter } from 'astro:transitions';
+import SceneCanvas from '../components/SceneCanvas.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import SiteDialogs from '../components/SiteDialogs.astro';
+import { DEFAULT_AVATAR, getSettings, getSiteStats } from '../lib/database';
+import { sanitizeHexColor } from '../lib/validation';
+
+interface Props {
+  title?: string;
+  description?: string;
+  activeNav?: 'home' | 'posts' | 'notes' | 'curations' | 'projects' | 'friends' | 'timeline' | 'about' | 'studio';
+}
+
+const settings = getSettings();
+const stats = getSiteStats();
+
+const {
+  title,
+  description = settings.hero_subtitle,
+  activeNav = 'home',
+} = Astro.props;
+
+const pageTitle = title ? `${title} · ${settings.brand_title}` : settings.brand_title;
+const defaultScene = settings.scene_style === 'washi' ? 'washi' : 'sky';
+const lightAccent = sanitizeHexColor(settings.accent_color, '#af5744');
+const darkAccent =
+  lightAccent === '#af5744'
+    ? '#e39382'
+    : `color-mix(in srgb, ${lightAccent} 74%, #ffffff)`;
+const gfontsHref =
+  'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600&family=Outfit:ital,wght@0,200..700;1,300..600&family=Roboto+Mono:wght@400;500&family=Roboto+Serif:ital,opsz,wght@0,8..144,300..600;1,8..144,300..600&display=swap';
+---
+
+<!doctype html>
+<html
+  lang="zh-CN"
+  data-default-scene={defaultScene}
+  style={`--custom-accent-light: ${lightAccent}; --custom-accent-dark: ${darkAccent};`}
+>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>{pageTitle}</title>
+    <link rel="icon" href={settings.avatar_url || DEFAULT_AVATAR} />
+    <meta name="description" content={description} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link id="lumen-gfonts" rel="stylesheet" href={gfontsHref} media="print" />
+    <noscript><link rel="stylesheet" href={gfontsHref} /></noscript>
+    <link rel="alternate" type="application/rss+xml" title={`${settings.brand_title} RSS`} href="/rss.xml" />
+    <ClientRouter />
+
+    <script is:inline>
+      (function applyTheme() {
+        function activateFonts(doc) {
+          const gf = doc.getElementById('lumen-gfonts');
+          if (!gf) return;
+          if (gf.sheet) {
+            gf.media = 'all';
+          } else {
+            gf.addEventListener('load', function () { gf.media = 'all'; }, { once: true });
+          }
+        }
+        function resolveScene(doc) {
+          const urlScene = new URLSearchParams(window.location.search).get('scene');
+          if (urlScene === 'sky' || urlScene === 'washi') return urlScene;
+          const saved = localStorage.getItem('lumen-scene');
+          if (saved === 'sky' || saved === 'washi') return saved;
+          return doc.documentElement.dataset.defaultScene === 'washi' ? 'washi' : 'sky';
+        }
+        function resolveTheme(scene) {
+          const urlTheme = new URLSearchParams(window.location.search).get('theme');
+          if (urlTheme === 'dark' || urlTheme === 'light') return urlTheme;
+          const saved = localStorage.getItem('lumen-theme');
+          if (saved === 'dark' || saved === 'light') return saved;
+          // Sky mode defaults to daylight.
+          if (scene === 'sky') return 'light';
+          return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        }
+        function setDocTheme(doc) {
+          const s = resolveScene(doc);
+          const t = resolveTheme(s);
+          doc.documentElement.dataset.theme = t;
+          doc.documentElement.dataset.scene = s;
+          doc.documentElement.classList.toggle('dark', t === 'dark');
+          activateFonts(doc);
+        }
+        setDocTheme(document);
+        document.addEventListener('astro:before-swap', (ev) => {
+          setDocTheme(ev.newDocument);
+        });
+      })();
+    </script>
+  </head>
+
+  <body class="relative flex min-h-screen flex-col selection:bg-accent/20">
+    <SceneCanvas isHome={activeNav === 'home'} />
+
+    <SiteHeader settings={settings} activeNav={activeNav} defaultScene={defaultScene} />
+    <main class:list={['relative flex-1', activeNav !== 'home' && 'z-10 px-3 pt-18 lg:px-6 lg:pt-22']}>
+      {activeNav === 'home' ? (
+        <slot />
+      ) : (
+        <div class="lumen-floating-sheet lumen-inner-sheet mx-auto max-w-[74rem] rounded-[28px] pb-14">
+          <slot />
+        </div>
+      )}
+    </main>
+
+    <SiteFooter settings={settings} stats={stats} activeNav={activeNav} />
+    <SiteDialogs aiEnabled={settings.enable_ai_assistant !== '0'} />
+    <script>
+      import '../lib/ui/site';
+    </script>
+  </body>
+</html>

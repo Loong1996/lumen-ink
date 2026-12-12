@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { db, getSettings, getVisitorFingerprint, isValidTargetKey } from '../../lib/db';
+import { db, getSettings, getVisitorFingerprint, isValidTargetKey } from '../../lib/database';
 import { PayloadTooLargeError, readBoundedJson } from '../../lib/http';
 
 export const GET: APIRoute = ({ url, request, clientAddress }) => {

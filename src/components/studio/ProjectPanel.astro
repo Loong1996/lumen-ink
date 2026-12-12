@@ -1,0 +1,116 @@
+---
+import type { ProjectRow } from '../../lib/database/studio';
+
+interface Props {
+  projects: ProjectRow[];
+}
+const { projects } = Astro.props;
+---
+
+<section id="tab-project" class="studio-panel hidden grid-cols-1 gap-8 lg:grid-cols-[1.2fr_1fr]">
+  <form id="project-editor-form" class="space-y-4 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
+    <h2 class="font-serif text-title-20 font-medium text-neutral-10">添加造物 / 实验卡片</h2>
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div>
+        <label class="mb-1 block text-label-12 text-neutral-7">项目名称 *</label>
+        <input
+          type="text"
+          name="name"
+          required
+          placeholder="例如：AgentFlow Studio"
+          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+        />
+      </div>
+      <div>
+        <label class="mb-1 block text-label-12 text-neutral-7">当前阶段</label>
+        <select
+          name="status"
+          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+        >
+          <option value="running">进行中 · RUNNING</option>
+          <option value="experiment">公开实验 · LAB</option>
+          <option value="shipped">已交付 · SHIPPED</option>
+        </select>
+      </div>
+    </div>
+
+    <div>
+      <label class="mb-1 block text-label-12 text-neutral-7">一句话定位 *</label>
+      <input
+        type="text"
+        name="tagline"
+        required
+        placeholder="面向超级个体的多智能体编排工具"
+        class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+      />
+    </div>
+
+    <div>
+      <label class="mb-1 block text-label-12 text-neutral-7">详细介绍</label>
+      <textarea
+        name="description"
+        rows="3"
+        placeholder="阐述解决了什么问题、有什么亮点..."
+        class="w-full rounded-md bg-paper p-3 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+      ></textarea>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div>
+        <label class="mb-1 block text-label-12 text-neutral-7">技术栈（逗号分隔）</label>
+        <input
+          type="text"
+          name="tech_stack"
+          placeholder="Astro,TypeScript,AI"
+          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+        />
+      </div>
+      <div>
+        <label class="mb-1 block text-label-12 text-neutral-7">在线预览链接</label>
+        <input
+          type="text"
+          name="demo_url"
+          placeholder="https://..."
+          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+        />
+      </div>
+      <div>
+        <label class="mb-1 block text-label-12 text-neutral-7">源码仓库链接</label>
+        <input
+          type="text"
+          name="repo_url"
+          placeholder="https://github.com/..."
+          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+        />
+      </div>
+    </div>
+
+    <div class="flex justify-end">
+      <button type="submit" class="rounded-md bg-accent px-5 py-2 text-copy-14 font-medium text-white hover:opacity-90">
+        上架项目卡片
+      </button>
+    </div>
+  </form>
+
+  <div class="rounded-xl bg-neutral-2/40 p-5 ring-1 ring-border">
+    <h3 class="mb-4 font-serif text-title-20 font-medium text-neutral-10">展示中项目 ({projects.length})</h3>
+    <div class="divide-y divide-border">
+      {projects.map((pr) => (
+        <div class="flex items-center justify-between py-3">
+          <div>
+            <div class="text-copy-14 font-medium text-neutral-10">{pr.name}</div>
+            <div class="text-label-12 text-neutral-6">{pr.tagline}</div>
+          </div>
+          <button
+            type="button"
+            class="del-btn text-label-12 text-neutral-6 hover:text-error"
+            data-del-action="delete_project"
+            data-del-id={pr.id}
+          >
+            移除
+          </button>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>

@@ -1,16 +1,8 @@
 ---
-import LumenLayout from '../../layouts/LumenLayout.astro';
+import SiteLayout from '../../layouts/SiteLayout.astro';
 import CommentSection from '../../components/CommentSection.astro';
-import {
-  db,
-  getSettings,
-  getVisitorFingerprint,
-  isValidAdminSession,
-  isValidPostUnlockCookie,
-  recordPageVisit,
-  renderMarkdownWithToc,
-  SESSION_COOKIE,
-} from '../../lib/db';
+import { db, getSettings, getVisitorFingerprint, isValidAdminSession, isValidPostUnlockCookie, recordPageVisit, SESSION_COOKIE } from '../../lib/database';
+import { renderMarkdownWithToc } from '../../lib/markdown';
 
 const { slug } = Astro.params;
 const settings = getSettings();
@@ -109,7 +101,7 @@ const reactionsConfig = [
 ];
 ---
 
-<LumenLayout title={post.title} description={isLocked ? '此文设有阅读暗语' : post.summary} activeNav="posts">
+<SiteLayout title={post.title} description={isLocked ? '此文设有阅读暗语' : post.summary} activeNav="posts">
   <!-- Top 2px Terracotta Ink Reading Progress Bar -->
   <div class="pointer-events-none fixed inset-x-0 top-0 z-50 h-[2px] bg-transparent">
     <div
@@ -899,4 +891,4 @@ const reactionsConfig = [
     });
     document.addEventListener('astro:page-load', bindEssayEnhancements);
   </script>
-</LumenLayout>
+</SiteLayout>

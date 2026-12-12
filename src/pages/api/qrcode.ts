@@ -1,6 +1,7 @@
 import type { APIRoute } from 'astro';
 import QRCode from 'qrcode';
-import { getSettings, sanitizeHttpUrl } from '../../lib/db';
+import { getSettings } from '../../lib/database';
+import { sanitizeHttpUrl } from '../../lib/validation';
 
 export const GET: APIRoute = async ({ url }) => {
   const rawPath = (url.searchParams.get('path') || '/').trim();

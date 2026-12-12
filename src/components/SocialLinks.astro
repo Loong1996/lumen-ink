@@ -1,0 +1,71 @@
+---
+import type { SiteSettings } from '../lib/database';
+
+interface Props {
+  settings: SiteSettings;
+}
+
+const { settings } = Astro.props;
+const links = [
+  {
+    label: 'GitHub', href: settings.social_github, filled: false,
+    path: 'M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4 M9 18c-4.51 2-5-2-7-2',
+  },
+  {
+    label: 'X', href: settings.social_x, filled: true,
+    path: 'M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z',
+  },
+  {
+    label: '哔哩哔哩', href: settings.social_bilibili, filled: true,
+    path: 'M7.172 2.757L10.414 6h3.171l3.243-3.242a1 1 0 1 1 1.415 1.414L16.414 6H18.5A3.5 3.5 0 0 1 22 9.5v8a3.5 3.5 0 0 1-3.5 3.5h-13A3.5 3.5 0 0 1 2 17.5v-8A3.5 3.5 0 0 1 5.5 6h2.085L5.757 4.171a1 1 0 0 1 1.415-1.414ZM18.5 8h-13a1.5 1.5 0 0 0-1.493 1.355L4 9.5v8a1.5 1.5 0 0 0 1.356 1.493L5.5 19h13a1.5 1.5 0 0 0 1.493-1.356L20 17.5v-8A1.5 1.5 0 0 0 18.5 8ZM8 11a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1Zm8 0a1 1 0 0 1 1 1v2a1 1 0 1 1-2 0v-2a1 1 0 0 1 1-1Z',
+  },
+  {
+    label: 'Telegram', href: settings.social_telegram, filled: false,
+    path: 'm21.5 4.5-18 7 6.5 2.5 2.5 6.5 3-4 4.5 3.5 1.5-15.5Z M10 14l11.5-9.5',
+  },
+  {
+    label: '网易云音乐', href: settings.social_music, filled: true,
+    path: 'M10.422 11.375c-.294 1.028.012 2.065.784 2.653c1.061.81 2.565.3 2.874-.995c.08-.337.103-.722.027-1.056c-.23-1.001-.521-1.988-.792-2.996c-1.33.154-2.543 1.172-2.893 2.394Zm5.548-.287c.273 1.012.285 2.017-.127 3c-1.128 2.69-4.722 3.14-6.573.826c-1.302-1.627-1.28-3.961.06-5.734c.78-1.032 1.804-1.707 3.048-2.054l.379-.104c-.084-.415-.188-.816-.243-1.224c-.176-1.317.512-2.503 1.744-3.04c1.226-.535 2.708-.216 3.53.76c.406.479.395 1.08-.025 1.464c-.412.377-.997.346-1.435-.09c-.247-.246-.51-.44-.877-.436c-.525.006-.987.418-.945.937c.037.468.172.93.3 1.386c.022.078.216.135.338.153c1.333.197 2.504.731 3.472 1.676c2.558 2.493 2.861 6.531.672 9.44c-1.529 2.032-3.61 3.169-6.127 3.409c-4.621.44-8.664-2.53-9.7-7.127C2.29 9.575 5.013 4.86 9.812 3.633c.546-.14 1.082.182 1.22.728c.138.545-.186 1.084-.732 1.224c-3.83 0.98-6.002 4.74-5.162 8.587c.83 3.797 4.167 6.245 7.98 5.882c1.99-.19 3.64-1.09 4.85-2.697c1.622-2.155 1.397-5.146-.5-6.993c-.645-.63-1.418-1.01-2.3-1.158l.802 2.882Z',
+  },
+  {
+    label: '电子邮件', href: settings.social_email, filled: false,
+    path: 'M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z M3 7l9 6 9-6',
+  },
+  {
+    label: 'RSS 订阅', href: '/rss.xml', filled: false,
+    path: 'M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z M7.5 12.5a4 4 0 0 1 4 4 M7.5 8.5a8 8 0 0 1 8 8 M8 16h.1',
+  },
+].filter((link) => link.href);
+---
+
+<nav aria-label="社交与订阅" class="lumen-reveal lumen-delay-3 mt-4 flex flex-wrap gap-2">
+  {links.map(({ href, label, filled, path }) => (
+    <a
+      href={href}
+      target={href.startsWith('http') ? '_blank' : undefined}
+      rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
+      aria-label={label}
+      title={label}
+      class="lumen-frosted-pill inline-flex size-9 items-center justify-center rounded-full transition-transform hover:scale-105"
+    >
+      <svg
+        aria-hidden="true"
+        width="16" height="16" viewBox="0 0 24 24"
+        fill={filled ? 'currentColor' : 'none'}
+        stroke={filled ? 'none' : 'currentColor'}
+        stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"
+      >
+        <path d={path} />
+      </svg>
+    </a>
+  ))}
+</nav>
+
+<style>
+  :global(html[data-scene="sky"]) nav a {
+    background-color: rgb(20 45 62 / 32%);
+  }
+  @media (max-height: 600px) {
+    nav { margin-top: 10px; gap: 6px; }
+  }
+</style>

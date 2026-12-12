@@ -1,0 +1,121 @@
+---
+import type { TimelineRow, CommentRow } from '../../lib/database/studio';
+import type { SiteSettings } from '../../lib/database';
+
+interface Props {
+  timelines: TimelineRow[];
+  comments: CommentRow[];
+  settings: SiteSettings;
+}
+const { timelines, comments, settings } = Astro.props;
+---
+
+<section id="tab-timeline" class="studio-panel hidden grid-cols-1 gap-8 lg:grid-cols-[1.25fr_1fr]">
+  <!-- Left: Moderate & Reply to Comments Directly -->
+  <div class="rounded-xl bg-neutral-2/50 p-6 ring-1 ring-border">
+    <h2 class="mb-2 font-serif text-title-20 font-medium text-neutral-10">全站回响管理 ({comments.length})</h2>
+    <p class="mb-3 text-label-12 text-neutral-6">
+      点击「回复」可直接在后台以「作者 ({settings.owner_name})」认证身份回信。
+    </p>
+    <input
+      type="search"
+      id="comment-filter-q"
+      placeholder="按昵称、内容、文章归属或 IP 检索评论..."
+      class="mb-3 w-full rounded-md bg-paper px-3 py-1.5 text-label-12 text-neutral-9 ring-1 ring-border outline-none focus:ring-accent"
+    />
+    <div id="comment-list-box" class="divide-y divide-border">
+      {comments.map((cm) => (
+        <div
+          class="filter-row py-3"
+          data-search={`${cm.author} ${cm.content} ${cm.target_key} ${cm.ip}`.toLowerCase()}
+        >
+          <div class="flex items-center justify-between text-label-12 text-neutral-6">
+            <span>
+              <strong class="text-neutral-9">{cm.author}</strong>
+              {cm.is_owner === 1 ? ' (作者)' : ''} · [{cm.target_key}] · ♥ {cm.likes || 0}
+              {cm.ip && <span class="ml-1.5 font-mono text-caption-10 text-neutral-5">IP: {cm.ip}</span>}
+            </span>
+            <div class="flex gap-2.5">
+              {cm.is_owner === 0 && (
+                <button
+                  type="button"
+                  class="admin-reply-btn text-accent hover:underline"
+                  data-cm-id={cm.id}
+                  data-cm-key={cm.target_key}
+                  data-cm-author={cm.author}
+                >
+                  回复
+                </button>
+              )}
+              <button
+                type="button"
+                class="del-btn hover:text-error"
+                data-del-action="delete_comment"
+                data-del-id={cm.id}
+              >
+                删除
+              </button>
+            </div>
+          </div>
+          <p class="mt-1 text-copy-13 text-neutral-8">{cm.content}</p>
+        </div>
+      ))}
+    </div>
+    <div id="comment-pager" class="mt-3 flex items-center justify-between border-t border-border pt-2.5 font-mono text-caption-10 text-neutral-6"></div>
+  </div>
+
+  <!-- Right: Add Timeline Milestone -->
+  <div class="space-y-5 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
+    <h2 class="font-serif text-title-20 font-medium text-neutral-10">新增时光轴纪事</h2>
+    <form id="timeline-editor-form" class="space-y-3">
+      <div class="grid grid-cols-2 gap-3">
+        <input
+          type="text"
+          name="date_label"
+          required
+          placeholder="时间节点 (如 2026.12)"
+          class="rounded-md bg-paper px-3 py-2 font-mono text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+        />
+        <input
+          type="text"
+          name="tag"
+          value="里程碑"
+          placeholder="标签 (如 发布 / 实验)"
+          class="rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+        />
+      </div>
+      <input
+        type="text"
+        name="title"
+        required
+        placeholder="事件标题 *"
+        class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+      />
+      <textarea
+        name="description"
+        rows="2"
+        placeholder="简要描述..."
+        class="w-full rounded-md bg-paper p-3 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
+      ></textarea>
+      <button type="submit" class="rounded-md bg-accent px-4 py-1.5 text-copy-13 font-medium text-white">
+        添加纪事节点
+      </button>
+    </form>
+
+    <div class="divide-y divide-border border-t border-border pt-3">
+      {timelines.map((tl) => (
+        <div class="flex items-center justify-between py-2.5 text-copy-13">
+          <span><strong class="font-mono text-accent">{tl.date_label}</strong> · {tl.title}</span>
+          <button
+            type="button"
+            class="del-btn text-label-12 text-neutral-6 hover:text-error"
+            data-del-action="delete_timeline"
+            data-del-id={tl.id}
+          >
+            删除
+          </button>
+        </div>
+      ))}
+    </div>
+  </div>
+</section>

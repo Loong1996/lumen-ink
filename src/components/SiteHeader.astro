@@ -1,0 +1,313 @@
+---
+import type { SiteSettings } from '../lib/database';
+
+interface Props {
+  settings: SiteSettings;
+  activeNav: string;
+  defaultScene: 'sky' | 'washi';
+}
+const { settings, activeNav, defaultScene } = Astro.props;
+const ambientSoundEnabled = settings.enable_ambient_sound !== '0';
+const navItems = [
+  { key: 'home', label: '首页', href: '/' },
+  { key: 'posts', label: '文稿', href: '/posts' },
+  { key: 'notes', label: '手记', href: '/notes' },
+  { key: 'curations', label: '拾遗', href: '/curations' },
+  { key: 'projects', label: '造物', href: '/projects' },
+  { key: 'friends', label: '邻里', href: '/friends' },
+  { key: 'timeline', label: '时光', href: '/timeline' },
+  { key: 'about', label: '关于', href: '/about' },
+];
+
+const mobileMainNav = [
+  { key: 'home', label: '首页', href: '/' },
+  { key: 'posts', label: '文稿', href: '/posts' },
+  { key: 'notes', label: '手记', href: '/notes' },
+  { key: 'curations', label: '拾遗（书影音与好物）', href: '/curations' },
+  { key: 'timeline', label: '时光', href: '/timeline' },
+];
+---
+
+<header
+  id="site-header"
+  data-is-home={activeNav === 'home' ? '1' : '0'}
+  data-tone={defaultScene === 'sky' ? 'glass' : 'glass-ink'}
+  class="lumen-dock pointer-events-none fixed inset-x-0 top-[24px] z-40 hidden justify-center px-3 md:flex lg:px-4"
+>
+  <div class="lumen-dock-bridge pointer-events-auto">
+    <!-- Pill 1: Brand Emblem + Italic Roboto Serif Wordmark -->
+    <a
+      href="/"
+      title={settings.status_text ? `${settings.status_emoji || '🟢'} ${settings.status_text}` : settings.brand_title}
+      class="lumen-dock-pill group inline-flex items-center gap-2 rounded-full px-4"
+    >
+      <span class="lumen-squircle relative inline-flex size-[22px] shrink-0 overflow-hidden ring-1 ring-white/35">
+        <img
+          src={settings.avatar_url}
+          alt={settings.owner_name}
+          width="22"
+          height="22"
+          class="block size-full object-cover"
+        />
+      </span>
+      <span
+        style="font-family: var(--font-lumen-serif);"
+        class="text-[16.5px] italic tracking-[-0.01em]"
+      >
+        {settings.brand_title}
+      </span>
+    </a>
+
+    <!-- Pill 2: Connected Editorial Channels -->
+    <nav aria-label="主导航" class="lumen-dock-pill flex items-center">
+      <ul class="flex list-none items-center gap-[3px]" style="font-family: var(--font-lumen-serif);">
+        {navItems.map((item) => {
+          const isActive = activeNav === item.key;
+          return (
+            <li>
+              <a
+                href={item.href}
+                aria-current={isActive ? 'page' : undefined}
+                class="inline-flex items-center rounded-full px-2.5 text-[12.5px] lg:px-3 lg:text-[13px]"
+              >
+                {item.label}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
+    </nav>
+
+    <!-- Pill 3: Ambient Soundscape (|||) + Scene Vibe + Search + Theme + Studio -->
+    <div class="lumen-dock-pill flex items-center gap-1 rounded-full px-2">
+      {ambientSoundEnabled && (
+        <button
+          type="button"
+          id="ambient-sound-btn"
+          data-playing="false"
+          aria-label="开启或关闭秋风林间白噪音"
+          title="秋风与风铃环境白噪音"
+          class="inline-flex size-7 items-center justify-center rounded-full opacity-90 transition-colors hover:bg-white/14 hover:opacity-100"
+        >
+          <span class="inline-flex h-3.5 items-center gap-[2.5px]">
+            <span class="eq-bar-1 inline-block h-[6px] w-[1.8px] rounded-full bg-current transition-all"></span>
+            <span class="eq-bar-2 inline-block h-[11px] w-[1.8px] rounded-full bg-current transition-all"></span>
+            <span class="eq-bar-3 inline-block h-[7px] w-[1.8px] rounded-full bg-current transition-all"></span>
+          </span>
+        </button>
+      )}
+
+      <button
+        type="button"
+        id="scene-toggle-btn"
+        aria-label="切换晴空秋叶 / 宣纸余白意境"
+        title="切换意境：晴空秋叶 / 宣纸余白"
+        class="inline-flex h-7 items-center gap-1 rounded-full px-2 font-serif text-[11.5px] opacity-90 transition-colors hover:bg-white/14 hover:opacity-100"
+      >
+        <span id="scene-toggle-label">晴空</span>
+      </button>
+
+      <button
+        type="button"
+        id="open-search-btn"
+        aria-label="全站搜索 (⌘K)"
+        title="全站检索与知识库问答 (⌘K)"
+        class="inline-flex size-7 items-center justify-center rounded-full opacity-90 transition-colors hover:bg-white/14 hover:opacity-100"
+      >
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85">
+          <circle cx="11" cy="11" r="7"></circle>
+          <path d="m20 20-3.5-3.5"></path>
+        </svg>
+      </button>
+
+      <button
+        type="button"
+        id="theme-toggle-btn"
+        aria-label="切换明暗主题"
+        title="切换白昼 / 星夜"
+        class="inline-flex size-7 items-center justify-center rounded-full opacity-90 transition-colors hover:bg-white/14 hover:opacity-100"
+      >
+        <svg class="block dark:hidden" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85">
+          <circle cx="12" cy="12" r="4.5"></circle>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"></path>
+        </svg>
+        <svg class="hidden dark:block" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79Z"></path>
+        </svg>
+      </button>
+
+      <a
+        href="/studio"
+        aria-label="在线创作台"
+        title="进入在线创作台 (/studio)"
+        class:list={[
+          'inline-flex size-7 items-center justify-center rounded-full transition-colors',
+          activeNav === 'studio'
+            ? 'bg-accent text-white'
+            : 'bg-current/12 hover:bg-current/20',
+        ]}
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9">
+          <path d="M12 20h9"></path>
+          <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+        </svg>
+      </a>
+    </div>
+  </div>
+</header>
+<div
+  id="mobile-scrim"
+  class="pointer-events-none fixed inset-0 z-30 bg-black/[0.08] opacity-0 transition-opacity duration-300 dark:bg-black/[0.38] md:hidden"
+></div>
+
+<div
+  role="banner"
+  class="pointer-events-none fixed inset-x-3.5 z-40 md:hidden"
+  style="bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px));"
+>
+  <div
+    id="mobile-capsule"
+    data-open="false"
+    class="pointer-events-auto mx-auto overflow-hidden border border-black/[0.06] bg-[#fefefb] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_6px_20px_rgba(0,0,0,0.08)] dark:border-white/[0.06] dark:bg-neutral-2 dark:shadow-[0_1px_2px_rgba(0,0,0,0.2),0_8px_24px_rgba(0,0,0,0.32)]"
+    style="width: 78%; max-width: 420px; border-radius: 22px; transition: background-color 300ms ease, border-color 300ms ease, width 460ms cubic-bezier(0.22, 1, 0.36, 1), max-width 460ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 460ms cubic-bezier(0.22, 1, 0.36, 1);"
+  >
+    <!-- 1. TOP EXPANDING PANEL (Opens UPWARD ABOVE the bottom bar!) -->
+    <div
+      id="mobile-menu-grid"
+      inert
+      class="grid grid-rows-[0fr] opacity-0"
+      style="transition: grid-template-rows 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;"
+    >
+      <div class="max-h-[calc(100svh-6rem)] overflow-y-auto">
+        <div class="px-5 pt-3 pb-2">
+          <!-- Primary Serif Vertical List -->
+          <nav aria-label="移动端主导航" class="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
+            {mobileMainNav.map((item) => {
+              const isActive = activeNav === item.key;
+              return (
+                <a
+                  href={item.href}
+                  class:list={[
+                    'flex items-center justify-between py-3 font-serif text-copy-15 transition-colors',
+                    isActive ? 'font-medium text-accent' : 'text-neutral-9 hover:text-accent',
+                  ]}
+                >
+                  <span>{item.label}</span>
+                  {isActive && <span class="size-1.5 rounded-full bg-accent"></span>}
+                </a>
+              );
+            })}
+          </nav>
+
+          <!-- Secondary "更多" Horizontal Links -->
+          <div class="border-t border-black/[0.05] py-3.5 dark:border-white/[0.06]">
+            <div class="mb-2 text-caption-10 text-neutral-5">更多</div>
+            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-copy-14 text-neutral-8">
+              <a href="/friends" class="hover:text-accent">邻里</a>
+              <a href="/projects" class="hover:text-accent">造物</a>
+              <a href="/about" class="hover:text-accent">关于</a>
+              {settings.enable_comments !== '0' && (
+                <a href="/about#guestbook" class="hover:text-accent">来信</a>
+              )}
+              <a href="/rss.xml" class="hover:text-accent">订阅</a>
+            </div>
+          </div>
+
+          <!-- Utility + Studio Action Row -->
+          <div class="flex items-center justify-between border-t border-black/[0.05] pt-3 pb-2 dark:border-white/[0.06]">
+            <div class="flex flex-wrap items-center gap-2.5 text-label-12 text-neutral-7">
+              <button type="button" id="mob-search-btn" class="inline-flex items-center gap-1 hover:text-neutral-10">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                  <circle cx="11" cy="11" r="7"></circle>
+                  <path d="m20 20-3.5-3.5"></path>
+                </svg>
+                <span>检索</span>
+              </button>
+              <span>·</span>
+              <button type="button" id="mob-scene-btn" class="hover:text-neutral-10">
+                晴空/宣纸
+              </button>
+              <span>·</span>
+              <button type="button" id="mob-theme-btn" class="hover:text-neutral-10">
+                明暗
+              </button>
+              {ambientSoundEnabled && (
+                <>
+                  <span>·</span>
+                  <button type="button" id="mob-sound-btn" class="hover:text-accent">
+                    风声
+                  </button>
+                </>
+              )}
+            </div>
+
+            <a href="/studio" class="text-copy-13 font-medium text-accent">
+              创作台
+            </a>
+          </div>
+        </div>
+
+        <!-- Hairline above the pinned bottom bar -->
+        <div class="mx-4 h-px bg-black/[0.05] dark:bg-white/[0.06]"></div>
+      </div>
+    </div>
+
+    <!-- 2. PINNED BOTTOM BAR (Stays fixed at the bottom under user's thumb) -->
+    <div class="flex h-11 items-center justify-between">
+      <button
+        type="button"
+        id="mobile-brand-trigger"
+        aria-expanded="false"
+        aria-controls="mobile-menu-grid"
+        aria-label="展开或收起菜单"
+        class="flex h-full min-w-0 flex-1 items-center pl-4 text-left"
+      >
+        <span
+          style="font-family: var(--font-logo-latin), var(--font-serif);"
+          class="truncate text-[16.5px] tracking-[0.04em] text-neutral-8"
+        >
+          {settings.brand_title}
+        </span>
+      </button>
+
+      <button
+        type="button"
+        id="mobile-menu-btn"
+        aria-controls="mobile-menu-grid"
+        aria-expanded="false"
+        aria-label="展开导航菜单"
+        class="relative flex h-full w-12 shrink-0 items-center justify-center text-neutral-6 transition-colors hover:text-neutral-9"
+      >
+        <svg
+          id="mob-icon-bars"
+          class="transition-all duration-250"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linecap="round"
+        >
+          <line x1="4" y1="6.5" x2="20" y2="6.5"></line>
+          <line x1="4" y1="12" x2="20" y2="12"></line>
+          <line x1="4" y1="17.5" x2="20" y2="17.5"></line>
+        </svg>
+        <svg
+          id="mob-icon-close"
+          class="pointer-events-none absolute scale-75 opacity-0 transition-all duration-250"
+          width="16"
+          height="16"
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.9"
+          stroke-linecap="round"
+        >
+          <line x1="6" y1="6" x2="18" y2="18"></line>
+          <line x1="18" y1="6" x2="6" y2="18"></line>
+        </svg>
+      </button>
+    </div>
+  </div>
+</div>

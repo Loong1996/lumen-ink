@@ -1,0 +1,291 @@
+---
+import type { PostRow } from '../../lib/database/studio';
+
+interface Props {
+  posts: PostRow[];
+}
+const { posts } = Astro.props;
+---
+
+<section id="tab-post" class="studio-panel grid grid-cols-1 gap-8 lg:grid-cols-[1.65fr_1fr]">
+  <form id="post-editor-form" class="space-y-4 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
+    <div class="flex flex-wrap items-center justify-between gap-2">
+      <div class="flex items-center gap-2.5">
+        <h2 id="post-form-heading" class="font-serif text-title-20 font-medium text-neutral-10">撰写新文稿</h2>
+        <span id="autosave-status" class="font-mono text-[10px] text-neutral-5">本地自动防丢已开启</span>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          type="button"
+          id="ai-digest-btn"
+          class="rounded-full bg-accent/12 px-3 py-1 font-serif text-label-12 font-medium text-accent ring-1 ring-accent/25 transition-colors hover:bg-accent hover:text-white"
+        >
+          ✦ AI 提炼导读与别名
+        </button>
+        <button type="button" id="reset-post-btn" class="hidden text-label-12 text-accent hover:underline">
+          + 新建文稿
+        </button>
+      </div>
+    </div>
+
+    <!-- Unsaved Local Draft Recovery Banner -->
+    <div
+      id="autosave-banner"
+      class="hidden items-center justify-between gap-2 rounded-lg bg-warning/12 px-3.5 py-2 text-label-12 text-neutral-9 ring-1 ring-warning/30"
+    >
+      <span id="autosave-banner-text">检测到上次未提交的本地草稿</span>
+      <div class="flex shrink-0 items-center gap-2.5">
+        <button type="button" id="restore-autosave-btn" class="font-medium text-accent hover:underline">
+          恢复存稿
+        </button>
+        <button type="button" id="discard-autosave-btn" class="text-neutral-6 hover:text-error">
+          忽略
+        </button>
+      </div>
+    </div>
+
+    <input type="hidden" name="id" id="post-id" value="" />
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div>
+        <label class="mb-1 block text-label-12 text-neutral-7">文稿标题 *</label>
+        <input
+          type="text"
+          name="title"
+          id="post-title"
+          required
+          placeholder="在余白处书写..."
+          class="w-full rounded-md bg-paper px-3 py-2 text-copy-14 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+        />
+      </div>
+      <div>
+        <label class="mb-1 block text-label-12 text-neutral-7">自定义 URL 别名 (Slug)</label>
+        <input
+          type="text"
+          name="slug"
+          id="post-slug"
+          placeholder="留空将自动生成，如 my-first-essay"
+          class="w-full rounded-md bg-paper px-3 py-2 font-mono text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+        />
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-3">
+      <div>
+        <label class="mb-1 block text-label-12 text-neutral-7">所属分类</label>
+        <input
+          type="text"
+          name="category"
+          id="post-category"
+          value="技术思考"
+          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+        />
+      </div>
+      <div>
+        <label class="mb-1 block text-label-12 text-neutral-7">标签（英文逗号分隔）</label>
+        <input
+          type="text"
+          name="tags"
+          id="post-tags"
+          placeholder="AI,架构,随笔"
+          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+        />
+      </div>
+      <div class="flex flex-wrap items-end gap-4 pb-2">
+        <label class="inline-flex cursor-pointer items-center gap-1.5 text-copy-13 text-neutral-9">
+          <input type="checkbox" name="pinned" id="post-pinned" class="accent-accent" />
+          <span>首页置顶</span>
+        </label>
+        <label class="inline-flex cursor-pointer items-center gap-1.5 text-copy-13 text-neutral-9">
+          <input type="checkbox" name="draft" id="post-draft" class="accent-accent" />
+          <span>存为草稿</span>
+        </label>
+      </div>
+    </div>
+
+    <div class="grid grid-cols-1 gap-3 sm:grid-cols-[1.5fr_1fr]">
+      <div>
+        <label class="mb-1 block text-label-12 text-neutral-7">导语摘要</label>
+        <input
+          type="text"
+          name="summary"
+          id="post-summary"
+          placeholder="一句话概括文章核心观点（可点上方 ✦ AI 自动生成）"
+          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+        />
+      </div>
+      <div>
+        <div class="mb-1 flex items-center justify-between">
+          <label class="text-label-12 text-neutral-7">🔒 单篇阅读暗语（选填）</label>
+          <label id="post-clear-pw-wrap" class="hidden cursor-pointer items-center gap-1 text-[11px] text-error">
+            <input type="checkbox" id="post-clear-pw" class="accent-accent" />
+            <span>清除暗语</span>
+          </label>
+        </div>
+        <input
+          type="text"
+          name="access_password"
+          id="post-access-password"
+          placeholder="留空为公开文稿；填写则需暗语解锁"
+          class="w-full rounded-md bg-paper px-3 py-2 font-mono text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+        />
+      </div>
+    </div>
+
+    <div>
+      <label class="mb-1 block text-label-12 text-neutral-7">
+        ✦ AI 核心导读提要（选填，每行一条要点，展示于正文开头）
+      </label>
+      <textarea
+        name="ai_summary"
+        id="post-ai-summary"
+        rows="2"
+        placeholder="- 核心观点一&#10;- 核心观点二（可点击右上角「✦ AI 提炼导读与别名」一键生成）"
+        class="w-full rounded-md bg-paper px-3 py-2 font-mono text-label-12 leading-relaxed text-neutral-9 ring-1 ring-border outline-none focus:ring-accent"
+      ></textarea>
+    </div>
+
+    <div>
+      <div class="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+        <label class="text-label-12 text-neutral-7">
+          Markdown 正文 * <span class="text-neutral-5">（支持直接 ⌘V 粘贴截图自动上传）</span>
+        </label>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            id="toggle-split-preview-btn"
+            class="inline-flex items-center gap-1 rounded bg-paper px-2.5 py-0.5 text-label-12 text-neutral-8 ring-1 ring-border hover:text-accent"
+          >
+            <span>👁 分栏实时预览</span>
+          </button>
+          <button
+            type="button"
+            id="insert-img-btn"
+            class="inline-flex items-center gap-1 rounded bg-paper px-2.5 py-0.5 text-label-12 text-neutral-8 ring-1 ring-border hover:text-accent"
+          >
+            <span>📷 上传图片插入</span>
+          </button>
+        </div>
+      </div>
+
+      <div id="post-md-workspace" class="grid grid-cols-1 gap-3">
+        <textarea
+          name="content"
+          id="post-content"
+          rows="14"
+          required
+          placeholder="支持 ## 二级标题（自动生成右侧悬浮目录）、代码块（服务端语法高亮）、![图注说明](url) 自动图注与灯箱放大..."
+          class="w-full rounded-md bg-paper p-3 font-mono text-copy-13 leading-relaxed text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
+        ></textarea>
+
+        <div
+          id="post-preview-pane"
+          class="lumen-prose hidden max-h-[380px] overflow-y-auto rounded-md bg-paper p-4 ring-1 ring-border"
+        >
+          <p class="text-label-12 text-neutral-5">正在渲染实时预览...</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="flex justify-end">
+      <button
+        type="submit"
+        class="rounded-md bg-accent px-5 py-2 text-copy-14 font-medium text-white transition-opacity hover:opacity-90"
+      >
+        立即发布 / 保存文稿
+      </button>
+    </div>
+  </form>
+
+  <!-- Existing Posts List (With Search, Category/Draft Filter & Pagination) -->
+  <div class="rounded-xl bg-neutral-2/40 p-5 ring-1 ring-border">
+    <div class="mb-3 flex items-center justify-between gap-2">
+      <h3 class="font-serif text-title-20 font-medium text-neutral-10">文稿管理 ({posts.length})</h3>
+      <span class="font-mono text-caption-10 text-neutral-5">
+        已发 {posts.filter((p) => p.draft === 0).length} · 草稿 {posts.filter((p) => p.draft === 1).length}
+      </span>
+    </div>
+
+    <div class="mb-3 grid grid-cols-1 gap-2 sm:grid-cols-[1fr_118px]">
+      <input
+        type="search"
+        id="post-filter-q"
+        placeholder="搜索标题 / 别名 / 标签..."
+        class="w-full rounded-md bg-paper px-2.5 py-1.5 text-label-12 text-neutral-9 ring-1 ring-border outline-none focus:ring-accent"
+      />
+      <select
+        id="post-filter-status"
+        class="w-full rounded-md bg-paper px-2 py-1.5 text-label-12 text-neutral-8 ring-1 ring-border outline-none"
+      >
+        <option value="">全部文稿</option>
+        <option value="status:pub">仅已发布</option>
+        <option value="status:draft">仅草稿箱</option>
+        {Array.from(new Set(posts.map((p) => p.category).filter(Boolean))).map((cat) => (
+          <option value={`cat:${cat}`}>分类 · {cat}</option>
+        ))}
+      </select>
+    </div>
+
+    <div id="post-list-box" class="divide-y divide-border">
+      {posts.map((p) => (
+        <div
+          class="filter-row py-3"
+          data-search={`${p.title} ${p.slug} ${p.tags} ${p.category}`.toLowerCase()}
+          data-status={p.draft === 1 ? 'draft' : 'pub'}
+          data-cat={p.category}
+        >
+          <div class="flex items-start justify-between gap-2">
+            <a
+              href={`/posts/${p.slug}`}
+              target="_blank"
+              class="font-serif text-copy-14 font-medium text-neutral-10 hover:text-accent"
+            >
+              {p.pinned === 1 ? '📌 ' : ''}
+              {p.access_password ? '🔒 ' : ''}
+              {p.title}
+            </a>
+            {p.draft === 1 && (
+              <span class="shrink-0 rounded bg-warning/15 px-1.5 py-0.5 font-mono text-[10px] font-medium text-warning">
+                草稿
+              </span>
+            )}
+          </div>
+          <div class="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-label-12 text-neutral-6">
+            <span>{p.category} · {p.views} 阅 · {p.likes} 赞</span>
+            <div class="flex items-center gap-2.5">
+              <button
+                type="button"
+                class="toggle-draft-btn text-neutral-7 hover:text-accent"
+                data-post-id={p.id}
+                data-next-draft={p.draft === 1 ? '0' : '1'}
+              >
+                {p.draft === 1 ? '发布' : '转草稿'}
+              </button>
+              <button
+                type="button"
+                class="edit-post-btn text-neutral-8 hover:text-accent"
+                data-post={JSON.stringify({
+                  ...p,
+                  access_password: '',
+                  has_password: p.access_password ? 1 : 0,
+                })}
+              >
+                编辑
+              </button>
+              <button
+                type="button"
+                class="del-btn text-neutral-6 hover:text-error"
+                data-del-action="delete_post"
+                data-del-id={p.id}
+              >
+                删除
+              </button>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+
+    <div id="post-pager" class="mt-3 flex items-center justify-between border-t border-border pt-2.5 font-mono text-caption-10 text-neutral-6"></div>
+  </div>
+</section>

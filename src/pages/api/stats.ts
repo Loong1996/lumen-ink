@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
-import { db, extractVisitorMeta, getSiteStats, nowFormatted } from '../../lib/db';
+import { db, extractVisitorMeta, getSiteStats } from '../../lib/database';
+import { nowFormatted } from '../../lib/time';
 import { readBoundedJson } from '../../lib/http';
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {

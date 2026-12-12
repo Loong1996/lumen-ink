@@ -1,12 +1,7 @@
 import type { APIRoute } from 'astro';
-import {
-  checkActionRateLimit,
-  db,
-  extractClientIp,
-  getSettings,
-  nowFormatted,
-  sanitizeHttpUrl,
-} from '../../lib/db';
+import { checkActionRateLimit, db, extractClientIp, getSettings } from '../../lib/database';
+import { nowFormatted } from '../../lib/time';
+import { sanitizeHttpUrl } from '../../lib/validation';
 import { PayloadTooLargeError, readBoundedJson } from '../../lib/http';
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {

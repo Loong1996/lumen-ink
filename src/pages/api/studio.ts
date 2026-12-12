@@ -9,18 +9,20 @@ import {
   hashPostPasscode,
   isEnvManagedPassword,
   isValidAdminSession,
-  nowFormatted,
   recordLoginFailure,
-  renderMarkdown,
-  sanitizeHexColor,
-  sanitizeHttpUrl,
-  sanitizeMailtoOrHttp,
-  sanitizeSiteUrlOrPath,
   SESSION_COOKIE,
   setCustomAdminPassword,
   updateSettings,
   verifyAdminPassword,
-} from '../../lib/db';
+} from '../../lib/database';
+import { nowFormatted } from '../../lib/time';
+import { renderMarkdown } from '../../lib/markdown';
+import {
+  sanitizeHexColor,
+  sanitizeHttpUrl,
+  sanitizeMailtoOrHttp,
+  sanitizeSiteUrlOrPath,
+} from '../../lib/validation';
 import { isRequestSecure, PayloadTooLargeError, readBoundedJson } from '../../lib/http';
 
 const ALLOWED_SETTING_KEYS = new Set([
@@ -206,7 +208,9 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
 
     if (action === 'save_post') {
       const id = body.id ? Number(body.id) : 0;
-      const title = String(body.title || '').trim().slice(0, 180);
+      const title = String(body.title || '')
+        .trim()
+        .slice(0, 180);
       const rawSlug = String(body.slug || '').trim();
       const cleanedSlug = (rawSlug || `post-${Date.now()}`)
         .toLowerCase()
@@ -216,10 +220,16 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
         .slice(0, 100);
       const slug = cleanedSlug || `post-${Date.now()}`;
       const summary = (String(body.summary || '').trim() || title).slice(0, 400);
-      const category = String(body.category || '技术思考').trim().slice(0, 40);
-      const tags = String(body.tags || '').trim().slice(0, 160);
+      const category = String(body.category || '技术思考')
+        .trim()
+        .slice(0, 40);
+      const tags = String(body.tags || '')
+        .trim()
+        .slice(0, 160);
       const content = String(body.content || '').trim();
-      const aiSummary = String(body.ai_summary || '').trim().slice(0, 1200);
+      const aiSummary = String(body.ai_summary || '')
+        .trim()
+        .slice(0, 1200);
       const rawPass = String(body.access_password || '').trim();
       const clearPass = Boolean(body.clear_password);
       const pinned = body.pinned ? 1 : 0;
@@ -234,9 +244,8 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
         if (rawPass) {
           nextAccessPassword = hashPostPasscode(rawPass);
         } else if (id > 0) {
-          const existing = db
-            .prepare('SELECT access_password FROM posts WHERE id = ?')
-            .get(id) as { access_password: string } | undefined;
+          const existing = db.prepare('SELECT access_password FROM posts WHERE id = ?').get(id) as
+            { access_password: string } | undefined;
           nextAccessPassword = existing?.access_password || '';
         }
       }
@@ -246,12 +255,38 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
         if (id > 0) {
           db.prepare(
             `UPDATE posts SET slug=?, title=?, summary=?, category=?, tags=?, content=?, ai_summary=?, access_password=?, pinned=?, draft=?, updated_at=? WHERE id=?`
-          ).run(slug, title, summary, category, tags, content, aiSummary, nextAccessPassword, pinned, draft, now, id);
+          ).run(
+            slug,
+            title,
+            summary,
+            category,
+            tags,
+            content,
+            aiSummary,
+            nextAccessPassword,
+            pinned,
+            draft,
+            now,
+            id
+          );
         } else {
           db.prepare(
             `INSERT INTO posts (slug, title, summary, category, tags, content, ai_summary, access_password, pinned, draft, created_at, updated_at)
              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
-          ).run(slug, title, summary, category, tags, content, aiSummary, nextAccessPassword, pinned, draft, now, now);
+          ).run(
+            slug,
+            title,
+            summary,
+            category,
+            tags,
+            content,
+            aiSummary,
+            nextAccessPassword,
+            pinned,
+            draft,
+            now,
+            now
+          );
         }
       } catch (err) {
         if (String(err).includes('UNIQUE')) {
@@ -277,10 +312,18 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
 
     if (action === 'save_note') {
       const kind = body.kind === 'thinking' ? 'thinking' : 'note';
-      const title = String(body.title || '').trim().slice(0, 120);
-      const mood = String(body.mood || '').trim().slice(0, 32);
-      const weather = String(body.weather || '').trim().slice(0, 32);
-      const location = String(body.location || '').trim().slice(0, 48);
+      const title = String(body.title || '')
+        .trim()
+        .slice(0, 120);
+      const mood = String(body.mood || '')
+        .trim()
+        .slice(0, 32);
+      const weather = String(body.weather || '')
+        .trim()
+        .slice(0, 32);
+      const location = String(body.location || '')
+        .trim()
+        .slice(0, 48);
       const content = String(body.content || '').trim();
       const isPrivate = body.is_private ? 1 : 0;
       if (!content) {
@@ -300,11 +343,19 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
     }
 
     if (action === 'save_project') {
-      const name = String(body.name || '').trim().slice(0, 80);
-      const tagline = String(body.tagline || '').trim().slice(0, 180);
-      const description = String(body.description || '').trim().slice(0, 1000);
+      const name = String(body.name || '')
+        .trim()
+        .slice(0, 80);
+      const tagline = String(body.tagline || '')
+        .trim()
+        .slice(0, 180);
+      const description = String(body.description || '')
+        .trim()
+        .slice(0, 1000);
       const status = ['running', 'experiment', 'shipped'].includes(body.status) ? body.status : 'running';
-      const techStack = String(body.tech_stack || '').trim().slice(0, 180);
+      const techStack = String(body.tech_stack || '')
+        .trim()
+        .slice(0, 180);
       const demoUrl = sanitizeSiteUrlOrPath(body.demo_url);
       const repoUrl = sanitizeHttpUrl(body.repo_url);
       const sortOrder = Number(body.sort_order || 0) || 0;
@@ -315,7 +366,17 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
       db.prepare(
         `INSERT INTO projects (name, tagline, description, status, tech_stack, demo_url, repo_url, featured, sort_order, created_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)`
-      ).run(name, tagline, description, status, techStack, demoUrl, repoUrl, sortOrder, nowFormatted().slice(0, 10));
+      ).run(
+        name,
+        tagline,
+        description,
+        status,
+        techStack,
+        demoUrl,
+        repoUrl,
+        sortOrder,
+        nowFormatted().slice(0, 10)
+      );
       return Response.json({ ok: true });
     }
 
@@ -326,10 +387,18 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
     }
 
     if (action === 'save_timeline') {
-      const dateLabel = String(body.date_label || '').trim().slice(0, 32);
-      const title = String(body.title || '').trim().slice(0, 120);
-      const description = String(body.description || '').trim().slice(0, 600);
-      const tag = String(body.tag || '纪事').trim().slice(0, 24);
+      const dateLabel = String(body.date_label || '')
+        .trim()
+        .slice(0, 32);
+      const title = String(body.title || '')
+        .trim()
+        .slice(0, 120);
+      const description = String(body.description || '')
+        .trim()
+        .slice(0, 600);
+      const tag = String(body.tag || '纪事')
+        .trim()
+        .slice(0, 24);
       if (!dateLabel || !title) {
         return Response.json({ error: '时间标签与标题不能为空' }, { status: 400 });
       }
@@ -354,7 +423,9 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
     if (action === 'reply_comment') {
       const parentId = Number(body.parent_id);
       const targetKey = String(body.target_key || '').trim();
-      const content = String(body.content || '').trim().slice(0, 800);
+      const content = String(body.content || '')
+        .trim()
+        .slice(0, 800);
       if (!parentId || !targetKey || !content) {
         return Response.json({ error: '回复内容不能为空' }, { status: 400 });
       }
@@ -364,9 +435,8 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
       if (!parentExists) {
         return Response.json({ error: '原评论不存在' }, { status: 404 });
       }
-      const ownerRow = db
-        .prepare("SELECT value FROM site_settings WHERE key = 'owner_name'")
-        .get() as { value: string } | undefined;
+      const ownerRow = db.prepare("SELECT value FROM site_settings WHERE key = 'owner_name'").get() as
+        { value: string } | undefined;
       const author = ownerRow?.value || 'Loong';
       db.prepare(
         `INSERT INTO comments (target_key, author, email, website, content, is_owner, parent_id, likes, created_at)
@@ -376,10 +446,14 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
     }
 
     if (action === 'save_friend') {
-      const name = String(body.name || '').trim().slice(0, 48);
+      const name = String(body.name || '')
+        .trim()
+        .slice(0, 48);
       const urlStr = sanitizeHttpUrl(body.url);
       const avatar = body.avatar ? sanitizeSiteUrlOrPath(body.avatar) : '';
-      const description = String(body.description || '').trim().slice(0, 180);
+      const description = String(body.description || '')
+        .trim()
+        .slice(0, 180);
       if (!name || !urlStr) {
         return Response.json({ error: '友链名称与有效的 http(s):// 网址不能为空' }, { status: 400 });
       }
@@ -403,11 +477,19 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) =
 
     if (action === 'save_curation') {
       const kind = ['book', 'screen', 'music', 'gear'].includes(body.kind) ? body.kind : 'book';
-      const title = String(body.title || '').trim().slice(0, 120);
-      const creator = String(body.creator || '').trim().slice(0, 80);
-      const status = String(body.status || '已阅').trim().slice(0, 24);
+      const title = String(body.title || '')
+        .trim()
+        .slice(0, 120);
+      const creator = String(body.creator || '')
+        .trim()
+        .slice(0, 80);
+      const status = String(body.status || '已阅')
+        .trim()
+        .slice(0, 24);
       const rating = Math.min(5, Math.max(1, Number(body.rating || 5) || 5));
-      const comment = String(body.comment || '').trim().slice(0, 1000);
+      const comment = String(body.comment || '')
+        .trim()
+        .slice(0, 1000);
       const link = body.link ? sanitizeSiteUrlOrPath(body.link) : '';
       const coverUrl = body.cover_url ? sanitizeSiteUrlOrPath(body.cover_url) : '';
       if (!title) {

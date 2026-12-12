@@ -1,0 +1,73 @@
+---
+import type { SiteSettings } from '../../lib/database';
+
+interface Props {
+  settings: SiteSettings;
+}
+const { settings } = Astro.props;
+---
+
+<!-- AI Engine Configuration + Full Backup Export Card -->
+<div class="grid grid-cols-1 gap-4 lg:grid-cols-[1.5fr_1fr]">
+  <div class="rounded-xl bg-paper p-5 ring-1 ring-border">
+    <h3 class="font-serif text-copy-15 font-medium text-neutral-10">🤖 AI 大模型引擎配置（选填）</h3>
+    <p class="mt-0.5 text-label-12 text-neutral-6">
+      兼容 OpenAI / DeepSeek / Moonshot / 本地 Ollama 格式，用于文稿一键提炼导读与 <code>⌘K</code> 知识库深度问答（不填则自动使用内置本地摘录引擎）。
+    </p>
+
+    <div class="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div>
+        <label class="mb-1 block text-label-12 text-neutral-7">API Base URL</label>
+        <input
+          type="text"
+          name="ai_base_url"
+          value={settings.ai_base_url || 'https://api.openai.com/v1'}
+          placeholder="https://api.deepseek.com/v1"
+          class="w-full rounded-md bg-neutral-2/50 px-2.5 py-1.5 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none"
+        />
+      </div>
+      <div>
+        <label class="mb-1 block text-label-12 text-neutral-7">模型名称 (Model)</label>
+        <input
+          type="text"
+          name="ai_model"
+          value={settings.ai_model || 'gpt-4o-mini'}
+          placeholder="deepseek-chat / gpt-4o-mini"
+          class="w-full rounded-md bg-neutral-2/50 px-2.5 py-1.5 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none"
+        />
+      </div>
+    </div>
+
+    <div class="mt-3">
+      <div class="mb-1 flex items-center justify-between">
+        <label class="text-label-12 text-neutral-7">API Key（加密托管，页面不回显明文）</label>
+        {settings.ai_api_key && (
+          <span class="font-mono text-[10px] text-success">● 已配置密钥（留空保持原密钥，填 __CLEAR__ 清空）</span>
+        )}
+      </div>
+      <input
+        type="password"
+        id="ai-api-key-ui"
+        data-has-key={settings.ai_api_key ? '1' : '0'}
+        autocomplete="off"
+        placeholder={settings.ai_api_key ? '••••••••••••••••（留空则保持已存密钥不变）' : 'sk-...'}
+        class="w-full rounded-md bg-neutral-2/50 px-2.5 py-1.5 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none"
+      />
+    </div>
+  </div>
+
+  <div class="flex flex-col justify-between rounded-xl bg-paper p-5 ring-1 ring-border">
+    <div>
+      <h3 class="font-serif text-copy-15 font-medium text-neutral-10">📦 全站数据主权备份</h3>
+      <p class="mt-1 text-label-12 leading-relaxed text-neutral-6">
+        一键在线热备打包：包含一致性快照 <code>lumen.db</code>、所有文稿与手记的标准 <code>.md</code> 源文件、结构化元数据及全部 <code>uploads/</code> 上传图片。
+      </p>
+    </div>
+    <a
+      href="/api/backup"
+      class="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-neutral-9 px-4 py-2.5 text-copy-13 font-medium text-paper transition-opacity hover:opacity-90"
+    >
+      <span>⬇ 下载全站备份归档 (.tar.gz)</span>
+    </a>
+  </div>
+</div>

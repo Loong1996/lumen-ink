@@ -13,7 +13,8 @@
     "check": "astro check",
     "build": "astro build",
     "preview": "node ./dist/server/entry.mjs",
-    "start": "node ./dist/server/entry.mjs"
+    "start": "node ./dist/server/entry.mjs",
+    "test": "npm run build && node --test tests/*.test.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^9.0.0",

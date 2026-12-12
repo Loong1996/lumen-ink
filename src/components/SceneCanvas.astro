@@ -1,0 +1,146 @@
+---
+import SceneLoader from './SceneLoader.astro';
+interface Props {
+  isHome?: boolean;
+}
+
+const { isHome = false } = Astro.props;
+---
+
+{isHome && <SceneLoader />}
+
+<!-- Switchable Handmade Washi Paper Layer (visible only when data-scene="washi") -->
+<canvas
+  id="lumen-washi-canvas"
+  aria-hidden="true"
+  data-is-home={isHome ? '1' : '0'}
+  class="pointer-events-none fixed inset-0 z-0 h-full w-full opacity-0 transition-opacity duration-500"
+></canvas>
+
+<!-- Primary 3D WebGL2 World Canvas (Sky, Clouds, 3D Maple Tree, 3D Rocks, Falling Leaves, Koi Pond) -->
+<canvas
+  id="lumen-webgl-back"
+  aria-hidden="true"
+  class="pointer-events-none fixed inset-0 z-0 h-full w-full transition-opacity duration-500"
+></canvas>
+
+<!-- Close-up Foreground 3D Falling Leaves Canvas (passes IN FRONT OF Hero & Sky typography!) -->
+<canvas
+  id="lumen-webgl-front"
+  aria-hidden="true"
+  class="pointer-events-none fixed inset-0 z-20 h-full w-full"
+></canvas>
+
+<script>
+  import type { SceneHandle, SceneCallbacks } from '../lib/scene/context';
+  import { mountPaper } from '../lib/scene/paper';
+  let generation = 0;
+
+  let engine: SceneHandle | null = null;
+  let themeObserver: MutationObserver | null = null;
+
+  function bootScene() {
+    const current = ++generation;
+    engine?.dispose();
+    engine = null;
+    themeObserver?.disconnect();
+    themeObserver = null;
+
+    const washiCanvas = document.getElementById('lumen-washi-canvas') as HTMLCanvasElement | null;
+    const backCanvas = document.getElementById('lumen-webgl-back') as HTMLCanvasElement | null;
+    const frontCanvas = document.getElementById('lumen-webgl-front') as HTMLCanvasElement | null;
+    if (!washiCanvas || !backCanvas || !frontCanvas) return;
+
+    const isHome = washiCanvas.dataset.isHome === '1';
+
+    const loader = document.getElementById('scene-loader');
+    const started = performance.now();
+    let progress = 0;
+    let finished = false;
+    function finishIntro() {
+      if (finished || !loader || loader.hidden) return;
+      finished = true;
+      try { sessionStorage.setItem('lumen-intro','1'); } catch {}
+      loader.style.setProperty('--load', '1');
+      setTimeout(() => {
+        loader.classList.add('done');
+        setTimeout(() => { loader.hidden = true; }, 650);
+      }, Math.max(0, 750 - (performance.now() - started)));
+    }
+    const callbacks: SceneCallbacks = {
+      onProgress(ratio) {
+        if (!loader || loader.hidden) return;
+        progress = Math.max(progress, ratio * .9);
+        loader.style.setProperty('--load', String(progress));
+        const label = loader.querySelector('#loading-label');
+        if (label) label.textContent = progress > .7 ? 'Letting the leaves fall…' : progress > .3 ? 'Growing the canopy…' : 'Planting seeds…';
+      },
+      onReady: finishIntro,
+      onRippleSound() {
+        const win = window as unknown as { __lumenPlaySfx?: (kind: string) => void };
+        win.__lumenPlaySfx?.('ripple');
+      },
+      onJourney(journey) {
+        backCanvas.dataset.journey = journey.toFixed(4);
+        window.dispatchEvent(new CustomEvent('lumen:journey', { detail: journey }));
+      },
+    };
+
+    let skyLoaded = false;
+    let loading = false;
+    const paperMode = () => document.documentElement.dataset.scene === 'washi';
+    const sync = async () => {
+      if (skyLoaded) {
+        engine?.syncThemeAndMode();
+        if (paperMode()) finishIntro();
+        return;
+      }
+      if (paperMode()) {
+        backCanvas.style.opacity = frontCanvas.style.opacity = '0';
+        if (engine) engine.syncThemeAndMode();
+        else engine = mountPaper(washiCanvas, isHome, callbacks);
+        finishIntro();
+        return;
+      }
+      if (loading) return;
+      loading = true;
+      try {
+        const {mountScene} = await import('../lib/scene/engine');
+        if (current !== generation || paperMode()) return;
+        engine?.dispose();
+        engine = null;
+        engine = mountScene(backCanvas, frontCanvas, washiCanvas, isHome, callbacks);
+        skyLoaded = true;
+      } catch (error) {
+        if (current !== generation) return;
+        console.warn('Using paper background',error);
+        if (loader) loader.hidden = true;
+        backCanvas.dataset.fallback = 'webgl';
+        document.documentElement.dataset.scene = 'washi';
+        for (const id of ['scene-toggle-btn','mob-scene-btn','footer-scene-btn']) {
+          const button = document.getElementById(id);
+          if (button) button.hidden = true;
+        }
+        window.dispatchEvent(new Event('resize'));
+      } finally {
+        loading = false;
+      }
+    };
+    themeObserver = new MutationObserver(sync);
+    void sync();
+    themeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class', 'data-theme', 'data-scene'],
+    });
+  }
+
+  document.addEventListener('astro:before-swap', () => {
+    generation++;
+    themeObserver?.disconnect();
+    themeObserver = null;
+    engine?.dispose();
+    engine = null;
+  });
+
+  document.addEventListener('astro:page-load', bootScene);
+</script>

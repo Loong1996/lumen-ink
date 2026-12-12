@@ -1,5 +1,5 @@
 import type { APIRoute } from 'astro';
-import { db } from '../../lib/db';
+import { db } from '../../lib/database';
 
 export const GET: APIRoute = ({ url }) => {
   const q = (url.searchParams.get('q') || '').trim().slice(0, 80);

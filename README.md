@@ -4,7 +4,7 @@
 
 _以微光探新知，留余白载笔墨。_
 
-一套融合 **Lettra 电影级四幕 3D 意境世界（秋枫山坡 · 万里晴空 · 碧水锦鲤池 · 池面浮笺）** 与 **手工宣纸余白美学** 的全栈动态个人网站系统。  
+支持 **五幕 3D 滚动场景** 和 **宣纸阅读模式** 的个人网站。<br />
 基于 **Astro 5 SSR + Three.js WebGL2 + Tailwind CSS v4 + Node Native SQLite** 构建，零外部数据库依赖，开箱即用。
 
 <br />
@@ -18,8 +18,28 @@ _以微光探新知，留余白载笔墨。_
       <p align="center"><sub>晴空 / 星夜双色与「晴空 / 宣纸」双意境一键切换</sub></p>
     </td>
     <td width="50%">
-      <img src="./docs/screenshots/portal-light.png" width="100%" alt="碧水锦鲤池与池面漂浮信笺门户" />
-      <p align="center"><sub>向下漫游潜入 3D 锦鲤池与池面漂浮纸页门户</sub></p>
+      <img src="./docs/screenshots/portal-light.png" width="100%" alt="岸边的近期笔墨与手记" />
+      <p align="center"><sub>向下滚动，阅读近期笔墨、手记与项目</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="./docs/screenshots/sky-light.png" width="100%" alt="文字随秋叶转动" />
+      <p align="center"><sub>第二幕的标题贴合叶面</sub></p>
+    </td>
+    <td width="50%">
+      <img src="./docs/screenshots/pond-light.png" width="100%" alt="锦鲤池与水面标题" />
+      <p align="center"><sub>划过水面，涟漪带动文字</sub></p>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%">
+      <img src="./docs/screenshots/shore-light.png" width="100%" alt="锦鲤池岸边的落叶、岩石与信笺" />
+      <p align="center"><sub>岸边的信笺可直接编辑和排版</sub></p>
+    </td>
+    <td width="50%">
+      <img src="./docs/screenshots/desk-light.png" width="100%" alt="木桌上的五台复古显示器" />
+      <p align="center"><sub>屏幕可输入文字，副屏可返回前四幕</sub></p>
     </td>
   </tr>
 </table>
@@ -30,11 +50,23 @@ _以微光探新知，留余白载笔墨。_
 
 ## ✨ 设计与核心特性
 
-### 1. 四幕 3D 电影级滚屏世界与双意境切换
-- **四幕连续 3D 镜头叙事 (`LettraSceneCanvas` + `lettra-engine.ts`)**：基于 Three.js WebGL2 还原 `lettra.dev`（MIT License © JOYCO）原版 3D 场景与着色器——第一幕**秋枫山坡**（3D 红枫树干与 8×7 彩绘叶簇图集、15 块 3D 岩石、三维高度场秋草坡与随风立体翻滚的红枫落叶），第二幕**万里晴空**（3D 巨幅曲率叶脉特写与百叶迎风掠过），第三幕**碧水锦鲤池**（GPU Ping-Pong 二维波动方程实时水波纹、Voronoi 青瓷水光焦散、5 尾骨骼动画游动 3D 锦鲤与漂浮白梅 + `sheet-paper.webp` 池面浮笺），第四幕**墨印巨字页脚**（`#111111` 曜石底、斜体 `Roboto Serif` 巨幅签名与四瓣木刻花印）。
-- **液态桥接自适应胶囊顶栏 + 原版双轨自然白噪音**：居中悬浮三段式连接胶囊栏，在首屏晴空上呈现莹白折射毛玻璃态，滚入深处自动平滑切换为曜石黑胶囊；点击 `|||` 开启原版林间风声与环境配乐，轻点锦鲤池面即荡开真实涟漪与水滴声效。
-- **「晴空 / 宣纸」双意境与白昼 / 星夜自适应**：顶栏与 `/studio` 后台均支持一键切换 **3D 晴空秋叶 (`sky`)** 与 **传统手工宣纸 (`washi`)** 两种气质。
-- **移动端一体式变形胶囊导航**：窄屏底部常驻圆润胶囊栏，点击 `≡` 时卡片在按钮正上方丝滑展开完整导航抽屉。
+### 1. 五幕滚动场景与宣纸模式
+
+在首页沿页面向下滚动，也可用左侧的场景导航或页脚链接跳转。晴空模式首次打开时会显示花印和资源加载进度。当前标签页内再次访问、使用场景锚点直达或启用减少动态效果时，会跳过开场。
+
+| 场景 | 入口 | 交互 |
+| --- | --- | --- |
+| 秋枫山坡 | `/#scene-hero` | 镜头对焦枫树，草叶随风摆动。点击搜索框或按 ⌘K 检索站内内容。 |
+| 万里晴空 | `/#scene-sky` | 文字随叶面弯曲、转动。点击「读一句」展开站主寄语。 |
+| 碧水锦鲤 | `/#scene-pond` | 轻触或划过水面，波纹会带动标题变形，附近的锦鲤会游开。 |
+| 岸边信笺 | `/#scene-shore` | 信笺列出最多五篇近期文章。点击「编辑信笺」可改写文字、切换粗斜体、调整行距和字距。点击「完成」后，字迹会留在三维纸面上。 |
+| 桌面放映 | `/#scene-finale` | 点击中央屏幕打字，按 Esc 或点空白处退出。手机竖屏输入时镜头拉近。四块副屏可返回前四幕，鼠标悬停或键盘聚焦时按需播放短片。 |
+
+信笺和显示器中的文字仅在当前页面预览，刷新或离开页面后会清除。公开内容由 `/studio` 管理。信笺超出纸面时只绘制第一页。
+
+导航栏以两段内凹弧线连接三组按钮。经过阅读纸张时会调整字色，进入桌面终幕或滚到页脚时切换为黑底白字。手机端的菜单从底部展开。
+
+导航栏和后台均可切换晴空与宣纸模式。直接打开宣纸模式时按需加载纸张背景，切入晴空后才会请求 Three.js 和场景模型。浏览器无法创建 WebGL2 上下文时会回退到宣纸模式。系统启用减少动态效果时会暂停环境动画和副屏短片。
 
 ### 2. 六大门户频道与沉浸阅读
 - **首页 (`/`)**：满屏个人品牌封面 + 双栏笔墨/碎念/来信 + 造物实验矩阵 + 四季时间线与**年度笔耕热力图 (`WritingHeatmap`)**。
@@ -45,7 +77,7 @@ _以微光探新知，留余白载笔墨。_
 - **邻里 (`/friends`) & 时光 (`/timeline`) & 关于 (`/about`)**：支持**访客在线自助投递友链申请**、里程碑编年归档、站点统计面板与全站留言板。
 
 ### 3. 全栈动态能力与 `/studio` 在线创作台
-- **免代码左侧栏 Web 创作后台 (`/studio`)**：采用左侧分组垂直导航布局，支持浏览器直接撰写/编辑 Markdown 文稿（含**左右分栏实时预览、本地防丢自动存稿恢复、✦ AI 一键提炼导读与英文别名、单篇阅读暗语、草稿箱、实时检索与自动分页**）、可视化头像双预览上传、发公开/私密手记、管拾遗、一键审核友链、直接以「作者」认证身份回复评论、配置 **ICP 备案号 / 公网安备号**，以及 **6 项全站交互模块一键总开关**。
+- **免代码左侧栏 Web 创作后台 (`/studio`)**：采用左侧分组垂直导航布局，支持浏览器直接撰写/编辑 Markdown 文稿（含**左右分栏实时预览、本地防丢自动存稿恢复、✦ AI 一键提炼导读与英文别名、单篇阅读暗语、草稿箱、实时检索与自动分页**）、可视化头像双预览上传、发公开/私密手记、管拾遗、一键审核友链、直接以「作者」认证身份回复评论、配置 **ICP 备案号 / 公网安备号**，以及 **7 项全站交互模块开关**。
 - **一键全站热备打包导出 (`/api/backup`)**：利用 SQLite `VACUUM INTO` 在线一致性快照技术，一键将 `lumen.db`、全量标准 YAML Frontmatter `.md` 文稿源文件、手记归档与 `uploads/` 图床打包为 `.tar.gz` 下载到本地。
 - **剪贴板截图粘贴直传图床**：在后台编辑器中直接按 `⌘V` / `Ctrl+V` 粘贴截图，自动上传至本地持久化图床 (`/uploads/*`) 并插入 Markdown 图片语法。
 - **多维访客统计与 IP 足迹审计**：精准统计 **独立访客 (UV)**、**总计阅览 (PV)**、**今日来访** 与 **实时在线人数**；后台专属「👣 访客 IP 与足迹」面板记录真实客户端 IP（兼容 Cloudflare / Nginx 反向代理头）、国家/网络归属、系统浏览器环境、访问路径与外部来源 (`Referer`)。
@@ -56,54 +88,53 @@ _以微光探新知，留余白载笔墨。_
 
 ## 🗂️ 项目架构
 
-采用极简清爽的**全栈单体 SSR 架构**，无任何繁琐的第三方 ORM 或外部云数据库绑定：
+Astro 在服务端渲染页面。文章、站点设置和访客数据沿用 `data/lumen.db`，上传文件沿用 `data/uploads/`。数据库访问、浏览器交互和 WebGL 渲染分开维护。
 
 ```text
 lumen-ink/
-├── data/                        # [Git 忽略] 运行时自动生成的持久化数据目录（备份全站只需复制此目录）
-│   ├── lumen.db                 # Node 原生 SQLite 单文件数据库
-│   └── uploads/                 # 后台粘贴与上传的图片资源
-├── public/
-│   └── lettra/                  # 本地化 Lettra MIT 3D 模型(GLB/Draco)、彩绘贴图(WebP)与自然环境音效
+├── data/                     # 本地持久化数据，由 Git 忽略
+├── public/lettra/            # 场景素材和来源记录 LICENSE-JOYCO.txt
 ├── src/
-│   ├── middleware.ts            # 全局安全中间件（CSP、防点击劫持、Origin 防护、请求体积限制）
-│   ├── lib/
-│   │   ├── db.ts                # 数据库 Schema、Markdown 净化解析、受控 IP 提取、异步 scrypt 鉴权
-│   │   ├── http.ts              # 流式请求体积上限读取与安全连接判定
-│   │   ├── lettra-data.ts       # 三维山坡高度场、树冠剪影掩码、岩石坐标与图集元数据
-│   │   └── lettra-engine.ts     # Three.js WebGL2 四幕场景引擎与 GPU 二维水波纹物理模拟
-│   ├── styles/
-│   │   └── lumen.css            # 液态玻璃胶囊折射阴影、Roboto Serif 字体与双色阶 Token
-│   ├── layouts/
-│   │   └── LumenLayout.astro    # 全局外壳（自适应连接胶囊顶栏、原版环境音效引擎、⌘K 问答、墨印巨字页脚）
 │   ├── components/
-│   │   ├── LettraSceneCanvas.astro # 三层 3D WebGL2 + 宣纸切换画布挂载组件
-│   │   ├── WritingHeatmap.astro    # 年度笔耕热力图组件
-│   │   └── CommentSection.astro    # 楼中楼评论、快捷表情与防刷点赞组件
-│   └── pages/
-│       ├── index.astro          # 门户首页
-│       ├── posts/               # 文稿目录页与长文沉浸阅读页 ([slug].astro)
-│       ├── notes.astro          # 手记与思考频道
-│       ├── curations.astro      # 拾遗（书影音与器物）频道
-│       ├── projects.astro       # 造物与公开实验室频道
-│       ├── friends.astro        # 邻里友链与自助申请页
-│       ├── timeline.astro       # 时光纪事与编年归档页
-│       ├── about.astro          # 关于与全站留言板
-│       ├── studio.astro         # 在线创作与系统管理后台
-│       ├── rss.xml.ts           # RSS 2.0 动态订阅源
-│       ├── uploads/[filename].ts# 上传图片静态分发路由
-│       └── api/                 # 后端接口 (studio / stats / like / comments / search / upload / friends)
-├── astro.config.mjs
-├── .env.example
-└── package.json
+│   │   ├── SiteHeader.astro  # 导航与手机菜单
+│   │   ├── SiteFooter.astro  # 页脚和场景跳转
+│   │   ├── SiteDialogs.astro # 全站搜索与问答
+│   │   ├── SceneCanvas.astro # 画布、按需加载和资源释放
+│   │   ├── SceneLoader.astro # 首访花印
+│   │   ├── FolioEditor.astro # 信笺编辑区和排版工具
+│   │   ├── ReadingSheet.astro # 首页文章、手记和项目
+│   │   └── studio/           # 管理面板与设置表单
+│   ├── layouts/SiteLayout.astro
+│   ├── lib/
+│   │   ├── database/         # SQLite 连接、初始化、查询、写入和鉴权
+│   │   ├── scene/            # 3D 场景与宣纸模式
+│   │   ├── studio/           # 编辑器、分页、上传和配置
+│   │   ├── ui/               # 导航、音频、弹窗与站点交互
+│   │   ├── markdown.ts       # Markdown 渲染与净化
+│   │   ├── validation.ts     # 输入与显示值校验
+│   │   ├── time.ts           # 时间格式化
+│   │   └── http.ts           # 请求读取与连接判断
+│   ├── pages/                # 页面和 API 文件路由
+│   ├── styles/global.css     # 通用样式和主题
+│   └── middleware.ts         # 请求检查与响应头
+└── tests/site.test.mjs       # 生产构建的集成测试
 ```
+
+场景入口是 `src/lib/scene/engine.ts`。`journey.ts` 根据章节的实际位置计算进度，`camera.ts` 和 `chapters.ts` 分别更新镜头与页面元素。枫树、落叶、池塘、岸边和桌面的入口依次是 `canopy.ts`、`leaves.ts`、`pond.ts`、`shore.ts` 和 `finale.ts`。信笺排版与主屏打字分别由 `folio.ts` 和 `terminal.ts` 处理。
+
+### 文件命名约定
+
+- 组件和布局使用 PascalCase，例如 `SocialLinks.astro`、`SiteLayout.astro`。
+- 工具和场景模块使用小写文件名，多词用短横线连接，例如 `post-list.ts`、`monitor-preview.ts`。
+- `src/pages/` 下的文件名决定公开路径。保留 `index.astro`、`posts/[slug].astro`、`uploads/[filename].ts` 和 `rss.xml.ts` 的路由语义。修改接口名时需要同步检查调用方。
+- 第三方解码器沿用上游文件名。本地改名的场景资源在 `public/lettra/LICENSE-JOYCO.txt` 中记录来源。
 
 ---
 
 ## 🚀 快速开始
 
 ### 环境要求
-- **Node.js** `>= 22.5.0`（使用了 Node 官方原生内置的 `node:sqlite` 模块，无需编译任何 C++ 原生插件）
+- **Node.js** 建议使用 24 或 26。使用 22 系列时请选 22.19.0 及以上版本，以满足当前锁定的 `undici` 依赖。项目直接使用 Node 内置的 `node:sqlite`。
 
 ### 1. 安装依赖与本地启动
 
@@ -116,13 +147,16 @@ npm run dev
 - **门户前台**：`http://127.0.0.1:4321`
 - **在线创作台**：`http://127.0.0.1:4321/studio`（首次启动无任何硬编码默认密码，系统会自动生成随机强口令并保存在本地 `data/INITIAL_ADMIN_PASSWORD.txt` 中；登录后前往「状态、备案与安全设置」底部修改为专属强口令，该临时文件即自动销毁）
 
-### 2. 类型检查与生产环境部署
+### 2. 类型检查、集成测试与生产环境部署
 
 ```bash
 # 运行全量 Astro + TypeScript 静态类型检查
 npm run check
 
-# 构建服务端与客户端产物至 dist/
+# 构建并在临时目录中启动测试站，覆盖公开路由、后台面板与暗语文章
+npm test
+
+# 仅需构建时可使用以下命令
 npm run build
 
 # 启动生产服务器（默认监听 4321 端口）
@@ -140,6 +174,8 @@ SITE_URL=https://your-domain.com HOST=0.0.0.0 PORT=4321 npm run start
 ---
 
 ## 📄 License
+
+场景参考 [Lettra](https://lettra.dev/)。第三方模型、纹理、音效和预览短片的来源见 [素材说明](./public/lettra/LICENSE-JOYCO.txt)。演示素材的再分发授权尚未核实，公开发布前请确认使用范围或替换相关素材。
 
 本项目基于 **[GNU Affero General Public License v3.0 (AGPL-3.0)](./LICENSE)** 开源。  
 你可以自由学习、研究与修改源码；若将修改后的版本部署提供网络服务或分发，须同样以 AGPL-3.0 协议完整公开源码并保留原始版权声明。

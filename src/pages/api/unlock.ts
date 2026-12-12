@@ -1,11 +1,5 @@
 import type { APIRoute } from 'astro';
-import {
-  checkActionRateLimit,
-  createPostUnlockCookieValue,
-  db,
-  extractClientIp,
-  verifyPostPasscode,
-} from '../../lib/db';
+import { checkActionRateLimit, createPostUnlockCookieValue, db, extractClientIp, verifyPostPasscode } from '../../lib/database';
 import { isRequestSecure, PayloadTooLargeError, readBoundedJson } from '../../lib/http';
 
 export const POST: APIRoute = async ({ request, cookies, clientAddress, url }) => {

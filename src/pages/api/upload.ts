@@ -2,7 +2,7 @@ import type { APIRoute } from 'astro';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { isValidAdminSession, SESSION_COOKIE, UPLOADS_DIR } from '../../lib/db';
+import { isValidAdminSession, SESSION_COOKIE, UPLOADS_DIR } from '../../lib/database';
 
 const ALLOWED_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB

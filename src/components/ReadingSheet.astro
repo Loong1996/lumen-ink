@@ -1,0 +1,347 @@
+---
+import WritingHeatmap from './WritingHeatmap.astro';
+import { db, listPublishedPosts, type SiteSettings, type getSiteStats } from '../lib/database';
+
+interface Props {
+  settings: SiteSettings;
+  stats: ReturnType<typeof getSiteStats>;
+}
+const { settings, stats } = Astro.props;
+
+type NoteItem = {
+  id: number;
+  kind: string;
+  title: string;
+  mood: string;
+  location: string;
+  content: string;
+  likes: number;
+  created_at: string;
+};
+
+type ProjectItem = {
+  id: number;
+  name: string;
+  tagline: string;
+  description: string;
+  status: string;
+  tech_stack: string;
+  demo_url: string;
+  repo_url: string;
+};
+
+type CommentItem = {
+  author: string;
+  content: string;
+};
+
+type CurationMini = {
+  kind: string;
+  title: string;
+  status: string;
+  created_at: string;
+};
+
+const recentPosts = listPublishedPosts({ limit: 5 });
+
+const recentNotes = db
+  .prepare(
+    'SELECT id, kind, title, mood, location, content, likes, created_at FROM notes WHERE is_private = 0 ORDER BY id DESC LIMIT 3'
+  )
+  .all() as NoteItem[];
+
+const featuredProjects = db
+  .prepare(
+    'SELECT id, name, tagline, description, status, tech_stack, demo_url, repo_url FROM projects ORDER BY sort_order ASC, id DESC LIMIT 3'
+  )
+  .all() as ProjectItem[];
+
+const latestLetter = db
+  .prepare(
+    `SELECT author, content FROM comments
+     WHERE is_owner = 0 AND (
+       target_key IN ('guestbook', 'friends')
+       OR target_key IN (SELECT 'post:' || slug FROM posts WHERE draft = 0 AND access_password = '')
+     )
+     ORDER BY id DESC LIMIT 1`
+  )
+  .get() as CommentItem | undefined;
+
+const recentCurations = db
+  .prepare('SELECT kind, title, status, created_at FROM curations ORDER BY id DESC LIMIT 2')
+  .all() as CurationMini[];
+
+function relativeTimeLabel(dateStr: string): string {
+  const ts = new Date(dateStr.replace(' ', 'T')).getTime();
+  if (Number.isNaN(ts)) return dateStr.slice(0, 10);
+  const diffDays = Math.max(0, Math.floor((Date.now() - ts) / 86400000));
+  if (diffDays === 0) return '今日';
+  return `${diffDays} 天前`;
+}
+
+function chineseDateLabel(dateStr: string): string {
+  const d = new Date(dateStr.replace(' ', 'T'));
+  if (Number.isNaN(d.getTime())) return dateStr.slice(0, 10);
+  const weekdays = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+  return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日 ${weekdays[d.getDay()]}`;
+}
+---
+
+<section id="scene-sheet-section" class="relative z-10 mx-auto max-w-[1240px] px-4 pt-6 pb-12 sm:px-8 lg:px-14">
+  <div
+    id="scene-sheet"
+    data-titles={JSON.stringify(recentPosts.map((post) => post.title))}
+    class="scroll-mt-20 lumen-floating-sheet lumen-inner-sheet mx-auto max-w-[1140px] rounded-[26px] px-6 py-10 sm:px-11 sm:py-13 lg:px-16 lg:py-16"
+  >
+    <!-- Sheet Masthead Folio Line -->
+    <div class="mb-10 flex flex-wrap items-center justify-between gap-3 border-b border-hair pb-5 font-mono text-[11px] uppercase tracking-[0.18em] text-neutral-6">
+      <span>✿ LUMEN INK · FLOATING FOLIO</span>
+      <span>{settings.owner_name.toUpperCase()} · {stats.postCount + stats.noteCount} ENTRIES</span>
+    </div>
+
+    <!-- Part 1: Two-Column Editorial Split (Recent Essays + Musings & Guestbook) -->
+    <div class="grid grid-cols-1 gap-14 lg:grid-cols-[1.56fr_1fr] lg:gap-12">
+      <!-- Left Main Column: RECENT WRITING / 近期笔墨 -->
+      <div>
+        <div class="mb-7">
+          <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
+            RECENT WRITING
+          </p>
+          <h3
+            style="font-family: var(--font-lumen-serif);"
+            class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
+          >
+            近期笔墨
+          </h3>
+        </div>
+
+        <div class="relative pl-1">
+          <span
+            aria-hidden="true"
+            class="pointer-events-none absolute left-[15px] top-2 h-[76%] w-[1.5px] bg-gradient-to-b from-accent/85 via-accent/30 to-transparent"
+          ></span>
+
+          <div class="space-y-7">
+            {recentPosts.map((post, idx) => {
+              const num = String(idx + 1).padStart(2, '0');
+              const isFirst = idx === 0;
+              return (
+                <a href={`/posts/${post.slug}`} class="group relative grid grid-cols-[26px_1fr_auto] items-baseline gap-x-4">
+                  <span
+                    class:list={[
+                      'relative z-[1] inline-flex h-[18px] w-[22px] items-center justify-center rounded-[3px] font-mono text-[10px]',
+                      isFirst
+                        ? 'bg-neutral-10 font-medium text-paper'
+                        : 'bg-paper text-neutral-6 ring-1 ring-border',
+                    ]}
+                  >
+                    {num}
+                  </span>
+
+                  <div>
+                    {isFirst && (
+                      <div class="mb-1 font-mono text-[11px] text-neutral-6">
+                        {post.category} · {relativeTimeLabel(post.created_at)}
+                        {post.locked ? ' · 🔒 私密口令' : ''}
+                      </div>
+                    )}
+                    <h4
+                      style="font-family: var(--font-lumen-serif);"
+                      class:list={[
+                        'font-normal text-neutral-10 transition-colors duration-200 group-hover:text-accent',
+                        isFirst ? 'text-title-20 leading-snug' : 'text-copy-16 leading-snug',
+                      ]}
+                    >
+                      {post.title}
+                      {!isFirst && post.locked === 1 && (
+                        <span class="ml-1.5 text-label-12 text-neutral-5" title="口令保护">🔒</span>
+                      )}
+                    </h4>
+                    {isFirst && post.summary && (
+                      <p class="mt-2 line-clamp-2 font-serif text-copy-13 leading-relaxed text-neutral-7">
+                        {post.summary}
+                      </p>
+                    )}
+                    {!isFirst && (
+                      <div class="mt-1 font-serif text-label-12 text-neutral-6">
+                        文稿 · {post.category}
+                      </div>
+                    )}
+                  </div>
+
+                  {!isFirst && (
+                    <span class="font-mono text-[11px] text-neutral-6">
+                      {relativeTimeLabel(post.created_at)}
+                    </span>
+                  )}
+                </a>
+              );
+            })}
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Sidebar Column: MUSINGS (碎念与拾遗) + LETTERS (来信) -->
+      <div class="lg:border-l lg:border-hair lg:pl-12">
+        <div>
+          <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
+            MUSINGS &amp; CURATIONS
+          </p>
+          <h3
+            style="font-family: var(--font-lumen-serif);"
+            class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
+          >
+            碎念与拾遗
+          </h3>
+
+          <div class="mt-6 space-y-5">
+            {recentCurations.map((cur) => (
+              <div class="border-l-2 border-accent/55 pl-4">
+                <a
+                  href="/curations"
+                  class="font-serif text-copy-14 leading-relaxed text-neutral-9 transition-colors hover:text-accent"
+                >
+                  {cur.status} · {cur.title}
+                </a>
+                <div class="mt-1 font-mono text-[11px] text-neutral-6">
+                  {chineseDateLabel(cur.created_at + ' 12:00')}
+                </div>
+              </div>
+            ))}
+            {recentNotes.slice(0, 2).map((note) => (
+              <div class="border-l border-neutral-4/80 pl-4">
+                <a
+                  href="/notes"
+                  class="line-clamp-2 font-serif text-copy-14 leading-relaxed text-neutral-8 transition-colors hover:text-accent"
+                >
+                  {note.title ? `「${note.title}」 — ` : ''}{note.content}
+                </a>
+                <div class="mt-1 font-mono text-[11px] text-neutral-6">
+                  {chineseDateLabel(note.created_at)}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {settings.enable_comments !== '0' && (
+          <div class="mt-10 border-t border-hair pt-8">
+            <div class="flex items-baseline justify-between">
+              <div>
+                <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
+                  LETTERS
+                </p>
+                <h3
+                  style="font-family: var(--font-lumen-serif);"
+                  class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
+                >
+                  来信
+                </h3>
+              </div>
+              <a href="/about#guestbook" class="font-serif text-label-12 text-neutral-6 hover:text-accent">
+                投递一封 →
+              </a>
+            </div>
+
+            {latestLetter ? (
+              <blockquote class="mt-5 rounded-xl bg-neutral-2/55 p-4 ring-1 ring-border">
+                <p class="font-serif text-copy-14 italic leading-relaxed text-neutral-8">
+                  “{latestLetter.content}”
+                </p>
+                <footer class="mt-2.5 text-right font-mono text-[11px] text-neutral-6">
+                  — {latestLetter.author}
+                </footer>
+              </blockquote>
+            ) : (
+              <p class="mt-4 font-serif text-copy-13 text-neutral-6">尚无来信，静候佳音。</p>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+
+    <!-- Part 2: Craft & Experiments Inside the Floating Pond Sheet -->
+    <div class="mt-14 border-t border-hair pt-12">
+      <div class="mb-7 flex items-end justify-between">
+        <div>
+          <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
+            CRAFT &amp; EXPERIMENTS
+          </p>
+          <h3
+            style="font-family: var(--font-lumen-serif);"
+            class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
+          >
+            造物与实验
+          </h3>
+        </div>
+        <a href="/projects" class="font-serif text-label-12 text-neutral-6 transition-colors hover:text-accent">
+          翻阅全部造物 →
+        </a>
+      </div>
+
+      <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
+        {featuredProjects.map((proj, idx) => {
+          const stacks = proj.tech_stack
+            ? proj.tech_stack.split(',').map((s) => s.trim()).filter(Boolean)
+            : [];
+          return (
+            <article class="group flex flex-col justify-between rounded-2xl bg-neutral-2/55 p-5 ring-1 ring-border transition-colors hover:bg-neutral-2">
+              <div>
+                <div class="flex items-center justify-between font-mono text-caption-10 text-neutral-6">
+                  <span>0{idx + 1} · {proj.status.toUpperCase()}</span>
+                  {proj.repo_url && (
+                    <a href={proj.repo_url} target="_blank" rel="noopener noreferrer" class="hover:text-accent">
+                      SOURCE ↗
+                    </a>
+                  )}
+                </div>
+                <h4
+                  style="font-family: var(--font-lumen-serif);"
+                  class="mt-2.5 text-title-20 font-normal text-neutral-10 transition-colors group-hover:text-accent"
+                >
+                  {proj.demo_url && proj.demo_url !== '#' ? (
+                    <a href={proj.demo_url}>{proj.name}</a>
+                  ) : (
+                    proj.name
+                  )}
+                </h4>
+                <p class="mt-1 font-serif text-copy-13 text-neutral-8">{proj.tagline}</p>
+                <p class="mt-2 text-copy-13 leading-relaxed text-neutral-6">{proj.description}</p>
+              </div>
+
+              {stacks.length > 0 && (
+                <div class="mt-4 flex flex-wrap gap-2 border-t border-hair pt-3 font-mono text-caption-10 text-neutral-6">
+                  {stacks.map((s) => (
+                    <span>#{s}</span>
+                  ))}
+                </div>
+              )}
+            </article>
+          );
+        })}
+      </div>
+    </div>
+
+    <!-- Part 3: Seasonal Cadence & Writing Heatmap Strip -->
+    <div class="mt-12 border-t border-hair pt-10">
+      <div class="mb-5 flex flex-wrap items-baseline justify-between gap-2">
+        <div>
+          <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
+            WRITING CADENCE
+          </p>
+          <h3
+            style="font-family: var(--font-lumen-serif);"
+            class="mt-1 text-title-20 font-normal text-neutral-10"
+          >
+            笔耕不辍 · 岁时热力
+          </h3>
+        </div>
+        <a href="/timeline" class="font-serif text-label-12 text-neutral-6 transition-colors hover:text-accent">
+          翻阅完整时间线 →
+        </a>
+      </div>
+
+      <WritingHeatmap compact />
+    </div>
+  </div>
+</section>

@@ -1,4 +1,9 @@
 /* The installer is independent of site settings, remote fonts and WebGL. */
+@font-face {
+  font-family: 'Ink Inscription';
+  src: url('/themes/ink/inscription.woff2') format('woff2');
+  font-display: swap;
+}
 :root {
   color-scheme: light;
   font:
@@ -259,6 +264,55 @@ li.done span::after {
 #preview[data-scene='washi']:not([data-paper-only]) .preview-label {
   text-shadow: none;
 }
+.ink-inscription,
+#preview[data-scene='ink'] .greeting {
+  display: none;
+}
+#preview[data-scene='ink'] {
+  background: #f6f4eb url('/themes/ink/day-portrait.webp') center 38% / cover no-repeat;
+  color: #19211f;
+}
+#preview[data-scene='ink']::before {
+  background: linear-gradient(0deg, #fbf9ef 0%, #fbf9efc9 9%, transparent 23%);
+}
+#preview[data-scene='ink'] .signature {
+  background: #fffdfa99;
+}
+#preview[data-scene='ink'] .preview-label {
+  text-shadow: 0 0 5px #fff;
+}
+#preview[data-scene='ink'] .ink-inscription {
+  display: flex;
+  flex-direction: column;
+  writing-mode: vertical-rl;
+  align-self: flex-start;
+  margin: 0 0 auto 4%;
+  padding-top: 12%;
+  gap: 0.28em;
+  font: clamp(24px, 3vw, 36px)/1.12 'Ink Inscription', 'Kaiti SC', var(--serif);
+  text-shadow: 0 0 8px #fffefa;
+}
+.ink-author {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 15px/1.2 var(--serif);
+  letter-spacing: 0.13em;
+  padding-top: 1em;
+}
+.ink-author span {
+  max-height: 10em;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.ink-author svg {
+  width: 19px;
+  color: #a03724;
+}
+#preview[data-scene='ink'] #preview-intro {
+  text-shadow: 0 0 6px #fffefa;
+}
 .panel {
   min-width: 0;
   align-self: center;
@@ -454,6 +508,9 @@ code {
   border: 1px solid var(--line);
   padding: 11px;
 }
+.scenes label:first-child {
+  grid-column: 1 / -1;
+}
 .scenes label:has(:checked) {
   background: #f0f3ec;
   border-color: #718975;
@@ -537,6 +594,37 @@ noscript {
   #preview[data-paper-only]::before {
     background: linear-gradient(0deg, #0b302ad9, #0c282478 50%, transparent);
   }
+  #preview[data-scene='ink'] {
+    background-image: url('/themes/ink/day.webp');
+    background-position: center 42%;
+    gap: 8px;
+  }
+  #preview[data-scene='ink']::before {
+    background:
+      linear-gradient(90deg, #faf8ef91, transparent 38%),
+      linear-gradient(0deg, #faf8ef, #faf8efad 16%, transparent 32%);
+  }
+  #preview[data-scene='ink'] .preview-label,
+  #setup[data-step='1'] #preview[data-scene='ink'] .preview-copy {
+    display: none;
+  }
+  #setup[data-step='3'] #preview:not([data-paper-only]) {
+    min-height: 240px;
+  }
+  #preview[data-scene='ink'] .ink-inscription {
+    font-size: 16px;
+    margin: 0 auto 0 1%;
+    padding-top: 0;
+  }
+  .ink-author {
+    font-size: 11px;
+  }
+  .ink-author span {
+    max-height: 7em;
+  }
+  .ink-author svg {
+    width: 13px;
+  }
   .preview-copy {
     padding: 0;
   }
@@ -601,5 +689,3 @@ noscript {
     margin-top: 3px;
   }
 }
-
-.scenes label:only-child { grid-column: 1/-1; }

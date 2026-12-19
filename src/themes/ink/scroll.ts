@@ -278,8 +278,34 @@ export function bindScroll(root: HTMLElement, load: (() => Promise<Landscape>) |
     hidden = value;
     sync();
   }
+  function readNow() {
+    // A direct link can land before the WebGL import, while the painting
+    // still occupies one screen. Reserve the full height before scrolling.
+    if (!world && load && canvas && !paused && !failed && window.WebGL2RenderingContext) {
+      root.setAttribute('data-reserve', '');
+    }
+    reading.focus({ preventScroll: true });
+    reading.scrollIntoView({ block: 'start', behavior: 'instant' });
+    // Record the reading position before a resize or the first scroll event.
+    if (world || root.hasAttribute('data-reserve')) progress();
+  }
 
   sync();
+  // Keep bookmarks from the previous default theme working after upgrade.
+  if (
+    (location.hash === '#ink-reading' || location.hash === '#scene-sheet') &&
+    !root.hasAttribute('data-reserve') &&
+    reading.getBoundingClientRect().top >= 0
+  ) {
+    readNow();
+  }
+  window.addEventListener(
+    'hashchange',
+    () => {
+      if (location.hash === '#scene-sheet') readNow();
+    },
+    { signal }
+  );
   view.addEventListener('click', () => hideTitle(!hidden), { signal });
   document.addEventListener(
     'keydown',
@@ -293,11 +319,7 @@ export function bindScroll(root: HTMLElement, load: (() => Promise<Landscape>) |
     (event) => {
       if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
-      reading.focus({ preventScroll: true });
-      reading.scrollIntoView({ block: 'start', behavior: 'instant' });
-      // A resize can arrive before the browser dispatches the scroll event.
-      // Record the reading position now so it wins over the last camera stop.
-      if (world || root.hasAttribute('data-reserve')) progress();
+      readNow();
     },
     { signal }
   );

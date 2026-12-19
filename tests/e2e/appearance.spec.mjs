@@ -313,6 +313,8 @@ test('mobile and keyboard controls reorder links and keep invalid edits out of o
   }
   await page.setViewportSize({ width: 390, height: 844 });
   await section(page, 'layout');
+  if (!(await state(page)).paperOnly) await expect(page.locator('#appearance-blocks')).toBeVisible();
+  await page.selectOption('#appearance-target', 'washi');
   await expect(page.locator('#appearance-blocks')).toBeHidden();
   await page.selectOption('#appearance-target', 'minimal');
   const blocks = page.locator('#appearance-blocks input:checked');
@@ -450,6 +452,9 @@ test('legacy homepage accent changes refresh inherited colors without losing an 
 
 test('the ink scroll can be customized, previewed and activated from the theme library', async ({ page }) => {
   await open(page);
+  const defaults = await state(page);
+  expect(defaults.active).toBe(defaults.paperOnly ? 'washi' : 'ink');
+  if (defaults.active === 'ink') await activate(page, 'lumen');
   const initial = await state(page);
   const item = card(page, 'ink');
   await expect(item).toContainText('烟岚渡');

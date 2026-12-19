@@ -39,6 +39,10 @@ test('new owner verifies, previews a custom avatar, completes setup and returns 
     await page.locator('#continue').click();
     await expect(page.locator('#brand')).toHaveValue('Momo');
     await page.fill('#brand', '松间书房');
+    await expect(page.locator('[name=theme_id][value=ink]')).toBeChecked();
+    await expect(page.locator('#preview-author')).toHaveText('Momo');
+    await page.check('[name=theme_id][value=lumen]');
+    await expect(page.locator('#preview')).toHaveAttribute('data-scene', 'lumen');
     await page.check('input[value="washi"]');
     await expect(page.locator('#preview')).toHaveAttribute('data-scene', 'washi');
     await expect(page.locator('#preview-brand')).toHaveText('松间书房');
@@ -58,6 +62,7 @@ test('new owner verifies, previews a custom avatar, completes setup and returns 
     await expect(page.locator('#tab-post')).toBeVisible();
     await page.goto(site.origin + '/setup');
     await expect(page).toHaveURL(site.origin + '/');
+    await expect(page.locator('html')).toHaveAttribute('data-lumen-theme', 'washi');
     await expect(page.locator('html')).toHaveAttribute('data-scene', 'washi');
     await expect(page.locator('#hero-stage')).toContainText('我的读书手记');
     await expect(page.locator('#hero-stage img')).toHaveAttribute('src', /^\/uploads\/.+\.webp$/);
@@ -78,6 +83,8 @@ test('environment-managed setup is responsive and email and avatar can be omitte
     await page.locator('#setup-login button[type=submit]').click();
     await page.fill('#owner', '青山');
     await page.click('#continue');
+    await expect(page.locator('#preview')).toHaveAttribute('data-scene', 'ink');
+    await expect(page.locator('[name=theme_id][value=ink]')).toBeChecked();
     await expect(page.locator('#new-password')).toHaveCount(0);
     await expect(page.locator('#address')).toHaveValue(site.origin);
     await expect(page.locator('#address')).not.toBeEditable();
@@ -94,6 +101,8 @@ test('environment-managed setup is responsive and email and avatar can be omitte
     await page.click('#preferences button[type=submit]');
     await expect(page.locator('#success')).toBeVisible();
     const home = await (await page.request.get(site.origin + '/')).text();
+    expect(home).toContain('data-lumen-theme="ink"');
+    expect(home).toContain('id="ink-world"');
     expect(home).toContain('青山');
     expect(home).not.toContain('mailto:');
     expect(home).not.toContain('/profile/loong');

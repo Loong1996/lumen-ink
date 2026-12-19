@@ -5,7 +5,7 @@ import { PAPER_ONLY } from '../edition';
 import type { Engine, ThemeOptions, ThemeItem, ThemeManifest } from './types';
 import type { SiteSettings } from '../database/settings';
 
-export const defaultTheme = PAPER_ONLY ? 'washi' : 'lumen';
+export const defaultTheme = PAPER_ONLY ? 'washi' : 'ink';
 export const isSafeTheme = () => /^(true|1)$/i.test(process.env.LUMEN_SAFE_THEME || '');
 
 export const defaultMenu = [

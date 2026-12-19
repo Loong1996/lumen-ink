@@ -66,6 +66,7 @@ test('new site stays private until the owner verifies credentials and completes 
       { avatar_url: '/profile/loong.jpg' },
       { site_url: 'https://example.org/posts' },
       { scene_style: 'unknown' },
+      { theme_id: 'unknown' },
       { new_password: 'abc' },
     ]) {
       const result = await call(site, { ...input, ...change }, token);
@@ -95,6 +96,7 @@ test('new site stays private until the owner verifies credentials and completes 
     assert.match(home, /我的手记/);
     assert.match(home, /山中有信/);
     assert.match(home, /mailto:writer@garden.test/);
+    assert.match(home, /data-lumen-theme="lumen"/);
     assert.match(home, /data-default-scene="washi"/);
     assert.match(home, /https:\/\/garden.test\/profile\/autumn.png/);
     assert.doesNotMatch(home, /Loong|龙小江|另一人|@gmail/);
@@ -103,6 +105,26 @@ test('new site stays private until the owner verifies credentials and completes 
   } finally {
     await site.close();
   }
+});
+
+test('omitting the initial theme opens an empty ink site with the landscape share card', async (t) => {
+  const site = await startSite();
+  t.after(() => site.close());
+  const token = session(await login(site, site.password));
+  const result = await call(
+    site,
+    { action: 'complete_setup', owner_name: '夏至', brand_title: '小卷' },
+    token
+  );
+  assert.equal(result.status, 200);
+  await site.restart();
+  const home = await (await get(site, '/')).text();
+  assert.match(home, /data-lumen-theme="ink"/);
+  assert.match(home, /id="ink-world"/);
+  assert.match(home, /第一篇文稿还在酝酿中/);
+  assert.ok(home.includes('property="og:image" content="' + site.origin + '/themes/ink/day.webp"'));
+  assert.equal((await get(site, '/themes/ink/day.webp')).status, 200);
+  assert.doesNotMatch(home, /id="lumen-webgl-back"|id="scene-loader"/);
 });
 
 test('installation respects env-managed password and origin', async () => {

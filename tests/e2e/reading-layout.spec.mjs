@@ -3,7 +3,7 @@ import { startSite } from '../fixture.mjs';
 
 let site;
 test.beforeAll(async () => {
-  site = await startSite({ profile: true });
+  site = await startSite({ profile: true, theme: 'lumen' });
 });
 test.afterAll(async () => site?.close());
 

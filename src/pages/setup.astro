@@ -3,6 +3,9 @@ import { DEFAULT_AVATAR, SESSION_COOKIE, isEnvManagedPassword, isValidAdminSessi
 import { sanitizeHttpUrl } from '../lib/validation';
 import '../styles/setup.css';
 import { PAPER_ONLY } from '../lib/edition';
+import { defaultTheme } from '../lib/themes/catalog';
+import { DEFAULT_SETTINGS } from '../lib/database/defaults';
+import Stamp from '../themes/ink/Stamp.astro';
 
 const verified = isValidAdminSession(Astro.cookies.get(SESSION_COOKIE)?.value);
 const managed = isEnvManagedPassword();
@@ -32,7 +35,7 @@ const dockerCommand = 'docker compose exec site cat data/INITIAL_ADMIN_PASSWORD.
         </ol>
       </header>
       <div class="book">
-        <aside id="preview" data-paper-only={PAPER_ONLY || undefined} aria-label="首页资料预览" data-scene={PAPER_ONLY ? 'washi' : 'sky'} style={PAPER_ONLY ? undefined : "--sheet-paper:url('/lettra/textures/sheet-paper.webp')"}>
+        <aside id="preview" data-paper-only={PAPER_ONLY || undefined} aria-label="首页资料预览" data-scene={defaultTheme} style={PAPER_ONLY ? undefined : "--sheet-paper:url('/lettra/textures/sheet-paper.webp')"}>
           <div class="preview-nav">
             <span class="signature">
               <img id="preview-avatar" src={DEFAULT_AVATAR} alt="" width="24" height="24" />
@@ -40,6 +43,12 @@ const dockerCommand = 'docker compose exec site cat data/INITIAL_ADMIN_PASSWORD.
             </span>
             <span class="preview-label">首页预览</span>
           </div>
+          {!PAPER_ONLY && (
+            <div class="ink-inscription">
+              {DEFAULT_SETTINGS.hero_quote.split(/[，。]/).filter(Boolean).map((line) => <span>{line}</span>)}
+              <div class="ink-author"><span id="preview-author">站长</span><Stamp /></div>
+            </div>
+          )}
           <div class="preview-copy">
             <div class="greeting"><span id="preview-hi">Hello,</span><em id="preview-name">world.</em></div>
             <p id="preview-intro">欢迎来到我的小站。</p>
@@ -123,10 +132,15 @@ const dockerCommand = 'docker compose exec site cat data/INITIAL_ADMIN_PASSWORD.
                     <small id="url-help">用于订阅和分享。{!configured && '域名未确定时可以先留空。'}</small>
                   </div>
                   <fieldset>
-                    <legend>默认首页</legend>
+                    <legend>首页主题</legend>
                     <div class="scenes">
-                      {!PAPER_ONLY && <label><input type="radio" name="scene_style" value="sky" checked />晴空 <small>3D 漫游</small></label>}
-                      <label><input type="radio" name="scene_style" value="washi" checked={PAPER_ONLY} />宣纸 <small>轻量阅读</small></label>
+                      {!PAPER_ONLY && (
+                        <>
+                          <label><input type="radio" name="theme_id" value="ink" checked={defaultTheme === 'ink'} />烟岚渡 <small>七幕水墨</small></label>
+                          <label><input type="radio" name="theme_id" value="lumen" />晴空 <small>五幕秋景</small></label>
+                        </>
+                      )}
+                      <label><input type="radio" name="theme_id" value="washi" checked={defaultTheme === 'washi'} />宣纸 <small>轻量阅读</small></label>
                     </div>
                   </fieldset>
                   {managed ? (

@@ -57,6 +57,24 @@ async function context(t) {
   return { site, token, login, call, studio, state, send, doAction, text, upload, getItem };
 }
 
+test('unconfigured sites use the edition default and an explicit choice survives restart', async (t) => {
+  const { state, site, doAction, text } = await context(t);
+  const initial = await state();
+  const expected = initial.paperOnly ? 'washi' : 'ink';
+  const alternative = initial.paperOnly ? 'ink' : 'lumen';
+  assert.equal(initial.defaultId, expected);
+  assert.equal(initial.active, expected);
+  assert.ok((await text('/')).includes(`data-lumen-theme="${expected}"`));
+  await doAction('activate', alternative);
+  await site.restart();
+  assert.equal((await state()).active, alternative);
+  assert.ok((await text('/')).includes(`data-lumen-theme="${alternative}"`));
+  const { state: restored } = await doAction('restore');
+  assert.equal(restored.active, expected);
+  assert.equal(restored.previous, alternative);
+  assert.ok((await text('/posts')).includes(`data-lumen-theme="${expected}"`));
+});
+
 test('theme management requires a current owner session and rejects concurrent edits', async (t) => {
   const { state, call, token, send, text } = await context(t);
   for (const path of [
@@ -236,15 +254,15 @@ test('server safe mode suppresses broken theme overrides without changing the li
 test('the legacy accent editor invalidates stale inherited settings without overriding custom colors', async (t) => {
   const { state, getItem, studio, send, doAction } = await context(t);
   const initial = await state();
-  const defaultId = initial.defaultId;
-  const defaults = (await getItem(defaultId)).options;
+  const classicId = initial.paperOnly ? 'washi' : 'lumen';
+  const defaults = (await getItem(classicId)).options;
   await studio({ action: 'save_settings', settings: { accent_color: '#123456' } });
-  assert.equal((await send('save', defaultId, defaults, initial.revision)).status, 409);
-  assert.equal((await getItem(defaultId)).options.accent, '#123456');
-  await doAction('save', defaultId, { ...defaults, accent: '#226633' });
+  assert.equal((await send('save', classicId, defaults, initial.revision)).status, 409);
+  assert.equal((await getItem(classicId)).options.accent, '#123456');
+  await doAction('save', classicId, { ...defaults, accent: '#226633' });
   await studio({ action: 'save_settings', settings: { accent_color: '#660099' } });
-  assert.equal((await getItem(defaultId)).options.accent, '#226633');
-  assert.equal((await getItem(defaultId)).defaults.accent, '#660099');
+  assert.equal((await getItem(classicId)).options.accent, '#226633');
+  assert.equal((await getItem(classicId)).defaults.accent, '#660099');
 });
 
 test('a signed-in preview shows the visitor view of notes, drafts and locked articles', async (t) => {

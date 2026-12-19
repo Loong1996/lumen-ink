@@ -44,8 +44,8 @@ test('paper install, public pages and Studio stay usable without scene resources
   await page.click('#setup-login button[type=submit]');
   await page.fill('#owner', '随笔测试');
   await page.click('#continue');
-  await expect(page.locator('[name=scene_style]')).toHaveCount(1);
-  await expect(page.locator('[name=scene_style][value=washi]')).toBeChecked();
+  await expect(page.locator('[name=theme_id]')).toHaveCount(1);
+  await expect(page.locator('[name=theme_id][value=washi]')).toBeChecked();
   await page.click('#preferences button[type=submit]');
   await expect(page.locator('#success')).toBeVisible();
   const post = await page.request.post(base + '/api/studio', {

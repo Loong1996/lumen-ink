@@ -1,4 +1,5 @@
 import { PAPER_ONLY } from '../edition';
+import { defaultTheme } from '../themes/catalog';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { db, UPLOADS_DIR } from './connection';
@@ -27,7 +28,11 @@ export async function completeSetup(body: Record<string, unknown>, token: string
   const title = text('brand_title');
   const email = text('email');
   const intro = text('intro');
-  const scene = PAPER_ONLY ? 'washi' : text('scene_style') || 'sky';
+  // Older installers chose the starting scene inside the Lumen theme.
+  // A missing choice follows the build default, including on seeded sites.
+  const legacyScene = text('scene_style');
+  const theme = PAPER_ONLY ? defaultTheme : text('theme_id') || (legacyScene ? 'lumen' : defaultTheme);
+  const scene = PAPER_ONLY ? 'washi' : legacyScene || 'sky';
   const avatar = text('avatar_url');
   const address = text('site_url');
   if (!owner || owner.length > 24) return invalid('昵称需要 1 到 24 个字符。');
@@ -37,6 +42,7 @@ export async function completeSetup(body: Record<string, unknown>, token: string
     return invalid('请填写有效的公开邮箱，或将它留空。');
   }
   if (scene !== 'sky' && scene !== 'washi') return invalid('请重新选择首页样式。');
+  if (theme !== 'ink' && theme !== 'lumen' && theme !== 'washi') return invalid('请重新选择首页主题。');
   if (
     avatar &&
     (!/^\/uploads\/\d+-[a-f0-9]{10}\.(png|jpg|webp|gif)$/.test(avatar) ||
@@ -92,6 +98,9 @@ export async function completeSetup(body: Record<string, unknown>, token: string
       return { error: '登录已失效，请重新验证。', status: 401 };
     }
     updateSettings({ ...settings, setup_pending: '0' });
+    if (theme !== defaultTheme) {
+      db.prepare('UPDATE theme_state SET active=?, revision=revision+1 WHERE singleton=1').run(theme);
+    }
     db.exec('DELETE FROM sessions');
     session = createAdminSession();
     db.exec('COMMIT');

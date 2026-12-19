@@ -123,10 +123,12 @@ function configure(form: HTMLFormElement) {
   let uploaded = '';
   let customTitle = false;
 
-  const scene = () => form.querySelector<HTMLInputElement>('input[name=scene_style]:checked')!.value;
+  const theme = () => form.querySelector<HTMLInputElement>('input[name=theme_id]:checked')!.value;
   function preview() {
-    byId('preview').dataset.scene = scene();
+    byId('preview').dataset.scene = theme();
     const name = owner.value.trim();
+    const author = byId('preview-author');
+    if (author) author.textContent = name || '站长';
     byId('preview-hi').textContent = name ? 'Hi, I’m' : 'Hello,';
     byId('preview-name').textContent = (name || 'world') + '.';
     byId('preview-brand').textContent = brand.value.trim() || name || '我的小站';
@@ -238,7 +240,7 @@ function configure(form: HTMLFormElement) {
         email: email.value,
         intro: intro.value,
         avatar_url: uploaded,
-        scene_style: scene(),
+        theme_id: theme(),
         site_url: address.value,
         new_password: newPassword?.value || '',
       });

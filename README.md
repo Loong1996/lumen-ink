@@ -4,12 +4,12 @@
 
 _以微光探新知，留余白载笔墨。_
 
-一套可以自己部署的个人网站。用 Markdown 写文章，记录近况，展示项目，在枫树下或宣纸上阅读。<br />
+一套可以自己部署的个人网站。用 Markdown 写文章，记录近况，展示项目。默认主题「烟岚渡」带你走进七幕水墨山水。<br />
 由 [Loong（龙小江）](https://github.com/Loong1996) 开发和自用。新站默认空库，图中展示的是作者预设。
 
 [快速建站](#docker-quickstart) · [试用作者预设](#site-presets) · [创作台](./docs/studio.md) · [主题中心](./docs/themes.md) · [部署与升级](./docs/deployment.md) · [备份恢复](./docs/backup.md) · [English](./README.en.md)
 
-<img src="./docs/screenshots/hero-light.webp" alt="作者站点的晴空首页，左侧为秋枫山坡，右侧为介绍、项目和搜索入口" width="100%" />
+<img src="./docs/screenshots/ink-home.webp" alt="默认主题烟岚渡，迎客松下有一叶渔舟，江对岸是石桥、山寺与远峰" width="100%" />
 
 </div>
 
@@ -36,7 +36,7 @@ docker compose up -d --build --wait
 
 1. 在项目目录运行 `docker compose exec site cat data/INITIAL_ADMIN_PASSWORD.txt`，将最后一行填入向导。若设置了 `ADMIN_PASSWORD`，直接使用该口令。
 2. 填写昵称。头像、介绍和邮箱可选，**邮箱会公开展示**。
-3. 填写站名，选择首页样式。域名可以稍后设置。使用临时口令时请设置新口令，完成后打开[创作台](http://127.0.0.1:4321/studio)写第一篇文章。
+3. 填写站名，选择首页主题。完整版默认使用「烟岚渡」，也可选择「晴空」或「宣纸」。域名可以稍后设置。使用临时口令时请设置新口令，完成后打开[创作台](http://127.0.0.1:4321/studio)写第一篇文章。
 
 新站默认关闭访客留言、点赞、友链申请、访客统计、公开问答和赞赏。可在「站点设置 → 功能开关」按需开启。升级已有站点时保留旧开关，请先看[升级提示](./CHANGELOG.md)。
 
@@ -63,7 +63,7 @@ PORT=4322 SEED_PROFILE=true SEED_DEMO=false LUMEN_IMAGE=lumen-ink:preview \
   docker compose -p lumen-preview --env-file .env.example up -d --build --wait
 ```
 
-访问 [作者预设](http://127.0.0.1:4322/) 或 [直接阅读](http://127.0.0.1:4322/#scene-sheet)。体验创作台时，用 `docker compose -p lumen-preview --env-file .env.example exec site cat data/INITIAL_ADMIN_PASSWORD.txt` 读取**预览站**的口令。结束时运行 `docker compose -p lumen-preview --env-file .env.example down`，预览数据卷会保留。
+访问 [作者预设](http://127.0.0.1:4322/) 或 [直接阅读](http://127.0.0.1:4322/#ink-reading)。体验创作台时，用 `docker compose -p lumen-preview --env-file .env.example exec site cat data/INITIAL_ADMIN_PASSWORD.txt` 读取**预览站**的口令。结束时运行 `docker compose -p lumen-preview --env-file .env.example down`，预览数据卷会保留。
 
 预设只在首次建库时生效。设置 `SEED_DEMO=true` 可加载功能演示数据，优先于 `SEED_PROFILE`。已有站点更改这两个值不会覆盖内容。
 
@@ -82,7 +82,7 @@ PORT=4322 SEED_PROFILE=true SEED_DEMO=false LUMEN_IMAGE=lumen-ink:preview \
 - **阅读**　支持目录、阅读进度、代码高亮、图片灯箱、金句卡片、站内搜索、相关推荐、RSS 和站点地图。AI 问答和文章提炼可选，未配置服务密钥时使用本地摘录。
 
 <details>
-<summary>展开五幕漫游、夜间模式和手机端预览</summary>
+<summary>展开「晴空」主题的五幕漫游、夜间模式和手机端预览</summary>
 
 | 星夜首页 | 第二幕 · 叶面寄语 |
 | --- | --- |
@@ -102,11 +102,11 @@ PORT=4322 SEED_PROFILE=true SEED_DEMO=false LUMEN_IMAGE=lumen-ink:preview \
 
 ## 换一套主题
 
-在「创作台 → 外观管理」预览并启用主题。切换期间保留原来的文章、评论和网址。每个主题有独立的颜色、菜单与排版设置。
+完整版默认使用「烟岚渡」，纯宣纸版默认使用「宣纸」。在「创作台 → 外观管理」预览和切换主题，文章、评论和网址保持不变。每个主题有独立的颜色、菜单与排版设置。
 
 | 晴空 · 五幕漫游 | 宣纸 · 轻量阅读 |
 | --- | --- |
-| ![晴空首页](./public/themes/lumen.webp) | ![宣纸首页](./public/themes/washi.webp) |
+| ![晴空首页](./docs/screenshots/hero-light.webp) | ![宣纸首页](./public/themes/washi.webp) |
 | **山间集 · 双栏杂志** | **简素 · 时间目录** |
 | ![山间集首页](./public/themes/folio.webp) | ![简素首页](./public/themes/minimal.webp) |
 
@@ -151,6 +151,6 @@ npm run dev
 
 ## 许可与致谢
 
-项目代码采用 [AGPL-3.0-only](./LICENSE)。三维场景参考 [JOYCO Studio 的 Lettra](https://lettra.dev/)。第三方素材、解码器与作者资料的使用说明见[素材清单](./docs/assets.md)。
+项目代码采用 [AGPL-3.0-only](./LICENSE)。晴空主题的三维场景参考 [JOYCO Studio 的 Lettra](https://lettra.dev/)。第三方素材、解码器与作者资料的使用说明见[素材清单](./docs/assets.md)。
 
 Copyright © 2026 [Loong](https://github.com/Loong1996)

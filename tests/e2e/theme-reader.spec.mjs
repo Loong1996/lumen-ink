@@ -238,6 +238,24 @@ const poster = async (page, mode = 'day') => {
   await expect.poll(() => fallback.evaluate((i) => i.naturalWidth)).toBeGreaterThan(300);
 };
 
+test('current and legacy reading links start below the ink landscape without fetching WebGL', async ({
+  page,
+  reader,
+}) => {
+  await reader.configure('activate', 'ink');
+  for (const [anchor, width, height] of [
+    ['ink-reading', 390, 844],
+    ['scene-sheet', 1280, 800],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await page.goto(reader.url + '/#' + anchor, { waitUntil: 'networkidle' });
+    await expect(page.locator('#ink-reading')).toBeInViewport();
+    await page.reload({ waitUntil: 'networkidle' });
+    await expect(page.locator('#ink-reading')).toBeInViewport();
+    expect(inkResources(reader.resources)).toEqual([]);
+  }
+});
+
 test('ink keeps the arch, bell pavilion and pagoda when the still cover goes live and on the return trip', async ({
   page,
   reader,

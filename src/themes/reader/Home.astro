@@ -17,7 +17,7 @@ const folio = theme.engine === 'folio';
 const kinds: Record<string, string> = { book: '书', screen: '影', music: '乐', gear: '物' };
 const available: Record<ThemeBlock, boolean> = {
   intro: true,
-  posts: !!posts.length,
+  posts: !!posts.length || theme.engine === 'ink',
   notes: !!notes.length,
   projects: !!projects.length,
   curations: !!curations.length,
@@ -39,6 +39,8 @@ order.splice(home.includes('posts') ? home.indexOf('posts') + 1 : 1, 0, 'middle'
         if (!available[key]) return null;
         if (key === 'intro')
           return theme.engine === 'ink' ? <InkScroll {site} {theme} /> : <Intro {site} {theme} />;
+        if (key === 'posts' && !posts.length)
+          return <p class="reader-empty" data-theme-block="posts">第一篇文稿还在酝酿中。</p>;
         if (key === 'posts')
           return (
             <section class="reader-section" data-theme-block="posts">

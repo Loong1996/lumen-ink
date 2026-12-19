@@ -3,11 +3,11 @@
 # Lumen Ink · 微明笔墨
 
 A self-hosted personal site for essays, short notes, projects and reading lists.<br />
-Take a five-scene 3D tour or start reading on a quiet paper background.
+Explore a seven-scene Chinese ink landscape or jump straight to the writing.
 
 [简体中文](./README.md) · [Quick start](#start) · [Try the demo](#demo) · [Studio](#studio) · [Deployment](#deployment) · [Changelog](./CHANGELOG.md)
 
-<img src="./docs/screenshots/hero-light.webp" alt="Loong's sample homepage with a maple tree, a short introduction, search and project links" width="100%" />
+<img src="./docs/screenshots/ink-home.webp" alt="The default Yanlan landscape with a fishing boat, a stone bridge and a mountain temple" width="100%" />
 
 </div>
 
@@ -30,7 +30,7 @@ Open [your local site](http://127.0.0.1:4321/). A fresh database redirects to `/
 
 1. Run `docker compose exec site cat data/INITIAL_ADMIN_PASSWORD.txt` and copy the last line into the form. If you set `ADMIN_PASSWORD`, use it instead.
 2. Enter your display name. The avatar, bio and email are optional. The site displays the email publicly.
-3. Choose a site name and homepage style. You can add a domain later. If you used a temporary password, set a new one before opening [Studio](http://127.0.0.1:4321/studio).
+3. Choose a site name and a theme. The full build starts with **烟岚渡** (Yanlan), and the paper-only build starts with **宣纸**. You can add a domain later. If you used a temporary password, set a new one before opening [Studio](http://127.0.0.1:4321/studio).
 
 For a paper-only distribution, set `LUMEN_PAPER_ONLY=true` in `.env` before building. This keeps publishing and community features while omitting the 3D renderer and demonstration assets. Changing this build option requires a rebuild.
 
@@ -45,7 +45,7 @@ PORT=4322 SEED_PROFILE=true SEED_DEMO=false LUMEN_IMAGE=lumen-ink:preview \
   docker compose -p lumen-preview --env-file .env.example up -d --build --wait
 ```
 
-Open the [tour](http://127.0.0.1:4322/) or [jump to the essays](http://127.0.0.1:4322/#scene-sheet). To sign in, use `docker compose -p lumen-preview --env-file .env.example exec site cat data/INITIAL_ADMIN_PASSWORD.txt`. Stop the preview with `docker compose -p lumen-preview --env-file .env.example down`. Its volumes persist.
+Open the [tour](http://127.0.0.1:4322/) or [jump to the essays](http://127.0.0.1:4322/#ink-reading). To sign in, use `docker compose -p lumen-preview --env-file .env.example exec site cat data/INITIAL_ADMIN_PASSWORD.txt`. Stop the preview with `docker compose -p lumen-preview --env-file .env.example down`. Its volumes persist.
 
 Seed flags apply only when a database is created. `SEED_DEMO=true` loads sample content for testing and takes precedence over `SEED_PROFILE`.
 
@@ -66,9 +66,9 @@ Seed flags apply only when a database is created. `SEED_DEMO=true` loads sample 
 
 ## Theme development
 
-Open **外观管理** in Studio to preview, activate and customize a theme. The full build includes the autumn tour, **烟岚渡** (a 3D Chinese ink landscape), a dedicated paper theme, a magazine layout and a minimalist journal. Each theme keeps its own settings.
+Open **外观管理** in Studio to preview, activate and customize a theme. The full build defaults to **烟岚渡** (a 3D Chinese ink landscape). It also includes the autumn tour, a dedicated paper theme, a magazine layout and a minimalist journal. Upgrading preserves an explicit theme selection. Sites without one use the build default.
 
-![A calligraphic inscription, a lone skiff and the mountain temple](./public/themes/ink.webp)
+![Lanterns rising above the mountains at night](./docs/screenshots/ink-lantern.webp)
 
 Explore the seven scenes of [烟岚渡](./docs/themes.md#ink) at your own pace or choose **自动游览** for an 84-second tour. Steer a boat, feed the koi, call down rain, ring the temple bell and follow the waterfall up to the summit. Launch a lantern above the clouds, then look back at the same ridge through the study window. Draw in ink, add a seal and save the paper as a PNG. Select **直接阅读** to skip to the posts. The paper build shows a still landscape. The full build also starts with a still image when WebGL 2 is unavailable or reduced motion is requested.
 

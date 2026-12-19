@@ -26,6 +26,7 @@ before(async () => {
       action: 'complete_setup',
       owner_name: 'River',
       brand_title: 'River Notes',
+      theme_id: 'lumen',
     },
     session
   );
@@ -249,7 +250,8 @@ test('personal portfolio uses public contact details, real projects and editable
     const home = await getPage('/');
     const about = await getPage('/about');
     const projects = await getPage('/projects');
-    assert.ok(home.includes(personal.origin + '/share.png'));
+    assert.match(home, /data-lumen-theme="ink"/);
+    assert.ok(home.includes(personal.origin + '/themes/ink/day.webp'));
     assert.equal((await fetch(personal.origin + '/setup', { redirect: 'manual' })).status, 302);
     for (const html of [home, about]) {
       assert.match(html, /龙小江/);
@@ -308,7 +310,7 @@ test('personal portfolio uses public contact details, real projects and editable
     await personal.restart();
     const changed = await getPage('/');
     assert.match(changed, /data-brand="StudioTest"/);
-    assert.match(changed, /OwnerTest\./);
+    assert.match(changed, /OwnerTest/);
     assert.match(changed, /测试昵称/);
     assert.doesNotMatch(changed, /mailto:galletzeynep481@gmail.com/);
     assert.equal((await getPage('/projects')).split('id="project-').length, 7);

@@ -3,7 +3,7 @@ import { startSite } from '../fixture.mjs';
 
 let site;
 test.beforeAll(async () => {
-  site = await startSite({ demo: true });
+  site = await startSite({ demo: true, theme: 'lumen' });
   const api = site.origin + '/api/studio';
   const post = (payload, cookie = '') =>
     fetch(api, {

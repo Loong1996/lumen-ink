@@ -1,5 +1,6 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
+import { DatabaseSync } from 'node:sqlite';
 import { once } from 'node:events';
 import { mkdtemp, rename, rm } from 'node:fs/promises';
 import net from 'node:net';
@@ -12,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 export async function startSite({
   demo = false,
   profile = false,
+  theme,
   managed = true,
   ignoreEnvUrl = false,
   ai = {},
@@ -93,6 +95,15 @@ export async function startSite({
       await rename(path.join(cwd, 'restored'), path.join(cwd, 'data'));
     }
     await start();
+    if (theme) {
+      // Seed an existing owner's explicit selection for theme-specific tests.
+      const db = new DatabaseSync(path.join(cwd, 'data', 'lumen.db'));
+      try {
+        db.prepare('UPDATE theme_state SET active=? WHERE singleton=1').run(theme);
+      } finally {
+        db.close();
+      }
+    }
   } catch (error) {
     await close();
     throw error;

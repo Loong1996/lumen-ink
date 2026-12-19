@@ -38,6 +38,7 @@ npm run test:e2e
 - `npm run check:docs` 校验中英文首页、更新记录和文档中的本地链接、图片和锚点。
 - `npm run check` 执行 Astro 类型检查。`npm test` 会先构建完整版，再运行 Node 集成测试。若设置过纯宣纸构建，请显式运行 `LUMEN_PAPER_ONLY=false npm test`。
 - `npm run test:e2e` 使用刚生成的 `dist/`。安装了 Chrome 时，可以运行 `PLAYWRIGHT_CHANNEL=chrome npm run test:e2e`。只测后台可运行 `npm run test:e2e -- tests/e2e/editor.spec.mjs tests/e2e/studio.spec.mjs`。
+- Linux 无显卡环境可用 Mesa 运行完整的 WebGL 浏览器测试。先安装 Chromium 与依赖，再安装 `libegl-mesa0 libgl1-mesa-dri libgles2 xauth xvfb`（Debian / Ubuntu），运行 `LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a npm run test:e2e`。此设置仅影响测试浏览器。
 - [测试夹具](../tests/fixture.mjs)为每个测试站点创建临时工作目录、随机端口和独立数据库，关闭后清理。测试使用虚构凭据，模型调用仅在本机模拟。
 - 要手动查看生产构建，可运行 `npm run build` 和 `HOST=127.0.0.1 PORT=4321 npm run preview`。预览服务不运行自动快照。
 

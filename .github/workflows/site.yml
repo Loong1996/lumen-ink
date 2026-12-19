@@ -33,7 +33,12 @@ jobs:
       - run: npm test
       - run: npm run test:theme-source
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      - name: Run browser tests with Mesa software rendering
+        env:
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          sudo apt-get install -y --no-install-recommends libegl-mesa0 libgl1-mesa-dri libgles2 xauth xvfb
+          xvfb-run -a npm run test:e2e -- --reporter=list
       - name: Build and test the standalone paper edition
         env:
           LUMEN_PAPER_ONLY: "true"

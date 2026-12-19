@@ -1,0 +1,122 @@
+---
+import type { ArchiveModel, ResolvedTheme } from '@lumen/theme';
+interface Props {
+  model: ArchiveModel;
+  theme: ResolvedTheme;
+}
+const { model, theme } = Astro.props;
+const years = [...new Set(model.posts.map((p) => p.created_at.slice(0, 4)))].sort().reverse();
+---
+
+<section class="year-index" data-theme-part="archive">
+  <header>
+    <h1>文稿年表</h1>
+    <nav aria-label="文章分类">
+      {['', ...model.categories.filter(Boolean)].map((tag) => (
+        <a
+          href={tag ? '/posts?category=' + encodeURIComponent(tag) : '/posts'}
+          aria-current={model.selectedCat === tag ? 'page' : undefined}
+        >
+          {tag || '全部'}
+        </a>
+      ))}
+    </nav>
+  </header>
+  {years.map((year) => (
+    <section class="year">
+      <h2>{year}</h2>
+      <div>
+        {model.posts
+          .filter((post) => post.created_at.startsWith(year))
+          .map((post) => (
+            <a class="article-link" href={'/posts/' + encodeURIComponent(post.slug)}>
+              <time datetime={post.created_at.slice(0, 10)}>{post.created_at.slice(5, 10)}</time>
+              <div>
+                <h3>{post.title}</h3>
+                {post.locked ? (
+                  <small>需输入阅读暗语</small>
+                ) : (
+                  theme.options.showSummary && post.summary && <p>{post.summary}</p>
+                )}
+                {post.ai_generated === 1 && <small>含 AI 生成内容</small>}
+              </div>
+            </a>
+          ))}
+      </div>
+    </section>
+  ))}
+  {!years.length && <p>这里还没有公开的文稿。</p>}
+</section>
+<style>
+  .year-index {
+    padding-block: 3rem;
+    overflow-wrap: anywhere;
+  }
+  header,
+  nav {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 1rem;
+  }
+  header {
+    border-bottom: 2px solid var(--lumen-accent);
+    padding-bottom: 1.3rem;
+  }
+  h1 {
+    font: 600 clamp(28px, 4vw, 40px)/1.4 var(--theme-font);
+  }
+  nav {
+    font-size: 15px;
+    justify-content: flex-start;
+  }
+  nav a {
+    padding-block: 0.4rem;
+  }
+  [aria-current],
+  .article-link:hover h3 {
+    color: var(--lumen-accent);
+  }
+  .year {
+    display: grid;
+    grid-template-columns: minmax(60px, 20%) minmax(0, 1fr);
+    gap: 1.5rem;
+    padding-top: 2rem;
+  }
+  .year h2 {
+    font:
+      italic 38px/1.4 Georgia,
+      serif;
+    color: var(--lumen-accent);
+  }
+  .article-link {
+    display: grid;
+    grid-template-columns: 4rem minmax(0, 1fr);
+    gap: 1rem;
+    align-items: baseline;
+    border-bottom: 1px solid var(--surface-border);
+    padding: 1rem 0 1.5rem;
+  }
+  time,
+  small {
+    font: 14px/1.8 var(--font-mono);
+    color: var(--n-7);
+  }
+  h3 {
+    font: 600 20px/1.5 var(--theme-font);
+  }
+  p {
+    margin-top: 0.5rem;
+    font: 16px/1.75 var(--theme-font);
+    color: var(--n-8);
+  }
+  @media (max-width: 640px) {
+    .year {
+      display: block;
+    }
+    .year h2 {
+      font-size: 28px;
+    }
+  }
+</style>

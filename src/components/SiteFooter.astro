@@ -1,5 +1,7 @@
 ---
 import { PAPER_ONLY } from '../lib/edition';
+import SiteNotices from './SiteNotices.astro';
+const paper=PAPER_ONLY || Astro.locals.theme?.engine==='washi';
 import { isPublicLink } from '../lib/validation';
 import type { SiteSettings, getSiteStats } from '../lib/database';
 
@@ -31,7 +33,7 @@ const { settings, stats, activeNav } = Astro.props;
       </p>
     </div>
     <div class:list={['grid grid-cols-2 gap-10 py-12 lg:py-8 lg:items-start lg:gap-12',
-      PAPER_ONLY ? 'sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_auto]' : 'sm:grid-cols-4 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]']}>
+      paper ? 'sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_auto]' : 'sm:grid-cols-4 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]']}>
       <div>
         <div class="mb-4 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-white/56">
           <img src={PAPER_ONLY ? '/paper-leaf.svg' : '/lettra/ui/bullet.svg'} alt="" width="12" height="12" class="size-3 rotate-[8deg] opacity-70" />
@@ -58,7 +60,7 @@ const { settings, stats, activeNav } = Astro.props;
         </ul>
       </div>
 
-      {!PAPER_ONLY && (
+      {!paper && (
       <div>
         <div class="mb-4 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-white/56">
           <img src={PAPER_ONLY ? '/paper-leaf.svg' : '/lettra/ui/bullet.svg'} alt="" width="12" height="12" class="size-3 scale-105 rotate-[30deg] opacity-80" />
@@ -103,7 +105,7 @@ const { settings, stats, activeNav } = Astro.props;
           <li><a href="/rss.xml" class="transition-colors hover:text-white">RSS 订阅 ↗</a></li>
         </ul>
       </div>
-      <div class:list={['col-span-2 flex justify-center pt-2 lg:col-span-1 lg:justify-end lg:pt-0', PAPER_ONLY ? 'sm:col-span-3' : 'sm:col-span-4']}>
+      <div class:list={['col-span-2 flex justify-center pt-2 lg:col-span-1 lg:justify-end lg:pt-0', paper ? 'sm:col-span-3' : 'sm:col-span-4']}>
         {PAPER_ONLY ? <img src="/paper-leaf.svg" alt="" width="44" height="44" /> : <span
           aria-hidden="true"
           title={settings.brand_title}
@@ -113,42 +115,6 @@ const { settings, stats, activeNav } = Astro.props;
       </div>
     </div>
 
-    <!-- Bottom Meta Strip: Copyright + Live Visitor Counter + ICP/Public Security Filing -->
-    <div class="flex flex-col items-center justify-between gap-3 border-t border-white/10 pt-6 font-mono text-[11px] text-white/46 sm:flex-row">
-      <div class="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 sm:justify-start">
-        <span>© {new Date().getFullYear()} {settings.owner_name}</span>
-        {settings.enable_visitor_stats !== '0' && (
-          <>
-            <span>·</span>
-            <span>总阅览 <strong id="ft-pv" class="font-normal text-white/78">{stats.totalViews}</strong></span>
-            <span>·</span>
-            <span>访客 <strong id="ft-uv" class="font-normal text-white/78">{stats.uniqueVisitors}</strong></span>
-            <span>·</span>
-            <span>今日 <strong id="ft-today" class="font-normal text-white/78">{stats.todayVisitors}</strong></span>
-            <span>·</span>
-            <span class="inline-flex items-center gap-1.5">
-              <span class="size-1.5 rounded-full bg-[#6cd995]"></span>
-              <span>在线 <strong id="ft-online" class="font-normal text-white/78">{stats.onlineNow}</strong></span>
-            </span>
-          </>
-        )}
-      </div>
-
-      <span class="text-label-12 text-white/65">{settings.brand_title} · {settings.hero_quote}</span>
-    </div>
-    {(settings.icp_beian || settings.gongan_beian) && (
-      <div id="filing-links" class="mt-4 flex flex-col items-center text-center text-copy-14 text-white/85">
-        {settings.icp_beian && (
-          <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="py-2 hover:underline">{settings.icp_beian}</a>
-        )}
-        {settings.gongan_beian && (
-          <a href={settings.gongan_link || `https://beian.mps.gov.cn/#/query/webSearch?code=${settings.gongan_beian.replace(/\D/g, '')}`}
-            target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 py-2 hover:underline">
-            {settings.gongan_icon && <img src={settings.gongan_icon} alt="" width="20" height="20" />}
-            <span>{settings.gongan_beian}</span>
-          </a>
-        )}
-      </div>
-    )}
+    <SiteNotices classic {settings} {stats} />
   </div>
 </footer>

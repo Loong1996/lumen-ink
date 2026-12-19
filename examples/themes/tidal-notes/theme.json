@@ -1,0 +1,26 @@
+{
+  "themeApi": 1,
+  "id": "tidal-notes",
+  "name": "潮汐手记",
+  "version": "1.0.0",
+  "author": "Lumen Ink",
+  "description": "海蓝色的双栏随笔集。帆船与灯塔作刊头，文章按网格排列，适合游记、摄影札记和日常写作。",
+  "engine": "folio",
+  "preview": "preview.webp",
+  "defaults": {
+    "accent": "#075b73",
+    "darkAccent": "#8fd3df",
+    "background": "#f5f8f5",
+    "darkBackground": "#0e2531",
+    "font": "serif",
+    "width": 1120,
+    "radius": 8,
+    "archive": "grid",
+    "home": ["intro", "posts", "notes", "projects", "letter"],
+    "heroTitle": "潮汐手记",
+    "cover": "assets/coast.webp",
+    "postLimit": 4,
+    "showSummary": true,
+    "showToc": true
+  }
+}

@@ -1,0 +1,56 @@
+---
+import type { ArchiveModel, ResolvedTheme } from '../../lib/themes/types';
+import Post from './Post.astro';
+
+interface Props {
+  model: ArchiveModel;
+  theme: ResolvedTheme;
+}
+const { model, theme } = Astro.props;
+const { selectedCat, categories, posts } = model;
+const { archive, showSummary } = theme.options;
+---
+
+<div class="reader-archive reader-frame" data-theme-part="archive" data-archive={archive}>
+  <div class="reader-index">
+    <header class="reader-filter">
+      <h1>文稿</h1>
+      <nav aria-label="按分类查看文稿">
+        <a href="/posts" aria-current={!selectedCat ? 'page' : undefined}>
+          全部
+        </a>
+        {categories.filter(Boolean).map((category) => (
+          <a
+            class="reader-category"
+            href={'/posts?category=' + encodeURIComponent(category)}
+            aria-current={category === selectedCat ? 'page' : undefined}
+          >
+            {category}
+          </a>
+        ))}
+      </nav>
+    </header>
+    <section class="reader-results" aria-label="文稿列表">
+      <p class="reader-result-count">
+        {selectedCat && <strong>{selectedCat}</strong>}共 {posts.length} 篇
+      </p>
+      {posts.length ? (
+        <div class="reader-posts">
+          {posts.map((post) => (
+            <Post post={post} summary={showSummary} archive />
+          ))}
+        </div>
+      ) : (
+        <p class="reader-empty">
+          {selectedCat ? (
+            <>
+              此分类下暂无文稿。<a href="/posts">查看全部文稿</a>
+            </>
+          ) : (
+            '这里还没有公开的文稿。'
+          )}
+        </p>
+      )}
+    </section>
+  </div>
+</div>

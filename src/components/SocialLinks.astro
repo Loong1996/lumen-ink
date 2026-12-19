@@ -1,9 +1,9 @@
 ---
 import { isPublicLink } from '../lib/validation';
-import type { SiteSettings } from '../lib/database';
+import type { ThemeSite } from '../lib/themes/types';
 
 interface Props {
-  settings: SiteSettings;
+  settings: ThemeSite;
 }
 
 const { settings } = Astro.props;

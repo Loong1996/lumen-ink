@@ -1,0 +1,37 @@
+---
+import type { HomeModel, ResolvedTheme } from '../../lib/themes/types';
+import { primaryLink } from '../../lib/themes/links';
+import Identity from '../lumen/Identity.astro';
+import ReadingSheet from '../../components/ReadingSheet.astro';
+import '../../styles/reading-home.css';
+interface Props {
+  model: HomeModel;
+  theme: ResolvedTheme;
+}
+const { model, theme } = Astro.props;
+---
+
+<div class="home-opening">
+  <div id="lumen-cinema-track" class="relative w-full">
+    <div id="scene-hero" class="absolute top-0"></div>
+    <div id="lumen-sticky-stage">
+      <Identity {model} {theme} homeLink={primaryLink(model)} />
+    </div>
+  </div>
+  <ReadingSheet {model} />
+</div>
+<section id="scene-finale" aria-label="继续探索" class="relative z-10 flex items-center justify-center py-14">
+  <div class="finale-links flex items-center gap-2">
+    {model.lettersEnabled && (
+      <a href="/about#guestbook" class="lumen-frosted-pill rounded-full px-4 py-2 text-sm">
+        给我留言 ↗
+      </a>
+    )}
+    <a href="#scene-hero" class="lumen-frosted-pill rounded-full px-4 py-2 text-sm">
+      回到页首 ↑
+    </a>
+  </div>
+</section>
+<script>
+  import '../../lib/scene/chapters';
+</script>

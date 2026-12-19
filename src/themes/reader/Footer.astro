@@ -1,0 +1,36 @@
+---
+import type { ResolvedTheme, ThemeSite } from '../../lib/themes/types';
+import Icon from './Icon.astro';
+interface Props {
+  site: ThemeSite;
+  theme: ResolvedTheme;
+  activeNav: string;
+}
+const { site, theme } = Astro.props;
+---
+
+<footer class="reader-footer reader-frame" data-theme-part="footer">
+  <div class="reader-colophon">
+    <a class="reader-credit" href="#reader-header" title="回到页首">
+      {theme.engine === 'folio' && <Icon name="peaks" />}
+      <span>
+        © {new Date().getFullYear()} {site.owner_name}
+      </span>
+    </a>
+    <nav aria-label="页脚">
+      <a href="/about">关于</a>
+      <a href="/rss.xml" data-astro-reload>
+        RSS 订阅
+      </a>
+      <a href="/privacy" data-astro-reload>
+        隐私说明
+      </a>
+      <a href="/privacy#feedback" data-astro-reload>
+        举报与反馈
+      </a>
+      <a href="/studio" data-astro-reload>
+        创作台
+      </a>
+    </nav>
+  </div>
+</footer>

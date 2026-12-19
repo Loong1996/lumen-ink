@@ -31,6 +31,7 @@ jobs:
       - run: npm run check:docs
       - run: npm run check
       - run: npm test
+      - run: npm run test:theme-source
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
       - name: Build and test the standalone paper edition
@@ -39,6 +40,7 @@ jobs:
         run: |
           npm run build
           npm run test:paper
+          node --test tests/themes.test.mjs
       - run: docker compose config --quiet
       - name: Build and smoke test production image
         env:

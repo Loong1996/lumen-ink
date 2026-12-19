@@ -1,4 +1,5 @@
-import { needsSetup } from './lib/database';
+import { resolveRequestTheme } from './lib/themes/store';
+import { needsSetup, getSettings } from './lib/database';
 import { defineMiddleware } from 'astro:middleware';
 
 import { pageCsp, nonceBuiltModules } from './lib/public-extensions';
@@ -42,7 +43,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
     // 2. Fast Content-Length body size gate before parsing
     const contentLength = Number(request.headers.get('content-length') || '0');
     const maxBytes =
-      url.pathname === '/api/upload'
+      url.pathname === '/api/upload' || url.pathname === '/api/themes'
         ? UPLOAD_MAX_BYTES
         : url.pathname === '/api/studio'
           ? STUDIO_MAX_BYTES
@@ -76,6 +77,17 @@ export const onRequest = defineMiddleware(async (context, next) => {
     return new Response(null, { status: 302, headers: { ...privateHeaders, Location: '/' } });
   }
 
+  if (
+    !pending &&
+    !isApi &&
+    !installing &&
+    path !== '/studio' &&
+    !path.startsWith('/uploads/') &&
+    !path.startsWith('/theme-assets/') &&
+    !['/rss.xml', '/sitemap.xml', '/robots.txt', '/ads.txt'].includes(path)
+  ) {
+    context.locals.theme = resolveRequestTheme(url, context.cookies, getSettings());
+  }
   const response = await next();
   const headers = new Headers(response.headers);
   if (pending || installing) {
@@ -91,7 +103,11 @@ export const onRequest = defineMiddleware(async (context, next) => {
   if (!headers.has('X-Frame-Options')) {
     headers.set('X-Frame-Options', 'DENY');
   }
-  if (!headers.has('Referrer-Policy')) {
+  if (context.locals.theme?.preview || url.searchParams.has('themePreview')) {
+    headers.set('Referrer-Policy', 'no-referrer');
+    headers.set('X-Robots-Tag', 'noindex, nofollow');
+    headers.set('Cache-Control', 'private, no-store');
+  } else if (!headers.has('Referrer-Policy')) {
     headers.set('Referrer-Policy', 'strict-origin-when-cross-origin');
   }
   if (!headers.has('Permissions-Policy')) {

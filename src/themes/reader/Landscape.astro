@@ -1,0 +1,140 @@
+---
+/* The colours come from the active theme, including uploaded folio themes.
+   Each tuple anchors an individual pine to the near ridge. */
+const trees = [
+  [553, 449, 0.46],
+  [585, 433, -0.28],
+  [610, 416, 0.54],
+  [651, 399, -0.37],
+  [703, 379, -0.87],
+  [730, 368, 0.52],
+  [752, 357, -0.54],
+  [807, 312, 1.22],
+  [827, 303, -0.83],
+  [862, 287, -1.62],
+];
+---
+
+<svg
+  class="reader-landscape"
+  viewBox="0 0 880 460"
+  width="880"
+  height="460"
+  aria-hidden="true"
+  focusable="false"
+>
+  <defs>
+    <linearGradient id="ridge-mist" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="currentColor" stop-opacity=".36" />
+      <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+    </linearGradient>
+    <linearGradient id="ridge-water" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="currentColor" stop-opacity=".035" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".24" />
+    </linearGradient>
+    <linearGradient id="ridge-rock" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="currentColor" stop-opacity=".72" />
+      <stop offset="1" stop-color="currentColor" stop-opacity=".24" />
+    </linearGradient>
+    <path id="ridge-bird" d="M-16 -6Q-7 -7 0 -1Q4 -7 15 -9Q7 -6 1 2L-2 1Q-9 -5 -16 -6" />
+    <g id="ridge-pine">
+      <path d="M0 0Q5 -10 0 -25Q-4 -45 3 -63L7 -70L7 -66Q-3 -52 3 -31Q11 -13 5 0Z" />
+      <path
+        d="M2 -17L-9 -28L-16 -30L-23 -38M1 -34L12 -47L21 -49L27 -56M1 -44L-10 -54L-14 -62M4 -11L19 -25L21 -35M1 -57L10 -69"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+      />
+      <path
+        d="M-33 -39L-28 -43L-25 -42Q-23 -46 -17 -44L-12 -42L-7 -42L-6 -38L-1 -38L-3 -35L-10 -35L-12 -33L-20 -35L-26 -34L-34 -37Z
+        M9 -53L11 -56L15 -56L18 -59L24 -58L26 -61L32 -60L33 -58L37 -58L40 -54L36 -53L24 -52L22 -50L14 -50Z
+        M-27 -60L-21 -63L-19 -66L-14 -66L-12 -68L-6 -65L-3 -65L0 -61L-5 -59L-12 -60L-17 -57L-23 -58Z
+        M8 -33L13 -37L18 -38L19 -41L24 -40L30 -37L34 -37L38 -32L32 -30L24 -31L19 -29L12 -31Z
+        M-6 -71L-2 -76L2 -76L5 -79L13 -78L18 -75L21 -75L25 -71L16 -68L9 -69L5 -67L-4 -68Z"
+      />
+    </g>
+  </defs>
+
+  <!-- The sun and distant, mist-covered peaks. -->
+  <circle cx="513" cy="116" r="50" class="reader-disc" />
+  <path
+    fill="url(#ridge-mist)"
+    d="M105 311L154 286L183 230L199 207L221 216L241 189L258 180L277 195L294 184L315 166L331 176L351 173L391 129L409 144L423 163L447 160L464 180L477 176L493 177L525 144L539 150L555 135L572 140L589 121L606 132L641 121L666 97L693 100L733 66L756 74L770 66L792 90L825 92L880 61V329H105Z"
+  />
+  <path
+    fill="url(#ridge-mist)"
+    d="M25 335L98 289L140 284L161 251L185 240L214 258L229 237L262 223L292 230L321 222L334 234L350 211L378 198L416 168L431 175L452 203L488 216L510 215L524 204L543 208L585 191L615 159L636 169L685 111L695 105L723 118L740 136L755 135L785 153L818 130L849 157L880 159V339H25Z"
+  />
+  <g fill="currentColor">
+    <use href="#ridge-bird" transform="translate(341 95) scale(.86)" />
+    <use href="#ridge-bird" transform="translate(375 77) scale(.57)" />
+    <use href="#ridge-bird" transform="translate(392 103) scale(.42)" />
+    <use href="#ridge-bird" transform="translate(430 91) scale(.35)" />
+  </g>
+
+  <path
+    fill="url(#ridge-rock)"
+    opacity=".72"
+    d="M239 325L270 314L301 286L328 282L358 266L382 263L391 255L421 242L436 245L456 238L497 245L522 239L548 208L566 205L589 184L604 189L620 182L633 190L647 181L663 168L697 158L729 136L773 93L787 100L812 73L826 72L849 47L867 57L880 54V330Z"
+  />
+  <path
+    fill="url(#ridge-rock)"
+    opacity=".6"
+    d="M39 320L105 267L179 263L207 240L220 244L252 203L275 222L288 222L301 236L308 230L334 267L354 275L372 274L399 291L418 295L427 310L454 321Z"
+  />
+  <path
+    fill="currentColor"
+    opacity=".18"
+    d="M210 328L274 302L319 269L346 251L376 266L401 285L434 296L461 305L514 318L531 329Z"
+  />
+  <path
+    fill="url(#ridge-rock)"
+    d="M413 328Q473 318 497 296L535 279L552 266L571 265L598 247L618 248L631 239L656 237L688 200L695 204L728 168L745 179L760 173L775 175L793 156L804 160L828 128L852 134L880 105V330Z"
+  />
+
+  <!-- The shoreline turns back behind the temple. -->
+  <path fill="url(#ridge-water)" d="M0 325Q379 316 609 325H880V460H0Z" />
+  <path
+    fill="currentColor"
+    opacity=".4"
+    d="M532 324L542 315L567 312L589 304L646 289L669 285L691 274L707 276L719 267L737 269L756 246L778 243L802 222L823 226L880 190V323Z"
+  />
+  <path
+    fill="currentColor"
+    opacity=".63"
+    d="M445 345L488 339L504 335L516 335L552 323L579 314L618 314L640 300L663 299L684 282L724 277L745 267L784 267L811 229L880 207V348Z"
+  />
+  <g class="reader-near" fill="currentColor" transform="translate(699 284)">
+    <path
+      class="reader-lit"
+      d="M-8 -66H8V-58H-8ZM-11 -50H11V-41H-11ZM-13 -32H13V-22H-13ZM-16 -14H16V-1H-16Z"
+    />
+    <path d="M-2 -85L0 -100L2 -85L1 -80H3V-78H-3V-80H-1Z" />
+    <path d="M-21 -68Q-11 -68 0 -81Q11 -68 22 -68L17 -65H-16ZM-26 -52Q-15 -52 0 -66Q15 -52 26 -52L21 -49H-20ZM-30 -35Q-14 -36 0 -51Q15 -36 30 -35L22 -31H-22ZM-32 -18Q-17 -19 0 -33Q16 -19 33 -18L25 -14H-25Z" />
+    <path
+      fill="none"
+      stroke="currentColor"
+      stroke-width="3"
+      d="M-9 -65V-57M9 -65V-57M-12 -50V-40M12 -50V-40M-15 -32V-21M15 -32V-21M-18 -14V-1M18 -14V-1M-7 -14V-1M7 -14V-1"
+    />
+    <path d="M-27 -2H25V1H-27ZM-16 -28H16V-26H-16ZM-14 -47H14V-45H-14ZM-2 -76H2V-31H-2Z" />
+  </g>
+  <g fill="none" stroke="currentColor" stroke-width="1.4" opacity=".4">
+    <path d="M260 322h122m-39 7h35m44 7h62m-37 8h-30m52 7h116m-179 2h-63m17 8h39m19 3h31m-48 27h93m-156 4h-73m161 13h67m-28 7h-47m-2 17h-82m162 3h58" />
+    <path d="M605 357h-60m109 8h-85m24 5h-31m-14 11h-47m15 37h-31" />
+  </g>
+  <g class="reader-near" fill="currentColor" transform="translate(400 381)">
+    <path d="M-38 -7Q-31 -3 -11 -3H26L41 -7L30 0H-26ZM-17 -4Q-14 -12 -10 -12H1L6 -4Z" />
+    <path d="M12 -3L16 -17L21 -18L23 -13L20 -2ZM12 -18L18 -24L25 -18Z" />
+    <path stroke="currentColor" stroke-width="1.5" d="M8 -23L34 4M-27 3H25M-12 6H8" />
+  </g>
+  <g class="reader-near" fill="currentColor">
+    <path d="M435 460L470 453L514 448L529 442L550 445L578 425L599 427L611 413L632 408L652 394L670 395L714 370L734 369L762 343L787 337L800 310L830 301L852 283L880 270V460Z" />
+    {trees.map(([x, y, scale]) => (
+      <use
+        href="#ridge-pine"
+        transform={'translate(' + x + ' ' + y + ') scale(' + scale + ' ' + Math.abs(scale) + ')'}
+      />
+    ))}
+  </g>
+</svg>

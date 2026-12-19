@@ -1,0 +1,18 @@
+{
+  "themeApi": 1,
+  "id": "dev-almanac",
+  "version": "1.0.0",
+  "name": "岁时笺",
+  "author": "Lumen Ink",
+  "description": "按年份整理文稿，文章标题使用刊物式题签。其余页面沿用简素。",
+  "engine": "minimal",
+  "defaults": {
+    "accent": "#924434",
+    "darkAccent": "#eca996",
+    "background": "#faf9f6",
+    "darkBackground": "#242123",
+    "width": 940,
+    "font": "serif",
+    "home": ["intro", "posts", "notes", "curations"]
+  }
+}

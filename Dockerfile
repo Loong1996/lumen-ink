@@ -17,7 +17,7 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=4321
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
 COPY package.json LICENSE ./
-COPY scripts/backup.mjs scripts/schedule.mjs scripts/snapshot.mjs ./scripts/
+COPY scripts/backup.mjs scripts/schedule.mjs scripts/snapshot.mjs scripts/theme-package.mjs scripts/theme-manifest.mjs scripts/theme-styles.mjs ./scripts/
 RUN mkdir -p data/uploads backups && chown -R node:node data backups && chmod 700 data backups
 USER node
 EXPOSE 4321

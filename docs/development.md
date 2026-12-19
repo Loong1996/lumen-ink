@@ -65,6 +65,7 @@ npm run test:paper
 
 ## 主要模块
 
+开发便携主题见[包格式与开发命令](./theme-packages.md)。开发 Astro 组件见[源码主题接口](./themes.md#source)。`npm run test:theme-source` 会在临时目录内生成可信主题，验证构建期发现、组件覆盖和故障回退。
 | 任务 | 首先查看 |
 | --- | --- |
 | 启动、构建与域名配置 | [astro.config.mjs](../astro.config.mjs)、[Compose](../compose.yaml)、[构建版本](../scripts/edition.mjs) |
@@ -73,6 +74,10 @@ npm run test:paper
 | 创作台布局和操作 | [创作台](../src/pages/studio.astro)、[组件](../src/components/studio/)、[浏览器模块](../src/lib/studio/)、[独立样式](../src/styles/studio.css) |
 | 新增内容字段 | [共享表单定义](../src/lib/studio/content.ts)、[数据库结构](../src/lib/database/connection.ts)、[后台数据读取](../src/lib/database/studio.ts)、[条目写入](../src/lib/database/studio-entries.ts) |
 | 文稿保存、恢复、预览 | [编辑器](../src/lib/studio/editor.ts)、[本地存稿](../src/lib/studio/drafts.ts)、[文章写入](../src/lib/database/studio-posts.ts)、[Markdown](../src/lib/markdown.ts) |
+| 主题、预览和版本管理 | [公开类型](../src/lib/themes/types.ts)、[清单](../scripts/theme-manifest.mjs)、[注册表](../src/lib/themes/developer.ts)、[SQLite 与预览](../src/lib/themes/store.ts)、[主题接口](../src/pages/api/themes.ts)、[外观工作区](../src/components/studio/AppearancePanel.astro) |
+| 烟岚渡 · 游览 | [画卷模板](../src/themes/ink/Scroll.astro)、[幕次与停留时间](../src/themes/ink/voyage.ts)、[镜头路径](../src/themes/ink/camera.ts)、[交互](../src/themes/ink/interaction.ts)、[滚动与节能](../src/themes/ink/scroll.ts)、[时间线与镜头测试](../tests/ink-journey.test.mjs)、[浏览器测试](../tests/e2e/theme-reader.spec.mjs) |
+| 烟岚渡 · 绘制 | [场景与倒影](../src/themes/ink/scene.ts)、[地标位置](../src/themes/ink/landmarks.ts)、[主峰与圆窗坐标](../src/themes/ink/coordinates.ts)、[山间体积云](../src/themes/ink/clouds.ts)、[山石与林木](../src/themes/ink/cliffs.ts)、[纸墨着色](../src/themes/ink/pigment.ts)、[荷塘](../src/themes/ink/pond.ts)、[石桥](../src/themes/ink/bridge.ts)、[钟亭](../src/themes/ink/pavilion.ts)、[山路](../src/themes/ink/path.ts)、[天灯](../src/themes/ink/lanterns.ts)、[书斋](../src/themes/ink/study.ts)、[笔触与导出](../src/themes/ink/brush.ts) |
+| 文章渲染 | [内容与权限](../src/lib/themes/article.ts)、[正文模板](../src/components/article/ArticleBody.astro)、[阅读交互](../src/lib/ui/article.ts)、[源码主题示例](../examples/developer/dev-almanac/) |
 | 广告与代码 | [类型与位置](../src/lib/placements.ts)、[写入与归档](../src/lib/database/placements.ts)、[前台可见性与 CSP](../src/lib/public-extensions.ts)、[页面插入点](../src/components/PlacementSlot.astro)、[埋点事件](../src/lib/ui/events.ts) |
 | 隐私与治理 | [偏好和身份网关](../src/lib/privacy.ts)、[日志和反馈](../src/lib/database/operations.ts)、[后台设置校验](../src/lib/database/studio-settings.ts)、[功能测试](../tests/operations.test.mjs)、[浏览器测试](../tests/e2e/operations.spec.mjs) |
 | 评论、友链与互动 | [管理接口](../src/pages/api/studio.ts)、[回复与删除](../src/lib/database/studio-comments.ts)、[友链投递](../src/pages/api/friends.ts)、[互动目标](../src/lib/database/engagement.ts) |

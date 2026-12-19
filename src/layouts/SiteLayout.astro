@@ -14,7 +14,19 @@ import SiteHeader from '../components/SiteHeader.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import SiteDialogs from '../components/SiteDialogs.astro';
 import { DEFAULT_AVATAR, getSettings, getSiteStats } from '../lib/database';
-import { sanitizeHexColor } from '../lib/validation';
+import { resolveRequestTheme } from '../lib/themes/store';
+import { siteModel } from '../lib/themes/models';
+import { getOverride } from '../lib/themes/developer';
+import { appearance } from '../lib/themes/appearance';
+import ThemePreview from '../components/ThemePreview.astro';
+import ThemeRegion from '../components/ThemeRegion.astro';
+import ThemeFrame from '../components/ThemeFrame.astro';
+import ReaderHeader from '../themes/reader/Header.astro';
+import ReaderFooter from '../themes/reader/Footer.astro';
+import SiteNotices from '../components/SiteNotices.astro';
+import '../styles/appearance.css';
+import '../themes/reader/styles.css';
+import '../themes/ink/styles.css';
 
 interface Props {
   settings?: ReturnType<typeof getSettings>;
@@ -45,9 +57,13 @@ const { title, description = settings.hero_subtitle, activeNav = 'home' } = Astr
 const pageTitle = title
   ? `${title} · ${settings.brand_title}`
   : [settings.brand_title, settings.owner_alias, settings.hero_badge].filter(Boolean).join(' · ');
-const defaultScene = settings.scene_style === 'washi' ? 'washi' : 'sky';
-const lightAccent = sanitizeHexColor(settings.accent_color, '#af5744');
-const darkAccent = lightAccent === '#af5744' ? '#e39382' : `color-mix(in srgb, ${lightAccent} 74%, #ffffff)`;
+const theme = Astro.locals.theme ?? resolveRequestTheme(Astro.url, Astro.cookies, settings);
+Astro.locals.theme = theme;
+const site = siteModel(settings);
+const { classic, style, custom } = appearance(theme);
+const forcePaper = PAPER_ONLY || theme.engine !== 'lumen';
+const defaultScene = forcePaper || settings.scene_style === 'washi' ? 'washi' : 'sky';
+const [Header, Footer] = await Promise.all([getOverride(theme, 'Header'), getOverride(theme, 'Footer')]);
 const preferences = readPreferences(Astro.request, settings);
 const scope =
   Astro.props.noindex || activeNav === 'studio' || activeNav === 'missing' || activeNav === 'privacy'
@@ -69,8 +85,11 @@ const promptChoices =
   lang="zh-CN"
   data-scene="washi"
   data-default-scene={defaultScene}
-  data-paper-only={PAPER_ONLY || undefined}
-  style={`--custom-accent-light: ${lightAccent}; --custom-accent-dark: ${darkAccent};${PAPER_ONLY ? '' : "--sheet-paper:url('/lettra/textures/sheet-paper.webp');"}`}
+  data-paper-only={forcePaper || undefined}
+  data-lumen-theme={theme.id}
+  data-engine={theme.engine}
+  data-theme-preview={theme.preview || undefined}
+  style={style}
 >
   <head>
     <meta charset="utf-8" />
@@ -78,7 +97,7 @@ const promptChoices =
     <title>{pageTitle}</title>
     <link rel="icon" href={settings.avatar_url || DEFAULT_AVATAR} />
     <meta name="description" content={description} />
-    {Astro.props.noindex || activeNav === 'studio' ? (
+    {Astro.props.noindex || theme.preview || activeNav === 'studio' ? (
       <meta name="robots" content="noindex, nofollow" />
     ) : (
       <PageMetadata
@@ -96,7 +115,7 @@ const promptChoices =
     )}
     {page.client && <meta name="google-adsense-account" content={page.client} />}
     <link rel="alternate" type="application/rss+xml" title={`${settings.brand_title} RSS`} href="/rss.xml" />
-    {preferences.scripts ? (
+    {preferences.scripts || theme.preview ? (
       <script is:inline nonce={page.nonce}>
         // Full navigations discard third-party code, its listeners, and the
         // previous document's CSP before entering a different privacy scope.
@@ -153,6 +172,7 @@ const promptChoices =
         });
       })();
     </script>
+    {custom && activeNav !== 'privacy' && <style is:inline set:html={custom} />}
     <PlacementSlot position="head" />
   </head>
 
@@ -166,30 +186,91 @@ const promptChoices =
     class="relative flex min-h-screen flex-col selection:bg-accent/20"
   >
     <PlacementSlot position="body_start" />
-    <SceneCanvas isHome={activeNav === 'home'} />
-
-    <SiteHeader settings={settings} activeNav={activeNav} defaultScene={defaultScene} />
+    {classic ? (
+      <>
+        <SceneCanvas isHome={activeNav === 'home'} />
+        <SiteHeader {settings} {activeNav} {defaultScene} />
+      </>
+    ) : (
+      <ThemeRegion region="Header">
+        <Fragment slot="override">{Header && <Header {site} {theme} {activeNav} />}</Fragment>
+        <ReaderHeader {site} {theme} {activeNav} />
+      </ThemeRegion>
+    )}
     <main
+      id="theme-content"
+      data-view={Astro.props.article ? 'article' : activeNav}
       class:list={[
         'relative flex-1',
-        activeNav !== 'home' && 'z-10 px-3 pt-[calc(68px+env(safe-area-inset-top,0px))] lg:px-6 lg:pt-22',
+        classic &&
+          activeNav !== 'home' &&
+          'z-10 px-3 pt-[calc(68px+env(safe-area-inset-top,0px))] lg:px-6 lg:pt-22',
       ]}
     >
       {activeNav === 'home' ? (
-        <slot />
-      ) : (
-        <div class="lumen-floating-sheet lumen-inner-sheet mx-auto max-w-[74rem] rounded-[28px] pb-14">
-          <PlacementSlot position="page_top" />
+        <>
+          {!classic && <PlacementSlot position="page_top" />}
           <slot />
+          {!classic && <PlacementSlot position="page_bottom" />}
+        </>
+      ) : (
+        <div
+          class:list={[
+            'lumen-inner-sheet',
+            classic && 'lumen-floating-sheet mx-auto max-w-[74rem] rounded-[28px] pb-14',
+          ]}
+        >
+          <PlacementSlot position="page_top" />
+          {theme.source === 'developer' && scope && (activeNav !== 'posts' || !!Astro.props.article) ? (
+            <ThemeFrame {theme} {site} {activeNav} {title} article={!!Astro.props.article}>
+              <slot />
+            </ThemeFrame>
+          ) : (
+            <slot />
+          )}
           <PlacementSlot position="page_bottom" />
         </div>
       )}
     </main>
 
     <PlacementSlot position="footer" />
-    <SiteFooter settings={settings} stats={stats} activeNav={activeNav} />
+    {classic ? (
+      <SiteFooter {settings} {stats} {activeNav} />
+    ) : (
+      <>
+        <ThemeRegion region="Footer">
+          <Fragment slot="override">{Footer && <Footer {site} {theme} {activeNav} />}</Fragment>
+          <ReaderFooter {site} {theme} {activeNav} />
+        </ThemeRegion>
+        <div class="theme-notices">
+          {Footer && (
+            <nav class="flex justify-center gap-4">
+              <a href="/privacy" data-astro-reload>
+                隐私说明
+              </a>
+              <a href="/privacy#feedback" data-astro-reload>
+                举报与申诉
+              </a>
+              <a href="/studio" data-astro-reload>
+                创作台
+              </a>
+            </nav>
+          )}
+          <SiteNotices {settings} {stats} />
+        </div>
+      </>
+    )}
     {promptChoices && <PrivacyChoices compact />}
     <SiteDialogs externalAI={publicAI(settings)} aiEnabled={settings.enable_ai_assistant !== '0'} />
+    {theme.preview && <ThemePreview {theme} />}
+    {!theme.preview && preferences.privateSession && Astro.url.searchParams.has('themePreview') && (
+      <div role="status" class="expired-preview">
+        预览已失效，当前为已发布主题。
+        <a href="/studio#tab-appearance/library" data-astro-reload>
+          回到主题库
+        </a>
+      </div>
+    )}
     <script>
       import '../lib/ui/site';
     </script>

@@ -1,0 +1,131 @@
+---
+import type { ResolvedTheme } from '../lib/themes/types';
+interface Props {
+  theme: ResolvedTheme;
+}
+const { theme } = Astro.props;
+const exit = new URL(Astro.url);
+exit.searchParams.delete('themePreview');
+---
+
+<aside aria-label="主题预览" id="theme-preview" data-preview={theme.previewId}>
+  <strong>预览 · {theme.name}</strong>
+  <span>仅自己可见，已暂停提交与互动</span>
+  <a data-leave-preview href={exit.pathname + exit.search} data-astro-reload>
+    退出预览
+  </a>
+</aside>
+<script is:inline>
+  (() => {
+    const token = document.getElementById('theme-preview')?.dataset.preview;
+    if (!token) return;
+    function prepare(link) {
+      if (
+        !link ||
+        link.hasAttribute('data-leave-preview') ||
+        link.hasAttribute('download') ||
+        link.getAttribute('href')?.startsWith('#')
+      )
+        return;
+      let url;
+      try {
+        url = new URL(link.href, location.href);
+      } catch {
+        return;
+      }
+      if (
+        url.origin !== location.origin ||
+        !/^\/(?:posts(?:\/[^/]+)?|notes|projects|about|curations|friends|timeline|privacy)?\/?$/.test(
+          url.pathname
+        )
+      )
+        return;
+      url.searchParams.set('themePreview', token);
+      const state = new URL(location.href);
+      for (const key of ['theme', 'scene']) {
+        const value = state.searchParams.get(key);
+        if (value && !url.searchParams.has(key)) url.searchParams.set(key, value);
+      }
+      link.href = url.href;
+    }
+    document.querySelectorAll('a[href]').forEach(prepare);
+    // Previews render real/public data, but form submissions and reactions
+    // must not post to the live database while trying out a new layout.
+    document
+      .querySelectorAll(
+        '#lumen-comment-form,#friend-apply-form,#feedback-form,#privacy-choices,#post-unlock-form'
+      )
+      .forEach((form) => {
+        form.inert = true;
+        form.addEventListener(
+          'submit',
+          (e) => {
+            e.preventDefault();
+            e.stopImmediatePropagation();
+          },
+          true
+        );
+      });
+    document
+      .querySelectorAll(
+        '.post-reaction-btn,.comment-like-btn,.reply-trigger,.note-like-btn,#forget-personal,#ask-ai-btn'
+      )
+      .forEach((button) => {
+        button.disabled = true;
+        button.title = '主题预览期间已暂停互动';
+      });
+    const modal = document.getElementById('search-modal');
+    if (modal) modal.dataset.aiEnabled = '0';
+    document.getElementById('essay-prose')?.removeAttribute('data-reading-key');
+    document.addEventListener('click', (ev) => prepare(ev.target.closest?.('a[href]')), true);
+  })();
+</script>
+<style>
+  #theme-preview {
+    position: fixed;
+    z-index: 90;
+    inset: auto 12px max(14px, env(safe-area-inset-bottom)) auto;
+    display: flex;
+    max-width: calc(100% - 24px);
+    align-items: center;
+    gap: 1em;
+    padding: 5px 9px 5px 18px;
+    border-radius: 12px;
+    background: #153b35;
+    color: #f2f8f2;
+    font: 500 14px/1.5 var(--font-sans);
+    box-shadow: 0 5px 24px #0003;
+  }
+  strong {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    max-width: 16em;
+  }
+  span {
+    font-size: 13px;
+    color: #d9e9dd;
+  }
+  a {
+    background: #e3f0e6;
+    color: #153b35;
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    flex: none;
+    padding: 0 12px;
+    border-radius: 8px;
+  }
+  @media (max-width: 620px) {
+    span {
+      display: none;
+    }
+    #theme-preview {
+      left: 12px;
+      justify-content: space-between;
+    }
+    :global(html[data-scene='sky']) #theme-preview {
+      bottom: calc(78px + env(safe-area-inset-bottom));
+    }
+  }
+</style>

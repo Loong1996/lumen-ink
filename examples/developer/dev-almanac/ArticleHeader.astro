@@ -1,0 +1,38 @@
+---
+import type { ArticleHeadingModel, ResolvedTheme } from '@lumen/theme';
+interface Props {
+  model: ArticleHeadingModel;
+  theme: ResolvedTheme;
+}
+const { model, theme } = Astro.props;
+---
+
+<div class="almanac-heading">
+  <h1>{model.title}</h1>
+  {theme.options.showSummary && model.summary && <p>{model.summary}</p>}
+  {model.tags.length > 0 && <small>{model.tags.join('　/　')}</small>}
+</div>
+<style>
+  .almanac-heading {
+    border-left: 4px solid var(--lumen-accent);
+    padding: 4px 0 2px 1.35rem;
+    margin-block: 1.6rem;
+    overflow-wrap: anywhere;
+  }
+  .almanac-heading h1 {
+    font: 600 clamp(26px, 4vw, 40px)/1.45 var(--theme-font);
+    text-wrap: balance;
+  }
+  p {
+    font-size: 17px;
+    line-height: 1.8;
+    color: var(--n-8);
+    margin-top: 1rem;
+  }
+  small {
+    display: block;
+    font-size: 14px;
+    margin-top: 1rem;
+    color: var(--lumen-accent);
+  }
+</style>

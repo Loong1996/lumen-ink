@@ -1,5 +1,19 @@
 {
   "extends": "astro/tsconfigs/strict",
-  "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", "node_modules", "public"]
+  "include": [
+    ".astro/types.d.ts",
+    "**/*"
+  ],
+  "exclude": [
+    "dist",
+    "node_modules",
+    "public"
+  ],
+  "compilerOptions": {
+    "paths": {
+      "@lumen/theme": [
+        "./src/lib/themes/types.ts"
+      ]
+    }
+  }
 }

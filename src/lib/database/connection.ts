@@ -150,6 +150,44 @@ db.exec(`
     PRIMARY KEY (target_key, fingerprint, reaction)
   );
 
+  CREATE TABLE IF NOT EXISTS theme_state (
+    singleton INTEGER PRIMARY KEY CHECK(singleton=1),
+    active TEXT NOT NULL DEFAULT '',
+    previous TEXT NOT NULL DEFAULT '',
+    revision INTEGER NOT NULL DEFAULT 1
+  );
+  INSERT OR IGNORE INTO theme_state(singleton) VALUES(1);
+  -- The original settings editor and the theme editor can be open in two tabs.
+  -- Invalidate inherited colors in the same statement that changes the default.
+  CREATE TRIGGER IF NOT EXISTS theme_default_accent
+    AFTER UPDATE OF value ON site_settings
+    WHEN NEW.key='accent_color' AND OLD.value<>NEW.value
+  BEGIN
+    UPDATE theme_state SET revision=revision+1 WHERE singleton=1;
+  END;
+
+  CREATE TABLE IF NOT EXISTS theme_options (
+    id TEXT PRIMARY KEY,
+    overrides TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS theme_packages (
+    id TEXT PRIMARY KEY,
+    manifest TEXT NOT NULL,
+    files TEXT NOT NULL,
+    prior_manifest TEXT,
+    prior_files TEXT,
+    prior_options TEXT
+  );
+
+  CREATE TABLE IF NOT EXISTS theme_assets (
+    id TEXT NOT NULL,
+    version TEXT NOT NULL,
+    path TEXT NOT NULL,
+    bytes BLOB NOT NULL,
+    PRIMARY KEY(id,version,path)
+  );
+
   CREATE TABLE IF NOT EXISTS placements (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     kind TEXT NOT NULL CHECK (kind IN ('ad', 'snippet')),

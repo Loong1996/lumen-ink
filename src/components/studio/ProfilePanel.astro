@@ -226,7 +226,7 @@ const socials = [
                         宣纸 · 轻量阅读
                       </option>
                     </select>
-                    <small>{PAPER_ONLY ? '当前构建只包含宣纸模式。' : '访客自己选择过的样式优先。'}</small>
+                    <small>{PAPER_ONLY ? '当前构建只包含宣纸模式。' : '仅影响晴空主题的初始场景，访客已选场景优先。'}</small>
                   </label>
                   <label class="field">
                     首页问候语
@@ -235,6 +235,7 @@ const socials = [
                 </div>
                 <div class="field">
                   <label for="accent-input">网站主题色</label>
+                  <small>作为晴空与宣纸的默认强调色。独立配色和主题切换请前往<a href="#tab-appearance/library" class="studio-link">外观管理</a>。</small>
                   <div class="swatches">
                     <input
                       name="accent_color"

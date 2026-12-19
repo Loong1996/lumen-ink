@@ -1,4 +1,5 @@
 export function bindPrivacy(signal: AbortSignal) {
+  if (document.documentElement.hasAttribute('data-theme-preview')) return;
   // Remove legacy profiles (including addresses saved by an older composer).
   try {
     const previous = localStorage.getItem('lumen-commenter');

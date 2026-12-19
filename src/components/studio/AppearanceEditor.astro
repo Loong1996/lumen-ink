@@ -1,0 +1,371 @@
+---
+import Icon from './Icon.astro';
+
+interface Props {
+  brand: string;
+  owner: string;
+  intro: string;
+  articles: { title: string; summary: string; category: string }[];
+}
+const { brand, owner, intro, articles } = Astro.props;
+const examples = articles.length
+  ? articles
+  : [
+      {
+        title: '窗边的光与一页手稿',
+        summary: '从一个新想法开始，写下今天的所见所想。',
+        category: '随笔示例',
+      },
+      { title: '露营日记', summary: '在山顶等到第一束日光。', category: '旅行示例' },
+    ];
+const palettes = [
+  ['浅色模式', 'sun', 'accent', 'background'],
+  ['深色模式', 'moon', 'darkAccent', 'darkBackground'],
+] as const;
+const links = [
+  ['首页', '/'],
+  ['文稿', '/posts'],
+  ['手记', '/notes'],
+  ['项目', '/projects'],
+  ['拾遗', '/curations'],
+  ['邻里', '/friends'],
+  ['时光', '/timeline'],
+  ['关于', '/about'],
+  ['隐私说明', '/privacy'],
+  ['RSS 订阅', '/rss.xml'],
+];
+const blocks = [
+  ['intro', '个人介绍'],
+  ['posts', '近期文稿'],
+  ['projects', '项目'],
+  ['notes', '手记'],
+  ['curations', '拾遗'],
+  ['letter', '来信'],
+  ['heatmap', '写作热力图'],
+] as const;
+---
+
+<form id="appearance-editor" hidden method="post" autocomplete="off" novalidate>
+  <header class="appearance-edit-heading">
+    <div>
+      <label for="appearance-target">正在编辑</label>
+      <select id="appearance-target"></select>
+    </div>
+    <button type="button" data-theme-action="preview">
+      <Icon name="eye" />
+      预览修改
+    </button>
+  </header>
+
+  <div class="appearance-columns">
+    <div class="appearance-controls">
+      <section id="appearance-design" data-appearance-page="design" hidden>
+        <h2>配色与字体</h2>
+        <div class="appearance-palette">
+          {
+            palettes.map(([name, icon, accent, bg]) => (
+              <fieldset>
+                <legend>
+                  <Icon name={icon} size={18} />
+                  {name}
+                </legend>
+                {[
+                  [accent, '强调色'],
+                  [bg, '背景色'],
+                ].map(([key, label]) => (
+                  <div class="field">
+                    <label for={'appearance-' + key}>{label}</label>
+                    <div class="appearance-swatch">
+                      <input type="color" aria-label={name + label + '色板'} data-color={key} />
+                      <input
+                        type="text"
+                        name={key}
+                        id={'appearance-' + key}
+                        aria-label={name + label}
+                        pattern="#[0-9a-fA-F]{6}"
+                        maxlength="7"
+                        required
+                        spellcheck="false"
+                        placeholder="#235b4d"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </fieldset>
+            ))
+          }
+        </div>
+        <fieldset class="appearance-choice">
+          <legend>正文字体</legend>
+          <div>
+            {
+              [
+                ['serif', '衬线'],
+                ['sans', '无衬线'],
+                ['mono', '等宽'],
+              ].map(([value, label]) => (
+                <label>
+                  <input type="radio" name="font" value={value} />
+                  <span data-font={value}>
+                    <strong>Aa</strong>
+                    {label}
+                  </span>
+                </label>
+              ))
+            }
+          </div>
+        </fieldset>
+        <div class="field">
+          <label for="appearance-width">内容宽度（像素）</label>
+          <div class="appearance-size">
+            <input type="range" aria-label="拖动调整内容宽度" data-range="width" min="620" max="1280" />
+            <input type="number" id="appearance-width" name="width" min="620" max="1280" required />
+          </div>
+        </div>
+        <div class="field" data-flexible>
+          <label for="appearance-radius">圆角（像素）</label>
+          <div class="appearance-size">
+            <input type="range" aria-label="拖动调整圆角" data-range="radius" min="0" max="32" />
+            <input type="number" id="appearance-radius" name="radius" min="0" max="32" required />
+          </div>
+        </div>
+      </section>
+
+      <section id="appearance-layout" data-appearance-page="layout" hidden>
+        <h2>页面布局</h2>
+        <div class="field">
+          <label for="appearance-title">首页标题</label>
+          <input id="appearance-title" name="heroTitle" maxlength="80" placeholder="留空使用站点资料" />
+          <small id="appearance-ink-help" hidden>
+            标题留空时，烟岚渡使用站点座右铭题字。用中文逗号分列，每列建议 4 到 8
+            个字，最多三列。长标题或外文会横排，取消勾选「个人介绍」会隐藏画卷。
+          </small>
+        </div>
+        <div class="field">
+          <label for="appearance-subtitle">首页简介</label>
+          <input
+            id="appearance-subtitle"
+            name="heroSubtitle"
+            maxlength="240"
+            placeholder="留空使用站点资料"
+          />
+        </div>
+        <div class="field" id="appearance-covers" hidden>
+          <label for="appearance-cover">主题封面</label>
+          <select id="appearance-cover" name="cover"></select>
+          <small>选择主题包中的图片。更换其他主题不会影响此处的选择。</small>
+        </div>
+        <fieldset class="appearance-choice">
+          <legend>文稿目录</legend>
+          <div>
+            {
+              [
+                ['list', '列表'],
+                ['grid', '网格'],
+              ].map(([value, label]) => (
+                <label>
+                  <input type="radio" name="archive" value={value} />
+                  <span>
+                    <Icon name={value === 'list' ? 'list' : 'layout'} />
+                    {label}
+                  </span>
+                </label>
+              ))
+            }
+          </div>
+        </fieldset>
+        <label class="check-field">
+          <input type="checkbox" name="showToc" />
+          长文显示章节目录
+        </label>
+        <p class="field-note" data-fixed hidden>
+          此主题保留原有首页结构。若需调整栏目和顺序，请选择烟岚渡、山间集、简素或基于后两者的主题。
+        </p>
+        <section class="appearance-layout-options" data-flexible>
+          <h3>首页栏目</h3>
+          <small>勾选显示的栏目，至少保留一项。用箭头调整顺序，也可按 Alt 和上下方向键。</small>
+          <ol id="appearance-blocks">
+            {
+              blocks.map(([id, label]) => (
+                <li data-block={id}>
+                  <label class="check-field">
+                    <input type="checkbox" value={id} />
+                    {label}
+                  </label>
+                  <button type="button" class="icon-button" data-move="-1" aria-label={'上移' + label}>
+                    <Icon name="up" />
+                  </button>
+                  <button type="button" class="icon-button" data-move="1" aria-label={'下移' + label}>
+                    <Icon name="down" />
+                  </button>
+                </li>
+              ))
+            }
+          </ol>
+          <div class="field">
+            <label for="appearance-limit">首页文稿数</label>
+            <div class="appearance-size">
+              <input type="range" aria-label="拖动调整文稿数" data-range="postLimit" min="1" max="12" />
+              <input type="number" id="appearance-limit" name="postLimit" min="1" max="12" required />
+            </div>
+          </div>
+          <label class="check-field">
+            <input type="checkbox" name="showSummary" />
+            显示文稿摘要
+          </label>
+        </section>
+      </section>
+
+      <section id="appearance-menu" data-appearance-page="menu" hidden>
+        <h2>
+          导航菜单 <small id="appearance-menu-count"></small>
+        </h2>
+        <p class="field-note">
+          站内地址以 / 开头，外部地址使用 https://。可添加 1 至 12 项，用箭头或 Alt 和上下方向键调整顺序。
+        </p>
+        <ol id="appearance-links"></ol>
+        <div class="appearance-add">
+          <select id="appearance-preset" aria-label="选择要添加的链接">
+            <option value="">自定义链接</option>
+            {links.map(([label, href]) => <option value={href}>{label}</option>)}
+          </select>
+          <button id="appearance-add-link" type="button">
+            <Icon name="plus" />
+            添加菜单项
+          </button>
+        </div>
+        <template id="appearance-menu-row">
+          <li>
+            <div class="appearance-link-fields">
+              <label>
+                名称
+                <input data-label maxlength="20" required placeholder="如，关于我" />
+              </label>
+              <label>
+                地址
+                <input data-href maxlength="500" required placeholder="/about" spellcheck="false" />
+              </label>
+            </div>
+            <div class="appearance-link-actions">
+              <button type="button" class="icon-button" data-move="-1">
+                <Icon name="up" />
+              </button>
+              <button type="button" class="icon-button" data-move="1">
+                <Icon name="down" />
+              </button>
+              <button type="button" class="icon-button danger" data-remove>
+                <Icon name="trash" />
+              </button>
+            </div>
+          </li>
+        </template>
+      </section>
+
+      <section id="appearance-css" data-appearance-page="css" hidden>
+        <h2>自定义 CSS</h2>
+        <p class="field-note">
+          只修改当前主题的前台内容。支持标签、类、后代和子选择器，保存时自动限定作用范围。
+          不支持外部资源、全局选择器、定位、隐藏元素或 @ 规则。
+        </p>
+        <div class="field">
+          <label for="appearance-styles">附加样式</label>
+          <textarea
+            name="css"
+            id="appearance-styles"
+            rows="13"
+            spellcheck="false"
+            autocapitalize="off"
+            maxlength="12000"
+            placeholder="h2 { letter-spacing: .04em; }"></textarea>
+          <small id="appearance-css-count">0 / 12,000</small>
+        </div>
+        <div class="appearance-buttons">
+          <button type="button" data-insert="h2 { letter-spacing: .04em; }"> 插入标题字距示例 </button>
+          <button type="button" data-insert=".lumen-prose p { line-height: 1.95; }">
+            插入正文行距示例
+          </button>
+        </div>
+        <small>点击「预览修改」查看实际效果。自定义样式不会用于创作台、评论、广告、备案与隐私区域。</small>
+      </section>
+    </div>
+
+    <aside class="appearance-live" aria-label="样式示意">
+      <div class="appearance-live-bar">
+        <h3>样式示意</h3>
+        <div class="appearance-mode" role="group" aria-label="示意明暗模式">
+          <button
+            type="button"
+            class="icon-button"
+            data-live-mode="light"
+            aria-label="浅色示意"
+            aria-pressed="true"
+          >
+            <Icon name="sun" />
+          </button>
+          <button
+            type="button"
+            class="icon-button"
+            data-live-mode="dark"
+            aria-label="深色示意"
+            aria-pressed="false"
+          >
+            <Icon name="moon" />
+          </button>
+        </div>
+      </div>
+      <div class="appearance-paper" id="appearance-paper" data-owner={owner} data-intro={intro}>
+        <div class="appearance-page-head">
+          <strong>{brand}</strong>
+          <div data-sample="menu"></div>
+        </div>
+        <div data-sample="body">
+          <div data-sample="intro">
+            <strong data-sample="title"></strong>
+            <p data-sample="subtitle"></p>
+            <img alt="" hidden />
+          </div>
+          <div data-sample="posts">
+            {
+              examples.map((article) => (
+                <div>
+                  <span>{article.category}</span>
+                  <strong>{article.title}</strong>
+                  <p>{article.summary}</p>
+                </div>
+              ))
+            }
+          </div>
+          {
+            blocks.slice(2).map(([id, name]) => (
+              <div data-sample={id} class="appearance-small-block">
+                <span>{name}</span>
+                <i />
+              </div>
+            ))
+          }
+        </div>
+      </div>
+      <small>示意会随选项更新。实际页面、完整栏目和自定义样式请用「预览修改」查看。</small>
+      <details class="appearance-manage">
+        <summary>
+          导入、导出和重置
+          <Icon name="chevron-down" size={17} />
+        </summary>
+        <div class="appearance-buttons">
+          <a class="button" id="appearance-settings-export" download> 导出设置 </a>
+          <button type="button" data-theme-action="import"> 导入设置 </button>
+          <button type="button" data-theme-action="reset"> 重置设置 </button>
+          <button type="button" id="appearance-local-export" hidden> 导出未保存的修改 </button>
+        </div>
+        <small>每个主题单独保存。设置文件不含主题包和图片。</small>
+      </details>
+    </aside>
+  </div>
+  <p role="alert" id="appearance-save-error" hidden></p>
+  <div class="editor-actions">
+    <span class="save-state" role="status"></span>
+    <button type="reset" id="appearance-revert"> 撤销修改 </button>
+    <button type="button" data-theme-action="activate" id="appearance-activate" hidden> 启用此主题 </button>
+    <button type="submit" class="primary" id="appearance-save"> 保存设置 </button>
+  </div>
+</form>

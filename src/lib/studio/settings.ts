@@ -195,6 +195,7 @@ function bindSection(form: HTMLFormElement) {
     error.hidden = true;
     try {
       await requestStudio({ action: 'save_settings', settings });
+      if (settings.accent_color) document.dispatchEvent(new Event('studio:theme-defaults'));
       // Reset returns to the last successful save, including changes made
       // earlier in this tab, without replacing any other panel's controls.
       if (section === 'ai') {

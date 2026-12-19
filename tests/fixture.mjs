@@ -1,7 +1,7 @@
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, rename, rm } from 'node:fs/promises';
 import net from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -17,6 +17,8 @@ export async function startSite({
   ai = {},
   gatewayToken = '',
   pauseExtensions = false,
+  safeTheme = false,
+  restoreSnapshot = '',
 } = {}) {
   const cwd = await mkdtemp(path.join(tmpdir(), 'lumen-site-test-'));
   const password = randomUUID();
@@ -54,6 +56,7 @@ export async function startSite({
         COOKIE_SECURE: 'false',
         COMMENT_GATEWAY_TOKEN: gatewayToken,
         LUMEN_DISABLE_EXTENSIONS: String(pauseExtensions),
+        LUMEN_SAFE_THEME: String(safeTheme),
         AI_API_KEY: ai.apiKey || '',
         AI_BASE_URL: ai.baseUrl || '',
         AI_MODEL: ai.model || '',
@@ -76,6 +79,19 @@ export async function startSite({
     await rm(cwd, { recursive: true });
   }
   try {
+    if (restoreSnapshot) {
+      execFileSync(
+        process.execPath,
+        [
+          fileURLToPath(new URL('../scripts/backup.mjs', import.meta.url)),
+          'restore',
+          restoreSnapshot,
+          'restored',
+        ],
+        { cwd, env: { PATH: process.env.PATH }, stdio: 'pipe' }
+      );
+      await rename(path.join(cwd, 'restored'), path.join(cwd, 'data'));
+    }
     await start();
   } catch (error) {
     await close();
@@ -86,10 +102,15 @@ export async function startSite({
     password,
     origin,
     close,
-    async restart({ ai: nextAi = ai, pauseExtensions: paused = pauseExtensions } = {}) {
+    async restart({
+      ai: nextAi = ai,
+      pauseExtensions: paused = pauseExtensions,
+      safeTheme: safe = safeTheme,
+    } = {}) {
       await stop();
       ai = nextAi;
       pauseExtensions = paused;
+      safeTheme = safe;
       await start();
     },
   };

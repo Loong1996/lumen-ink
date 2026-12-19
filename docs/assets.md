@@ -7,7 +7,7 @@
 ## 选择要部署的内容
 
 - **完整版** 包含秋枫山坡、落叶、锦鲤池、岸边信笺与复古桌面。公开分发前，请确认下表中演示素材的具体使用范围，或换用自己的素材。
-- **纯宣纸版** 构建使用独立的静态目录，跳过 `public/lettra/` 和两张基于演示画面的封面。分享图和默认头像使用[项目内的矢量图形](../scripts/paper-assets.mjs)生成。安装向导和后台会隐藏 3D 与音效选项，浏览器也不会加载 Three.js 或 Draco 解码器。
+- **纯宣纸版** 构建使用独立的静态目录，跳过 `public/lettra/`、晴空预览图、烟岚渡的三维山石贴图和两张基于演示画面的封面。烟岚渡保留本地字体和静态画面。分享图和默认头像使用[项目内的矢量图形](../scripts/paper-assets.mjs)生成。安装向导和后台会隐藏 3D 与音效选项，浏览器也不会加载 Three.js 或 Draco 解码器。
 
 在 Compose 的 `.env` 中设置 `LUMEN_PAPER_ONLY=true` 后运行 `docker compose up -d --build --wait`。Node 构建可运行 `LUMEN_PAPER_ONLY=true npm run build`。需要验证时参见[纯宣纸版测试](./development.md#paper-check)。
 
@@ -17,6 +17,10 @@
 
 | 文件或目录 | 内容 | 来源与状态 |
 | --- | --- | --- |
+| [烟岚渡场景](../src/themes/ink/) | 山石、古松、渔舟、荷塘锦鲤、石桥、钟亭、山路、寺塔、云海、天灯及书斋 | 本项目用 Three.js 生成几何体和材质。昼夜及竖屏静态画面、主题库图与内页山景来自本地渲染 |
+| [烟岚渡交互声](../src/themes/ink/sound.ts) | 风、水、雨、钟等音效 | 使用 Web Audio 在浏览器内合成，无需额外音频文件 |
+| [山石材质](../public/themes/ink/cun.webp) | 岩壁上的皴擦笔触 | 为项目用图像生成工具制作的墨迹纹理。作为三维岩面材质的一部分，与程序化墨色、雾和岩面法线合成 |
+| [题字子集](../public/themes/ink/inscription.woff2) 与 [补充字库](../public/themes/ink/calligraphy.woff2) | 本地行书题字 | 从 [Zhi Mang Xing](https://github.com/google/fonts/tree/main/ofl/zhimangxing) 转为 WOFF2 子集，保留 [SIL Open Font License 1.1](../public/themes/ink/OFL.txt)。默认题字与栏目标题使用小字集，只有缺字时才加载补充字库 |
 | `public/lettra/models/` | 红枫、岩石、锦鲤、电视机模型 | JOYCO Studio 演示站，单独再分发条款待确认 |
 | `public/lettra/textures/`、`ui/` | 叶片图集、云层、水面、纸张和花印 | 同上。窄屏 `compact/` 文件由原纹理缩放生成 |
 | `public/lettra/audio/` | 背景音乐、环境音和交互音效 | 同上 |

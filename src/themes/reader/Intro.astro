@@ -1,0 +1,92 @@
+---
+import type { ResolvedTheme, ThemeSite } from '../../lib/themes/types';
+import { isPublicLink } from '../../lib/validation';
+import Icon from './Icon.astro';
+import Landscape from './Landscape.astro';
+
+interface Props {
+  site: ThemeSite;
+  theme: ResolvedTheme;
+}
+const { site, theme } = Astro.props;
+const { heroTitle, heroSubtitle } = theme.options;
+const folio = theme.engine === 'folio';
+const intro = [site.hero_verb_1, site.hero_italic, site.hero_verb_2]
+  .filter(Boolean)
+  .join(' ')
+  .replace(/ ([，。！？、；：,.!?])/g, '$1');
+const subtitle = heroSubtitle || intro || site.hero_subtitle;
+const phrases = subtitle.length <= 60 ? subtitle.split(/(?<=[，。；！？])/u) : [subtitle];
+const title =
+  heroTitle ||
+  (folio ? site.hero_quote : '') ||
+  [site.hero_greeting, site.owner_name].filter(Boolean).join(' ');
+const social = [
+  ['GitHub', site.social_github],
+  ['电子邮件', site.social_email],
+  ['X', site.social_x],
+  ['哔哩哔哩', site.social_bilibili],
+  ['Telegram', site.social_telegram],
+  ['网易云音乐', site.social_music],
+].filter(([, href]) => isPublicLink(href));
+---
+
+<section class="reader-intro" data-theme-block="intro" data-cover={theme.coverUrl ? 'custom' : undefined}>
+  {theme.coverUrl ? (
+    <img class="reader-cover" alt="" src={theme.coverUrl} fetchpriority="high" />
+  ) : (
+    folio && <Landscape />
+  )}
+  <div class="reader-signature">
+    {(folio || site.avatar_url) && (
+      <a href="/about" class="reader-byline" aria-label={'关于 ' + site.owner_name}>
+        {site.avatar_url && <img width="64" height="64" src={site.avatar_url} alt="" />}
+        {folio && (
+          <span>
+            {site.owner_name}
+            {site.owner_alias && site.owner_alias !== site.owner_name ? ' · ' + site.owner_alias : ''}
+          </span>
+        )}
+      </a>
+    )}
+    <div class="reader-bio">
+      <h1 data-long={title.length > 35 || undefined}>{title}</h1>
+      {!folio && (site.owner_alias || site.hero_badge) && (
+        <p class="reader-description">{[site.owner_alias, site.hero_badge].filter(Boolean).join(' · ')}</p>
+      )}
+    </div>
+  </div>
+  {subtitle && (
+    <p class="reader-subtitle">
+      {phrases.map((text) => (
+        <span>{text}</span>
+      ))}
+    </p>
+  )}
+  {!folio && site.status_text && (
+    <p class="reader-status">
+      {site.status_emoji && <span aria-hidden="true">{site.status_emoji}</span>}
+      {site.status_text}
+    </p>
+  )}
+  <nav class="reader-social" aria-label="个人链接">
+    {folio && (
+      <a href="/about">
+        关于我 <Icon name="forward" />
+      </a>
+    )}
+    {social.map(([label, href]) => (
+      <a
+        href={href}
+        target={href.startsWith('http') ? '_blank' : undefined}
+        rel={href.startsWith('http') ? 'noopener noreferrer' : undefined}
+      >
+        {label}
+        {href.startsWith('http') && <Icon name="external" />}
+      </a>
+    ))}
+    <a href="/rss.xml" data-astro-reload>
+      <Icon name="rss" /> 订阅
+    </a>
+  </nav>
+</section>

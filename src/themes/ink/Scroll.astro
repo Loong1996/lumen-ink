@@ -1,0 +1,337 @@
+---
+import type { ResolvedTheme, ThemeSite } from '../../lib/themes/types';
+import { PAPER_ONLY } from '../../lib/edition';
+import SocialLinks from '../../components/SocialLinks.astro';
+import Stamp from './Stamp.astro';
+import { chapters } from './voyage';
+import './controls.css';
+
+interface Props {
+  site: ThemeSite;
+  theme: ResolvedTheme;
+}
+
+const { site, theme } = Astro.props;
+const { heroTitle, heroSubtitle } = theme.options;
+const quote = site.hero_quote.trim();
+const extended = !heroTitle && Array.from(quote).length > 80;
+const inscription = (heroTitle || (!extended && quote) || site.brand_title || site.owner_name).trim();
+const author = site.owner_alias || site.owner_name;
+const lines = inscription.split(/[，。？！、；,;!?\s]+/u).filter(Boolean);
+if (lines.length === 1 && /^\p{Script=Han}{9,16}$/u.test(lines[0])) {
+  const characters = Array.from(lines[0]);
+  const middle = Math.ceil(characters.length / 2);
+  lines.splice(0, 1, characters.slice(0, middle).join(''), characters.slice(middle).join(''));
+}
+const vertical =
+  lines.length > 0 && lines.length <= 3 && lines.every((line) => /^[\p{Script=Han}]{1,8}$/u.test(line));
+const subtitle = heroSubtitle || site.hero_subtitle;
+const longest = Math.max(6, ...lines.map((line) => Array.from(line).length));
+---
+
+<section
+  class="ink-journey"
+  data-theme-block="intro"
+  data-paper={PAPER_ONLY || undefined}
+  data-audio={site.enable_ambient_sound !== '0' ? 'on' : 'off'}
+  aria-label="烟岚渡"
+>
+  <div class="ink-scroll">
+    <div class="ink-scene" aria-hidden="true">
+      {
+        ['day', 'night'].map((light) => (
+          <picture class={'ink-print ink-' + light}>
+            <source media="(max-aspect-ratio: 4/5)" srcset={'/themes/ink/' + light + '-portrait.webp'} />
+            <img
+              src={'/themes/ink/' + light + '.webp'}
+              alt=""
+              loading="lazy"
+              fetchpriority={light === 'day' ? 'high' : 'auto'}
+            />
+          </picture>
+        ))
+      }
+      {!PAPER_ONLY && <canvas id="ink-world" />}
+    </div>
+    <div
+      class="ink-front"
+      data-form={vertical ? 'vertical' : 'horizontal'}
+      data-lines={vertical ? lines.length : undefined}
+      style={'--ink-length:' + longest}
+    >
+      <h1
+        aria-label={inscription}
+        data-size={inscription.length > 40 ? 'long' : inscription.length > 20 ? 'medium' : 'short'}
+      >
+        {
+          vertical ? (
+            <>
+              <span class="sr-only">{inscription}</span>
+              {lines.map((line, i) => (
+                <span aria-hidden="true" class="ink-line" style={'--ink-line:' + i}>
+                  {line}
+                </span>
+              ))}
+            </>
+          ) : (
+            inscription
+          )
+        }
+      </h1>
+      <div class="ink-sign" aria-hidden="true">
+        {author && author.length <= 14 && <span>{author}</span>}
+        <Stamp />
+      </div>
+    </div>
+    {
+      !PAPER_ONLY && (
+        <>
+          <aside class="ink-caption" hidden data-theme-protected>
+            <div class="ink-verse-title">
+              <>
+                <span class="ink-order" />
+                <h2 />
+              </>
+            </div>
+            <p class="ink-hint" />
+            <div class="ink-wish" hidden>
+              <label for="ink-wish-input">灯上题字</label>
+              <input
+                id="ink-wish-input"
+                maxlength="12"
+                placeholder="写下心愿 · 可留空"
+                autocomplete="off"
+                spellcheck="false"
+                enterkeyhint="send"
+              />
+            </div>
+            <button class="ink-act" type="button">
+              <svg
+                width="17"
+                height="17"
+                viewBox="0 0 20 20"
+                aria-hidden="true"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.5"
+              >
+                <circle cx="10" cy="10" r="8.2" stroke-dasharray="40 2 6 3" />
+                <circle cx="10" cy="10" r="3" fill="currentColor" stroke="none" />
+              </svg>
+              <span />
+            </button>
+            <span class="ink-feedback" role="status" />
+          </aside>
+          <div class="ink-writer" data-theme-protected hidden>
+            <div class="ink-tools" role="group" aria-label="笔墨">
+              <button type="button" data-tool="ink" aria-pressed="true">
+                <i />
+                水墨
+              </button>
+              <button type="button" data-tool="red" aria-pressed="false">
+                <i />
+                朱砂
+              </button>
+              <button type="button" data-tool="stamp" aria-pressed="false">
+                <Stamp />
+                钤印
+              </button>
+              <span />
+              <button type="button" data-sheet="undo" disabled>
+                撤销
+              </button>
+              <button type="button" data-sheet="redo" disabled>
+                重做
+              </button>
+            </div>
+            <div class="ink-tools" role="group" aria-label="画作">
+              <button type="button" data-sheet="clear">
+                清空
+              </button>
+              <button type="button" data-sheet="save">
+                保存画作
+              </button>
+              <button type="button" data-sheet="finish">
+                收笔
+              </button>
+            </div>
+          </div>
+        </>
+      )
+    }
+    <div class="ink-controls" data-theme-protected>
+      <nav class="ink-indicator" aria-label="水墨七幕" hidden>
+        <button
+          type="button"
+          class="ink-picker"
+          aria-expanded="false"
+          aria-controls="ink-stops"
+          aria-label="选择场景"
+        >
+          <span>一</span>
+          <svg width="12" height="10" viewBox="0 0 12 10" fill="none" aria-hidden="true"
+            ><path d="M2 7L6 3L10 7" stroke="currentColor" stroke-width="1.5"></path></svg
+          >
+        </button>
+        <div id="ink-stops">
+          {
+            chapters.map(({ name }, i) => (
+              <button
+                type="button"
+                data-stop={i}
+                title={name}
+                aria-label={'第' + '一二三四五六七'[i] + '幕 · ' + name}
+              >
+                <>
+                  <span>{'一二三四五六七'[i]}</span>
+                  <em>{name}</em>
+                </>
+              </button>
+            ))
+          }
+        </div>
+      </nav>
+      <div class="ink-actions">
+        <button type="button" class="ink-advance" hidden>
+          <span>近看渔舟</span><b>下一幕</b>
+          <svg width="16" height="24" viewBox="0 0 16 24" fill="none" aria-hidden="true">
+            <path
+              d="M8 1v21l-6-8m6 8 5-6"
+              stroke="currentColor"
+              stroke-width="1.4"
+              stroke-linecap="round"
+              stroke-linejoin="round"></path>
+          </svg>
+        </button>
+        <a class="ink-read" href="#ink-reading">直接阅读</a>
+      </div>
+      <div class="ink-switches">
+        <button
+          type="button"
+          class="ink-tour"
+          hidden
+          aria-label="自动游览"
+          title="自动游览"
+          aria-pressed="false"
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="9.5"></circle>
+            <path class="ink-begin" d="M10 7.5l6.5 4.5-6.5 4.5Z" fill="currentColor" stroke-linejoin="round"
+            ></path>
+            <rect class="ink-end" x="9" y="9" width="6" height="6" fill="currentColor"></rect>
+          </svg>
+          <span>自动游览</span>
+        </button>
+        <button
+          type="button"
+          class="ink-sound"
+          aria-label="关闭交互声"
+          title="关闭交互声"
+          aria-pressed="true"
+          hidden
+        >
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            stroke-width="1.6"
+            aria-hidden="true"
+          >
+            <path d="M3 9h4l5-5v16l-5-5H3z"></path>
+            <path class="ink-volume" d="M15.5 8a6 6 0 0 1 0 8M18.5 5a10 10 0 0 1 0 14"></path>
+            <path class="ink-mute" d="m16 10 5 5m0-5-5 5"></path>
+          </svg>
+        </button>
+        <button type="button" class="ink-still" hidden aria-label="暂停画面" title="暂停画面">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.7"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path class="ink-pause" d="M8.5 5v14m7-14v14"></path>
+            <path class="ink-play" d="M6 4l13 8-13 8Z" stroke-linejoin="round"></path>
+          </svg>
+        </button>
+        <button
+          class="ink-view"
+          type="button"
+          hidden
+          aria-pressed="false"
+          title="隐藏题字"
+          aria-label="隐藏题字"
+        >
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.6"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M3 9V4h5m8 0h5v5m0 6v5h-5M8 20H3v-5"></path>
+            <path d="m6 15 4-5 3 4 2-2 3 3"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+<section id="ink-reading" class="ink-colophon" tabindex="-1" aria-label="个人介绍">
+  <a class="ink-profile" href="/about">
+    {site.avatar_url && <img alt="" src={site.avatar_url} width="54" height="54" loading="lazy" />}
+    <span
+      >{site.owner_name}{
+        site.owner_alias && site.owner_alias !== site.owner_name && <small>{site.owner_alias}</small>
+      }</span
+    >
+  </a>
+  {
+    (subtitle || extended) && (
+      <p>
+        {extended && <span class="ink-verse">{quote}</span>}
+        {subtitle}
+      </p>
+    )
+  }
+  <SocialLinks settings={site} />
+</section>
+
+<script>
+  import { bindScroll, reserveScroll } from './scroll';
+  declare const __LUMEN_PAPER_ONLY__: boolean;
+  const landscape = __LUMEN_PAPER_ONLY__ ? null : () => import('./scene');
+  let release: (() => void) | undefined;
+  const stop = () => {
+    release?.();
+    release = undefined;
+  };
+  document.addEventListener('astro:before-swap', (event) => {
+    stop();
+    if (landscape && event.navigationType === 'traverse') reserveScroll(event.newDocument);
+  });
+  document.addEventListener('astro:page-load', () => {
+    stop();
+    const root = document.querySelector<HTMLElement>('.ink-journey');
+    if (root) release = bindScroll(root, landscape);
+  });
+</script>

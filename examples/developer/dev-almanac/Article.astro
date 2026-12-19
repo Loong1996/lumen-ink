@@ -1,0 +1,24 @@
+---
+import type { ThemeSite, ResolvedTheme } from '@lumen/theme';
+interface Props {
+  site: ThemeSite;
+  theme: ResolvedTheme;
+  title?: string;
+  activeNav: string;
+}
+const { site } = Astro.props;
+---
+
+<section class="almanac-essay">
+  <slot />
+  <a href="/posts">返回 {site.brand_title} · 文稿年表</a>
+</section>
+<style>
+  .almanac-essay > a {
+    display: block;
+    margin: 0 auto 2rem;
+    text-align: center;
+    font: 500 16px/2 var(--theme-font);
+    color: var(--lumen-accent);
+  }
+</style>

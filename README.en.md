@@ -64,6 +64,18 @@ Seed flags apply only when a database is created. `SEED_DEMO=true` loads sample 
 
 [Studio guide and mobile screenshots](./docs/studio.md) · [Paper homepage](./docs/screenshots/washi.webp) · [Split preview](./docs/screenshots/studio-preview.webp)
 
+## Theme development
+
+Open **外观管理** in Studio to preview, activate and customize a theme. The full build includes the autumn tour, **烟岚渡** (a 3D Chinese ink landscape), a dedicated paper theme, a magazine layout and a minimalist journal. Each theme keeps its own settings.
+
+![A calligraphic inscription, a lone skiff and the mountain temple](./public/themes/ink.webp)
+
+Explore the seven scenes of [烟岚渡](./docs/themes.md#ink) at your own pace or choose **自动游览** for an 84-second tour. Steer a boat, feed the koi, call down rain, ring the temple bell and follow the waterfall up to the summit. Launch a lantern above the clouds, then look back at the same ridge through the study window. Draw in ink, add a seal and save the paper as a PNG. Select **直接阅读** to skip to the posts. The paper build shows a still landscape. The full build also starts with a still image when WebGL 2 is unavailable or reduced motion is requested.
+
+- Try the [Tidal Notes ZIP](./examples/themes/tidal-notes-1.0.0.zip) using **安装主题**. Declarative ZIP packages use a versioned manifest and local images. They support live switching, updates and rollback without rebuilding. [Package format and commands](./docs/theme-packages.md)
+- Run `npm run theme:create -- my-theme` for a portable theme or `npm run theme:source -- dev-almanac` for an Astro starter. Source components run as trusted server code and must be reviewed and built with the site. [Development guide](./docs/themes.md#source)
+- Set `LUMEN_SAFE_THEME=true` at runtime and restart to force the built-in default without losing installed themes or overrides.
+
 <a id="deployment"></a>
 
 ## Deployment and recovery

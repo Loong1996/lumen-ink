@@ -1,5 +1,7 @@
 ---
 import { PAPER_ONLY } from '../lib/edition';
+import { navigation } from '../lib/themes/links';
+import { defaultMenu } from '../lib/themes/catalog';
 import type { SiteSettings } from '../lib/database';
 
 interface Props {
@@ -8,25 +10,14 @@ interface Props {
   defaultScene: 'sky' | 'washi';
 }
 const { settings, activeNav, defaultScene } = Astro.props;
-const ambientSoundEnabled = settings.enable_ambient_sound !== '0';
-const navItems = [
-  { key: 'home', label: '首页', href: '/' },
-  { key: 'posts', label: '文稿', href: '/posts' },
-  { key: 'notes', label: '手记', href: '/notes' },
-  { key: 'curations', label: '拾遗', href: '/curations' },
-  { key: 'projects', label: '项目', href: '/projects' },
-  { key: 'friends', label: '邻里', href: '/friends' },
-  { key: 'timeline', label: '时光', href: '/timeline' },
-  { key: 'about', label: '关于', href: '/about' },
-];
-
-const mobileMainNav = [
-  { key: 'home', label: '首页', href: '/' },
-  { key: 'posts', label: '文稿', href: '/posts' },
-  { key: 'notes', label: '手记', href: '/notes' },
-  { key: 'curations', label: '拾遗（书影音与好物）', href: '/curations' },
-  { key: 'timeline', label: '时光', href: '/timeline' },
-];
+const paper=PAPER_ONLY || Astro.locals.theme?.engine==='washi';
+const ambientSoundEnabled = !paper && settings.enable_ambient_sound !== '0';
+const links=Astro.locals.theme?.options.menu || defaultMenu;
+const navItems=navigation(links,Astro.url,activeNav);
+const standard=JSON.stringify(links)===JSON.stringify(defaultMenu);
+const mobileMainNav = standard ? [
+  navItems[0],navItems[1],navItems[2],{...navItems[3],label:'拾遗（书影音与好物）'},navItems[6],
+] : navItems;
 ---
 
 <header
@@ -64,12 +55,10 @@ const mobileMainNav = [
     <nav aria-label="主导航" class="lumen-dock-pill flex items-center">
       <ul class="flex list-none items-center gap-[3px]" style="font-family: var(--font-lumen-serif);">
         {navItems.map((item) => {
-          const isActive = activeNav === item.key;
           return (
             <li>
               <a
-                href={item.href}
-                aria-current={isActive ? 'page' : undefined}
+                {...item.link}
                 class="inline-flex items-center rounded-full px-2.5 text-[12.5px] lg:px-3 lg:text-[13px]"
               >
                 {item.label}
@@ -99,7 +88,7 @@ const mobileMainNav = [
         </button>
       )}
 
-      {!PAPER_ONLY && (<>
+      {!paper && (<>
       <button
         type="button"
         id="scene-toggle-btn"
@@ -189,17 +178,16 @@ const mobileMainNav = [
           <!-- Primary Serif Vertical List -->
           <nav aria-label="移动端主导航" class="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
             {mobileMainNav.map((item) => {
-              const isActive = activeNav === item.key;
+              const isActive = !!item.link['aria-current'];
               return (
                 <a
-                  href={item.href}
-                  aria-current={isActive ? 'page' : undefined}
+                  {...item.link}
                   class:list={[
                     'flex items-center justify-between py-3 font-serif text-copy-15 transition-colors',
                     isActive ? 'font-medium text-accent' : 'text-neutral-9 hover:text-accent',
                   ]}
                 >
-                  <span>{item.label}</span>
+                  <span class="[overflow-wrap:anywhere]">{item.label}</span>
                   {isActive && <span class="size-1.5 rounded-full bg-accent"></span>}
                 </a>
               );
@@ -210,9 +198,9 @@ const mobileMainNav = [
           <div class="border-t border-black/[0.05] py-3.5 dark:border-white/[0.06]">
             <div class="mb-2 text-caption-10 text-neutral-5">更多</div>
             <div class="mobile-links flex flex-wrap items-center text-copy-14 text-neutral-8">
-              <a href="/friends" class="hover:text-accent">邻里</a>
+              {standard && <><a href="/friends" class="hover:text-accent">邻里</a>
               <a href="/projects" class="hover:text-accent">项目</a>
-              <a href="/about" class="hover:text-accent">关于</a>
+              <a href="/about" class="hover:text-accent">关于</a></>}
               {settings.enable_comments !== '0' && (
                 <a href="/about#guestbook" class="hover:text-accent">来信</a>
               )}
@@ -223,7 +211,7 @@ const mobileMainNav = [
           <!-- Utility + Studio Action Row -->
           <div class="mobile-tools flex flex-wrap items-center justify-between border-t border-black/[0.05] py-2 text-copy-13 text-neutral-8 dark:border-white/[0.06]">
             <button type="button" id="mob-search-btn" class="hover:text-neutral-10">检索</button>
-            {!PAPER_ONLY && (<>
+            {!paper && (<>
             <button type="button" id="mob-scene-btn" class="hover:text-neutral-10">切换意境</button>
             </>)}
             <button type="button" id="mob-theme-btn" class="hover:text-neutral-10">明暗</button>
@@ -302,6 +290,9 @@ const mobileMainNav = [
 </div>
 
 <style>
+  #site-header nav {min-width:0;overflow:auto;scrollbar-width:thin;}
+  #site-header nav ul {width:max-content;}
+  #site-header .lumen-dock-pill:last-child {flex:none;}
   #mobile-dock {
     bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px));
   }

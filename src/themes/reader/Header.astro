@@ -1,0 +1,63 @@
+---
+import type { ResolvedTheme, ThemeSite } from '../../lib/themes/types';
+import { navigation } from '../../lib/themes/links';
+import Icon from './Icon.astro';
+import Stamp from '../ink/Stamp.astro';
+
+interface Props {
+  site: ThemeSite;
+  theme: ResolvedTheme;
+  activeNav: string;
+}
+const { site, theme, activeNav } = Astro.props;
+const items = navigation(theme.options.menu, Astro.url, activeNav);
+// Let long custom menu labels wrap inside the menu rather than squeezing the brand.
+const compact = items.length > 8 || items.reduce((width, item) => width + item.label.length, 0) > 24;
+---
+
+<header id="reader-header" class="reader-header reader-frame" data-theme-part="header">
+  <div class="reader-bar" data-compact={compact || undefined}>
+    <a class="reader-brand" href="/" aria-label={site.brand_title + '，首页'}>
+      {theme.engine === 'folio' && <Icon name="peaks" />}
+      {theme.engine === 'ink' && <Stamp />}
+      <span title={site.brand_title}>{site.brand_title}</span>
+    </a>
+    <nav class="reader-nav" aria-label="主导航">
+      {items.map(({ label, external, link }) => (
+        <a {...link}>
+          {label}
+          {external && <Icon name="external" />}
+        </a>
+      ))}
+    </nav>
+    <div class="reader-tools">
+      <button
+        type="button"
+        id="open-search-btn"
+        title="搜索本站 (⌘K / Ctrl K)"
+        aria-label="全站搜索"
+        aria-controls="search-modal"
+      >
+        <Icon name="search" />
+      </button>
+      <button type="button" id="theme-toggle-btn" title="切换明暗主题" aria-label="切换明暗主题">
+        <Icon name="sun" />
+        <Icon name="moon" />
+      </button>
+      <details class="reader-menu">
+        <summary aria-label="导航菜单">
+          <Icon name="menu" />
+          <Icon name="close" />
+        </summary>
+        <nav class="reader-menu-list" aria-label="移动端主导航">
+          {items.map(({ label, external, link }) => (
+            <a {...link}>
+              {label}
+              {external && <Icon name="external" />}
+            </a>
+          ))}
+        </nav>
+      </details>
+    </div>
+  </div>
+</header>

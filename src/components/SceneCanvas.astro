@@ -8,7 +8,7 @@ interface Props {
 const { isHome = false } = Astro.props;
 ---
 
-{isHome && !PAPER_ONLY && <SceneLoader />}
+{isHome && !PAPER_ONLY && Astro.locals.theme?.engine==='lumen' && <SceneLoader />}
 <div id="lumen-sky-backdrop" aria-hidden="true" class="pointer-events-none fixed inset-0 z-0"></div>
 
 <!-- Switchable Handmade Washi Paper Layer (visible only when data-scene="washi") -->

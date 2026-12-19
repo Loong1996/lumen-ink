@@ -62,7 +62,7 @@ const landscape = `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="
   <path fill="none" stroke="#102f2c" stroke-width="3.5" stroke-linecap="round" d="M470 128q11-3 23 7 8-11 18-13M511 153q8-1 14 4 5-8 12-9M445 155q6-1 10 4 3-5 8-6"/>
 </svg>`;
 
-const reserved = new Set(['lettra', 'share.png', 'profile/autumn.png', 'paper-leaf.svg']);
+const reserved = new Set(['lettra', 'share.png', 'profile/autumn.png', 'paper-leaf.svg', 'themes/lumen.webp', 'themes/ink/cun.webp']);
 const scenePreview =
   /^(?:docs\/)?screenshots\/(?:hero-(?:light|dark)|(?:desk|pond|portal|shore|sky)-light|setup)\.(?:png|webp|avif|jpe?g)$/;
 

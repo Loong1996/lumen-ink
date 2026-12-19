@@ -4,6 +4,7 @@ import PostPanel from '../components/studio/PostPanel.astro';
 import EntryPanel from '../components/studio/EntryPanel.astro';
 import CommentPanel from '../components/studio/CommentPanel.astro';
 import ProfilePanel from '../components/studio/ProfilePanel.astro';
+import AppearancePanel from '../components/studio/AppearancePanel.astro';
 import VisitorPanel from '../components/studio/VisitorPanel.astro';
 import RequestsPanel from '../components/studio/RequestsPanel.astro';
 import PlacementPanel from '../components/studio/PlacementPanel.astro';
@@ -53,6 +54,7 @@ const groups = [
   {
     title: '管理',
     entries: [
+      ['appearance', '外观管理', null],
       ['profile', '站点设置', null],
       ['ad', '广告管理', null],
       ['snippet', '代码注入', null],
@@ -268,6 +270,15 @@ const groups = [
             <CommentPanel comments={comments} owner={settings.owner_name} />
             <VisitorPanel visitorProfiles={visitorProfiles} visitLogs={visitLogs} stats={getSiteStats()} />
             <RequestsPanel data={operations} />
+            <AppearancePanel
+              brand={settings.brand_title}
+              owner={settings.owner_name}
+              intro={settings.hero_subtitle}
+              articles={posts
+                .filter((post) => !post.draft && !post.access_password)
+                .slice(0, 2)
+                .map(({ title, summary, category }) => ({ title, summary, category }))}
+            />
             <ProfilePanel
               settings={settings}
               envManagedPw={isEnvManagedPassword()}

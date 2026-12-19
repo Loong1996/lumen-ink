@@ -1,0 +1,28 @@
+---
+/**
+ * Only precompiled, trusted Astro components can supply the override slot.
+ * A failed override is local to this region, so the built-in view still works.
+ */
+interface Props {
+  region: string;
+  outlet?: string;
+}
+const { outlet } = Astro.props;
+let rendered = '';
+if (Astro.slots.has('override')) {
+  try {
+    rendered = await Astro.slots.render('override');
+  } catch {
+    console.warn('[Lumen Ink] 使用内置模板替代不可用的主题组件', Astro.props.region);
+  }
+}
+---
+
+{rendered.trim() && (!outlet || rendered.split(outlet).length === 2) ? (
+  <>
+    <Fragment set:html={rendered} />
+    <slot name="supplement" />
+  </>
+) : (
+  <slot />
+)}

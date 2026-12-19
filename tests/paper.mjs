@@ -7,6 +7,8 @@ import { startSite } from './fixture.mjs';
 
 test('paper distribution contains no 3D renderer, demo materials, or Draco decoders', async () => {
   const files = await readdir(new URL('../dist/client/', import.meta.url), { recursive: true });
+  assert.ok(!files.includes('themes/ink/cun.webp'));
+  assert.ok(files.includes('themes/ink/day.webp'));
   assert.ok(files.includes('paper-leaf.svg'), 'Build the paper edition before running this suite');
   assert.deepEqual(
     files.filter((file) => /(^|[/\\])(lettra|three-|draco_|engine\.)|\.(?:glb|mp4|mp3)$/i.test(file)),
@@ -84,5 +86,17 @@ test('paper install, public pages and Studio stay usable without scene resources
   await expect(page.locator('#settings-home .save-state')).toHaveText('已保存');
   await page.goto(base + '/', { waitUntil: 'networkidle' });
   await expect(page.locator('#hero-stage')).toContainText('轻量阅读');
+  const response = await page.request.get(base + '/api/themes');
+  const { state } = await response.json();
+  const switched = await page.request.post(base + '/api/themes', {
+    data: { action: 'activate', id: 'ink', revision: state.revision },
+  });
+  assert.equal(switched.status(), 200);
+  await page.goto(base + '/', { waitUntil: 'networkidle' });
+  await expect(page.locator('.ink-journey[data-paper]')).toBeVisible();
+  await expect(page.locator('#ink-world')).toHaveCount(0);
+  await expect(page.locator('.ink-still')).toBeHidden();
+  await page.locator('.ink-read').click();
+  await expect(page.locator('.reader-post').first()).toContainText('纸上测试');
   assert.deepEqual(problems, []);
 });

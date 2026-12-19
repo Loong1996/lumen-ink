@@ -1,0 +1,66 @@
+html:root[data-lumen-theme] {
+  --color-root-bg: var(--theme-day);
+}
+html:root[data-lumen-theme][data-theme='dark'] {
+  --color-root-bg: var(--theme-night);
+}
+html:is([data-engine='folio'], [data-engine='minimal'], [data-engine='ink']) {
+  --surface-paper: var(--color-root-bg);
+}
+html:is([data-engine='folio'], [data-engine='minimal'], [data-engine='ink']) #theme-content {
+  min-width: 0;
+  font-family: var(--theme-font);
+}
+html[data-lumen-theme] #essay-article {
+  max-width: min(100%, var(--theme-width));
+  min-width: 0;
+}
+html[data-lumen-theme] .lumen-inner-sheet:not(#scene-sheet) {
+  border-radius: var(--theme-radius);
+}
+html[data-lumen-theme] .lumen-inner-sheet #essay-prose {
+  overflow-wrap: anywhere;
+}
+#theme-content .theme-body-frame {
+  min-width: 0;
+}
+.theme-notices {
+  width: min(var(--theme-width), 100% - 2rem);
+  margin: 0 auto;
+  padding-bottom: 30px;
+  color: var(--n-7);
+  font: 14px/1.6 var(--font-sans);
+  overflow-wrap: anywhere;
+}
+.theme-notices #filing-links {
+  color: var(--n-8);
+}
+.theme-notices #filing-links a:hover {
+  color: var(--lumen-accent);
+}
+.theme-notices #filing-links a {
+  padding: 7px;
+}
+.theme-notices strong {
+  color: var(--n-9);
+}
+.theme-notices .visit-totals {
+  justify-content: center;
+  flex-wrap: wrap;
+}
+.expired-preview {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 90;
+  max-width: calc(100% - 2rem);
+  padding: 14px 18px;
+  border-radius: 12px;
+  background: #153b35;
+  color: white;
+  font: 500 14px/1.6 var(--font-sans);
+}
+.expired-preview a {
+  margin-left: 0.75rem;
+  text-decoration: underline;
+}

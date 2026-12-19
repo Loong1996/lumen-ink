@@ -5,10 +5,7 @@ export class PayloadTooLargeError extends Error {
   }
 }
 
-export async function readBoundedJson<T = Record<string, unknown>>(
-  request: Request,
-  maxBytes = 32 * 1024
-): Promise<T> {
+export async function readBoundedBytes(request: Request, maxBytes: number) {
   if (!request.body) {
     throw new SyntaxError('Empty body');
   }
@@ -40,7 +37,14 @@ export async function readBoundedJson<T = Record<string, unknown>>(
     offset += chunk.byteLength;
   }
 
-  const text = new TextDecoder('utf-8').decode(merged);
+  return merged;
+}
+
+export async function readBoundedJson<T = Record<string, unknown>>(
+  request: Request,
+  maxBytes = 32 * 1024
+): Promise<T> {
+  const text = new TextDecoder('utf-8').decode(await readBoundedBytes(request, maxBytes));
   return JSON.parse(text) as T;
 }
 

@@ -1,4 +1,10 @@
 function rememberPreference(key: 'theme' | 'scene', value: string) {
+  if (document.documentElement.hasAttribute('data-theme-preview')) {
+    const preview = new URL(location.href);
+    preview.searchParams.set(key, value);
+    history.replaceState(history.state, '', preview);
+    return;
+  }
   // Even if storage is unavailable the current tab can switch normally.
   try {
     localStorage.setItem('lumen-' + key, value);

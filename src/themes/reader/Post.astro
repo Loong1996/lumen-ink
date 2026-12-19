@@ -1,0 +1,37 @@
+---
+import type { ThemePost } from '../../lib/themes/types';
+import Icon from './Icon.astro';
+
+interface Props {
+  post: ThemePost;
+  summary: boolean;
+  archive?: boolean;
+  lead?: boolean;
+}
+const { post, summary, archive = false, lead = false } = Astro.props;
+const Heading = archive ? 'h2' : 'h3';
+const date = post.created_at.slice(0, 10);
+const excerpt = summary && !post.locked && post.summary.trim() && post.summary !== post.title;
+---
+
+<a class="reader-post" data-lead={lead || undefined} href={'/posts/' + encodeURIComponent(post.slug)}>
+  <time datetime={date}>{date}</time>
+  <div class="reader-post-meta">
+    {post.pinned === 1 && <span class="reader-pin">置顶</span>}
+    {post.category && <span>{post.category}</span>}
+    {post.locked === 1 && (
+      <span class="reader-lock">
+        <Icon name="lock" />
+        暗语保护
+      </span>
+    )}
+    {post.ai_generated === 1 && <span>含 AI 生成内容</span>}
+  </div>
+  <Heading>{post.title}</Heading>
+  {excerpt && <p class="reader-excerpt">{post.summary}</p>}
+  {lead && (
+    <span class="reader-open">
+      {post.locked ? '前往解锁' : '阅读全文'} <Icon name="forward" />
+    </span>
+  )}
+</a>

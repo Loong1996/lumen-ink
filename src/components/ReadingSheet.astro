@@ -2,73 +2,12 @@
 import { isPublicLink } from '../lib/validation';
 import PlacementSlot from './PlacementSlot.astro';
 import WritingHeatmap from './WritingHeatmap.astro';
-import { db, listPublishedPosts, type SiteSettings, type getSiteStats } from '../lib/database';
-
-interface Props {
-  settings: SiteSettings;
-  stats: ReturnType<typeof getSiteStats>;
-}
-const { settings, stats } = Astro.props;
-
-type NoteItem = {
-  id: number;
-  title: string;
-  content: string;
-  created_at: string;
-};
-
-type ProjectItem = {
-  id: number;
-  name: string;
-  tagline: string;
-  description: string;
-  status: string;
-  tech_stack: string;
-  demo_url: string;
-  repo_url: string;
-};
-
-type CommentItem = {
-  author: string;
-  content: string;
-};
-
-type CurationMini = {
-  id: number;
-  title: string;
-  status: string;
-  created_at: string;
-};
-
-const recentPosts = listPublishedPosts({ limit: 5 });
-
-const recentNotes = db
-  .prepare(
-    'SELECT id, title, substr(content, 1, 180) AS content, created_at FROM notes WHERE is_private = 0 ORDER BY id DESC LIMIT 2'
-  )
-  .all() as NoteItem[];
-
-const featuredProjects = db
-  .prepare(
-    'SELECT id, name, tagline, description, status, tech_stack, demo_url, repo_url FROM projects ORDER BY sort_order ASC, id DESC LIMIT 3'
-  )
-  .all() as ProjectItem[];
-
-const lettersEnabled = settings.enable_comments !== '0';
-const latestLetter = lettersEnabled ? db
-  .prepare(
-    `SELECT author, content FROM published_comments
-     WHERE is_owner = 0 AND (
-       target_key IN ('guestbook', 'friends')
-       OR target_key IN (SELECT 'post:' || slug FROM posts WHERE draft = 0 AND access_password = '')
-     )
-     ORDER BY id DESC LIMIT 1`
-  )
-  .get() as CommentItem | undefined : undefined;
-
-const recentCurations = db
-  .prepare('SELECT id, title, status, created_at FROM curations ORDER BY id DESC LIMIT 2')
-  .all() as CurationMini[];
+import type { HomeModel } from '../lib/themes/types';
+interface Props { model: HomeModel; }
+const {
+  site:settings,stats,posts:recentPosts,notes:recentNotes,projects:featuredProjects,
+  curations:recentCurations,lettersEnabled,latestLetter
+}=Astro.props.model;
 
 const hasPosts = recentPosts.length > 0;
 const hasMusings = recentNotes.length + recentCurations.length > 0;

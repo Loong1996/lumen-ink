@@ -17,3 +17,6 @@ public/lettra/compact/
 backups/
 playwright-report/
 test-results/
+
+# Locally packed themes
+theme-dist/

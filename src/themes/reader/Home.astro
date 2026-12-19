@@ -1,0 +1,159 @@
+---
+import type { HomeModel, ResolvedTheme, ThemeBlock } from '../../lib/themes/types';
+import Intro from './Intro.astro';
+import InkScroll from '../ink/Scroll.astro';
+import Post from './Post.astro';
+import Icon from './Icon.astro';
+
+interface Props {
+  model: HomeModel;
+  theme: ResolvedTheme;
+}
+const { model, theme } = Astro.props;
+const { site, notes, projects, curations, latestLetter, lettersEnabled, stats } = model;
+const { home, postLimit, showSummary } = theme.options;
+const posts = model.posts.slice(0, postLimit);
+const folio = theme.engine === 'folio';
+const kinds: Record<string, string> = { book: '书', screen: '影', music: '乐', gear: '物' };
+const available: Record<ThemeBlock, boolean> = {
+  intro: true,
+  posts: !!posts.length,
+  notes: !!notes.length,
+  projects: !!projects.length,
+  curations: !!curations.length,
+  letter: lettersEnabled,
+  heatmap: !!(stats.postCount || stats.noteCount || curations.length),
+};
+// Keep the placement even when the owner removes the post block or has no posts.
+const order: (ThemeBlock | 'middle')[] = [...home];
+order.splice(home.includes('posts') ? home.indexOf('posts') + 1 : 1, 0, 'middle');
+---
+
+<div class="reader-home reader-frame" data-theme-part="home">
+  {!home.includes('intro') && <h1 class="sr-only">{site.brand_title}</h1>}
+  <div class="reader-sections">
+    {!home.some((key) => available[key]) && <p class="reader-empty">这里还没有公开的内容。</p>}
+    {
+      order.map((key) => {
+        if (key === 'middle') return <slot name="middle" />;
+        if (!available[key]) return null;
+        if (key === 'intro')
+          return theme.engine === 'ink' ? <InkScroll {site} {theme} /> : <Intro {site} {theme} />;
+        if (key === 'posts')
+          return (
+            <section class="reader-section" data-theme-block="posts">
+              <div class="reader-heading">
+                <h2>近期文稿</h2>
+                <a href="/posts">
+                  全部文稿 <Icon name="forward" />
+                </a>
+              </div>
+              <div class="reader-posts">
+                {posts.map((post, index) => (
+                  <Post post={post} summary={showSummary} lead={folio && index === 0} />
+                ))}
+              </div>
+            </section>
+          );
+        if (key === 'projects')
+          return (
+            <section class="reader-section" data-theme-block="projects">
+              <div class="reader-heading">
+                <h2>项目</h2>
+                <a href="/projects">
+                  全部项目 <Icon name="forward" />
+                </a>
+              </div>
+              <div class="reader-projects">
+                {projects.map((project) => (
+                  <a href={'/projects#project-' + project.id}>
+                    <h3>
+                      {project.name} <Icon name="external" />
+                    </h3>
+                    <p>{project.tagline}</p>
+                    {folio && project.tech_stack && (
+                      <small>{project.tech_stack.split(',').filter(Boolean).join(' · ')}</small>
+                    )}
+                  </a>
+                ))}
+              </div>
+            </section>
+          );
+        if (key === 'notes')
+          return (
+            <section class="reader-section reader-sidenote" data-theme-block="notes">
+              <div class="reader-heading">
+                <h2>手记</h2>
+                <a href="/notes">
+                  全部手记 <Icon name="forward" />
+                </a>
+              </div>
+              <div class="reader-asides">
+                {notes.map((note) => (
+                  <a class="reader-note" href={'/notes#note-' + note.id}>
+                    <time datetime={note.created_at.slice(0, 10)}>{note.created_at.slice(0, 10)}</time>
+                    {note.title && <h3>{note.title}</h3>}
+                    <p>{note.content}</p>
+                  </a>
+                ))}
+              </div>
+            </section>
+          );
+        if (key === 'curations')
+          return (
+            <section class="reader-section reader-sidenote" data-theme-block="curations">
+              <div class="reader-heading">
+                <h2>拾遗</h2>
+                <a href="/curations">
+                  全部拾遗 <Icon name="forward" />
+                </a>
+              </div>
+              <div class="reader-asides">
+                {curations.map((item) => (
+                  <a class="reader-collection" href={'/curations#curation-' + item.id}>
+                    <span aria-hidden="true">{kinds[item.kind] || '集'}</span>
+                    <div>
+                      <h3>{item.title}</h3>
+                      <p>
+                        {item.status}{' '}
+                        <time datetime={item.created_at.slice(0, 10)}>{item.created_at.slice(0, 10)}</time>
+                      </p>
+                    </div>
+                  </a>
+                ))}
+              </div>
+            </section>
+          );
+        if (key === 'letter')
+          return (
+            <section class="reader-section" data-theme-block="letter">
+              <div class="reader-heading">
+                <h2>来信</h2>
+                <a href="/about#guestbook">
+                  给我留言 <Icon name="forward" />
+                </a>
+              </div>
+              {latestLetter && (
+                <figure class="reader-letter">
+                  <blockquote>{latestLetter.content}</blockquote>
+                  <figcaption>{latestLetter.author}</figcaption>
+                </figure>
+              )}
+            </section>
+          );
+        return (
+          <section class="reader-section" data-theme-block="heatmap">
+            <div class="reader-heading">
+              <h2>写作足迹</h2>
+              <a href="/timeline">
+                时光轴 <Icon name="forward" />
+              </a>
+            </div>
+            <slot name="heatmap" />
+          </section>
+        );
+      })
+    }
+    <slot name="bottom" />
+  </div>
+</div>

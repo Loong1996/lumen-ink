@@ -13,7 +13,11 @@ export function drawPaper(washiCanvas: HTMLCanvasElement) {
 
   const isDark = document.documentElement.classList.contains('dark');
   const rand = lcg(20261207);
-  washiCtx.fillStyle = isDark ? '#1c1c1e' : '#f7f3ef';
+  const ink = getComputedStyle(document.documentElement)
+    .getPropertyValue(isDark ? '--theme-night' : '--theme-day')
+    .trim();
+  washiCtx.fillStyle =
+    ink && (isDark || ink.toLowerCase() !== '#fefdfa') ? ink : isDark ? '#1c1c1e' : '#f7f3ef';
   washiCtx.fillRect(0, 0, width, height);
 
   const fiberCount = Math.floor((width * height) / 7600);

@@ -1,0 +1,34 @@
+---
+import { randomUUID } from 'node:crypto';
+import { getOverride } from '../lib/themes/developer';
+import ThemeRegion from './ThemeRegion.astro';
+import type { ThemeSite, ResolvedTheme } from '../lib/themes/types';
+interface Props {
+  site: ThemeSite;
+  theme: ResolvedTheme;
+  activeNav: string;
+  title?: string;
+  article?: boolean;
+}
+const { site, theme, activeNav, title, article } = Astro.props;
+const key = article ? 'Article' : 'Page';
+const Frame = await getOverride(theme, key);
+// Evaluate the protected core once. An invalid wrapper cannot remove it or
+// duplicate the comments, reading tools and advertising elements inside it.
+const markup = Frame ? await Astro.slots.render('default') : '';
+// Text in an article (including sample theme code) must not count as an outlet.
+const outlet = Frame ? randomUUID() : '';
+---
+
+{Frame ? (
+  <ThemeRegion region={key} {outlet}>
+    <Fragment slot="override">
+      <Frame {site} {theme} {activeNav} {title}>
+        <div data-lumen-frame-outlet={outlet} class="theme-body-frame" set:html={markup} />
+      </Frame>
+    </Fragment>
+    <Fragment set:html={markup} />
+  </ThemeRegion>
+) : (
+  <slot />
+)}

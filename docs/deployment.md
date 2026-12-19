@@ -15,6 +15,8 @@ Lumen Ink 是单站点的 Node.js 服务，需要长期可写的本地存储。�
 
 这个选项在构建时生效。切换版本请重新构建镜像或重新执行 `npm run build`。完整版中选择「默认首页 → 宣纸」只改变访客初始体验，仍包含全部场景素材。两种构建共用数据库格式，详见[素材和分发说明](./assets.md)。
 
+主题包在部署后通过创作台安装，随数据库持久化，无需额外挂载。源码主题从 `src/themes/developer/` 构建，请在构建镜像前加入审查过的组件和资源。主题异常时可用 `LUMEN_SAFE_THEME=true` 重新创建容器，详见[主题故障恢复](./themes.md#recovery)。此开关不改变广告或注入脚本的运行设置。
+
 ## Docker Compose
 
 首次部署见[快速建站](../README.md#docker-quickstart)。已经有 `.env` 的站点请保留原配置，按需补充[配置模板](../.env.example)的新字段。

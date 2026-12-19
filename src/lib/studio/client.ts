@@ -79,6 +79,19 @@ export function bindStudio() {
     } else logout.disabled = false;
   });
 
+  // Load the appearance tools only when the owner opens this workspace.
+  const appearance = document.getElementById('tab-appearance')!;
+  appearance.addEventListener('studio:appearance', async function load() {
+    appearance.removeEventListener('studio:appearance', load);
+    try {
+      const { bindAppearance } = await import('./appearance');
+      bindAppearance(appearance);
+    } catch {
+      appearance.querySelector('[data-appearance-loading]')!.textContent =
+        '外观管理加载失败，请检查网络后重新打开这个分区。';
+      appearance.addEventListener('studio:appearance', load);
+    }
+  });
   bindNavigation();
   bindUploads();
   bindEntries();

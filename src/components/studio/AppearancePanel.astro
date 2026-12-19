@@ -1,0 +1,284 @@
+---
+import AppearanceEditor from './AppearanceEditor.astro';
+import Icon from './Icon.astro';
+import '../../styles/studio-appearance.css';
+
+interface Props {
+  brand: string;
+  owner: string;
+  intro: string;
+  articles: { title: string; summary: string; category: string }[];
+}
+const sections = [
+  ['library', '主题库', 'library'],
+  ['design', '配色与字体', 'appearance'],
+  ['layout', '页面布局', 'layout'],
+  ['menu', '导航菜单', 'list'],
+  ['css', '自定义 CSS', 'snippet'],
+  ['developer', '开发指南', 'post'],
+] as const;
+const guide = 'https://github.com/Loong1996/lumen-ink/blob/main/docs/';
+---
+
+<section id="tab-appearance" class="studio-panel appearance" hidden>
+  <div class="appearance-top">
+    <nav aria-label="外观分区" class="appearance-tabs">
+      {sections.map(([id, name, icon]) => (
+        <button type="button" data-appearance-target={id} aria-controls={'appearance-' + id}>
+          <Icon name={icon} />
+          {name}
+        </button>
+      ))}
+    </nav>
+    <select id="appearance-section" aria-label="外观分区">
+      {sections.map(([id, name]) => (
+        <option value={id}>{name}</option>
+      ))}
+    </select>
+    <button type="button" id="appearance-install" class="primary" disabled>
+      <Icon name="upload" />
+      安装主题
+    </button>
+  </div>
+
+  <div data-appearance-loading role="status">
+    正在读取主题…
+  </div>
+  <div id="appearance-error" role="alert" hidden>
+    <span></span>
+    <button type="button" id="appearance-reload">
+      重新读取
+    </button>
+  </div>
+  <p id="appearance-safety" class="appearance-notice" hidden></p>
+  <p id="appearance-preview-link" class="appearance-notice" hidden>
+    <a target="_blank" rel="noopener noreferrer">
+      打开预览 <Icon name="external" size={17} />
+    </a>
+    <span>仅限当前登录的站长访问，15 分钟内有效。</span>
+  </p>
+
+  <section id="appearance-library" data-appearance-page="library" hidden>
+    <div id="appearance-current"></div>
+    <div class="appearance-history">
+      <button type="button" data-theme-action="previous" hidden>
+        <Icon name="back" />
+        <span>切回上一主题</span>
+      </button>
+      <button type="button" data-theme-action="restore" hidden>
+        <Icon name="restore" />
+        恢复默认主题
+      </button>
+    </div>
+    <div class="appearance-library-bar">
+      <h2>
+        其他主题 <span id="appearance-count"></span>
+      </h2>
+      <input
+        type="search"
+        id="appearance-search"
+        placeholder="搜索主题、作者或 ID"
+        aria-label="搜索主题、作者或 ID"
+      />
+      <select id="appearance-source" aria-label="筛选主题来源">
+        <option value="">全部来源</option>
+        <option value="builtin">内置主题</option>
+        <option value="package">已安装主题包</option>
+        <option value="developer">开发者主题</option>
+      </select>
+      <button
+        type="button"
+        data-theme-action="reload"
+        class="icon-button"
+        aria-label="刷新主题库"
+        title="刷新主题库"
+      >
+        <Icon name="refresh" />
+      </button>
+    </div>
+    <div id="appearance-themes"></div>
+    <p id="appearance-empty" role="status" class="list-empty" hidden>
+      没有匹配的主题，请更换搜索词或筛选条件。
+    </p>
+
+    <template id="appearance-card">
+      <article class="appearance-card">
+        <div class="appearance-cover" aria-hidden="true">
+          <div class="appearance-fallback">
+            <strong></strong>
+            <span></span>
+            <i></i>
+            <i></i>
+            <i></i>
+          </div>
+          <img alt="" loading="lazy" decoding="async" hidden />
+        </div>
+        <div class="appearance-card-copy">
+          <div class="appearance-source">
+            <span data-current>
+              <Icon name="check" size={16} />
+              当前主题
+            </span>
+            <span data-source></span>
+            <span data-unsaved hidden>
+              有未保存修改
+            </span>
+          </div>
+          <h3 data-title></h3>
+          <p class="appearance-author">
+            <span data-author></span>
+            <span data-version></span>
+          </p>
+          <p data-description></p>
+          <p class="appearance-unavailable" hidden>
+            当前构建不支持此主题。
+          </p>
+          <div class="appearance-buttons">
+            <button type="button" data-theme-action="activate" class="primary">
+              启用
+            </button>
+            <button type="button" data-theme-action="edit">
+              自定义
+            </button>
+            <button type="button" data-theme-action="preview">
+              预览 <Icon name="external" size={16} />
+            </button>
+          </div>
+          <details class="appearance-manage">
+            <summary>
+              管理主题
+              <Icon name="chevron-down" size={17} />
+            </summary>
+            <div class="appearance-tools">
+              <small data-id></small>
+              <small data-full-description hidden></small>
+              <div class="appearance-buttons">
+                <a class="button" data-settings-export download>
+                  导出设置
+                </a>
+                <button type="button" data-theme-action="import">
+                  导入设置
+                </button>
+                <button type="button" data-theme-action="reset">
+                  重置设置
+                </button>
+              </div>
+              <small data-export-help>导出文件只包含此主题在站点上保存的设置。</small>
+              <div data-package>
+                <div class="appearance-buttons">
+                  <button type="button" data-theme-action="update">
+                    上传新版
+                  </button>
+                  <a class="button" data-zip-export download>
+                    导出主题包
+                  </a>
+                  <button type="button" data-theme-action="rollback">
+                    回退版本
+                  </button>
+                  <button type="button" class="danger" data-theme-action="uninstall">
+                    卸载
+                  </button>
+                </div>
+                <small data-current-help>切换到其他主题后才能卸载。</small>
+              </div>
+              <small data-local-help>开发者主题随源码发布，请在源码目录中更新或移除。</small>
+            </div>
+          </details>
+        </div>
+      </article>
+    </template>
+  </section>
+
+  <AppearanceEditor {...Astro.props} />
+
+  <section id="appearance-developer" class="appearance-guide" data-appearance-page="developer" hidden>
+    <div>
+      <h2>制作自己的主题</h2>
+      <p>用清单和图片创建可安装的主题包，或在源码中开发新的页面模板。</p>
+    </div>
+    <div class="appearance-guide-columns">
+      <section>
+        <h3>打包成 ZIP</h3>
+        <p>
+          在项目根目录运行创建命令。使用 <code>folio</code> 做杂志式主页，或选 <code>minimal</code>{' '}
+          做单栏阅读页。调整 <code>theme.json</code> 里的默认配色与栏目顺序，检查通过后再打包。
+        </p>
+        <div class="appearance-command">
+          <pre><code id="appearance-example">{'npm run theme:create -- my-theme\nnpm run theme:check -- themes/my-theme\nnpm run theme:pack -- themes/my-theme'}</code></pre>
+          <button type="button" data-copy-example="appearance-example">
+            <Icon name="copy" size={17} />
+            复制命令
+          </button>
+        </div>
+        <p>
+          ZIP 根目录放 <code>theme.json</code> 和可选的 <code>preview.webp</code>，封面图放在
+          <code>assets/</code>。打包后从 <code>theme-dist/</code> 选择 ZIP 文件安装。更新时保持主题 ID
+          不变，递增版本号。
+        </p>
+        <div class="appearance-buttons">
+          <a class="button" target="_blank" rel="noopener noreferrer" href={guide + 'theme-packages.md'}>
+            主题包规范 <Icon name="external" size={16} />
+          </a>
+          <a
+            class="button"
+            target="_blank"
+            rel="noopener noreferrer"
+            href="https://github.com/Loong1996/lumen-ink/tree/main/examples/themes/tidal-notes"
+          >
+            查看示例源码 <Icon name="external" size={16} />
+          </a>
+        </div>
+      </section>
+      <section>
+        <h3>开发页面模板</h3>
+        <p>
+          想重排组件或写专属交互时，请用 Astro 开发源码主题。只使用审查过的可信源码，修改后需要重新构建。
+          后台上传的 ZIP 只接受主题清单和静态图片。
+        </p>
+        <div class="appearance-command">
+          <pre><code id="appearance-source-example">{'npm run theme:source -- dev-almanac\nnpm run theme:check -- --source src/themes/developer/dev-almanac'}</code></pre>
+          <button type="button" data-copy-example="appearance-source-example">
+            <Icon name="copy" size={17} />
+            复制命令
+          </button>
+        </div>
+        <p>
+          第二条命令检查清单并列出已识别的组件，运行时不会执行主题代码。
+          从首页、文稿目录或页眉等组件开始，未提供的部分沿用基础模板。
+          用独立预览检查手机布局、深浅色与空内容首页。
+        </p>
+        <a class="button" target="_blank" rel="noopener noreferrer" href={guide + 'themes.md'}>
+          阅读开发指南 <Icon name="external" size={16} />
+        </a>
+      </section>
+    </div>
+  </section>
+
+  <dialog id="appearance-file-dialog" class="confirm-dialog" aria-labelledby="appearance-file-title">
+    <form id="appearance-file-form" method="post" enctype="multipart/form-data">
+      <h2 id="appearance-file-title"></h2>
+      <p id="appearance-file-description"></p>
+      <label class="appearance-file-box">
+        <span id="appearance-file-label">选择文件</span>
+        <input
+          type="file"
+          id="appearance-file"
+          name="file"
+          required
+          aria-describedby="appearance-file-help"
+        />
+        <small id="appearance-file-help"></small>
+      </label>
+      <p class="appearance-notice" id="appearance-file-warning" hidden></p>
+      <p role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="appearance-cancel">
+          取消
+        </button>
+        <button type="submit" class="primary">
+          安装主题
+        </button>
+      </div>
+    </form>
+  </dialog>
+</section>

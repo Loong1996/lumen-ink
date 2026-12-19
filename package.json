@@ -22,28 +22,38 @@
     "backup:verify": "node scripts/backup.mjs verify",
     "backup:restore": "node scripts/backup.mjs restore",
     "test:e2e": "playwright test",
-    "test:paper": "node --test tests/paper.mjs"
+    "test:paper": "node --test tests/paper.mjs",
+    "test:theme-source": "node --test tests/theme-source.mjs",
+    "theme:source": "node scripts/theme-source.mjs",
+    "theme:create": "node scripts/theme-cli.mjs create",
+    "theme:check": "node scripts/theme-cli.mjs check",
+    "theme:pack": "node scripts/theme-cli.mjs pack"
   },
   "dependencies": {
     "@astrojs/node": "^9.0.0",
     "@tailwindcss/vite": "^4.1.0",
     "@types/sanitize-html": "^2.16.2",
     "astro": "^5.5.0",
+    "fflate": "^0.8.4",
     "highlight.js": "^11.12.0",
     "marked": "^15.0.0",
     "parse5": "^8.1.1",
+    "postcss": "^8.5.34",
     "qrcode": "^1.5.4",
     "sanitize-html": "^2.18.2",
+    "semver": "^7.8.6",
+    "sharp": "^0.34.5",
     "tailwindcss": "^4.1.0",
-    "three": "^0.187.0"
+    "three": "^0.187.0",
+    "yauzl": "^3.4.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
     "@playwright/test": "^1.66.0",
     "@types/node": "^26.6.11",
     "@types/qrcode": "^1.5.6",
+    "@types/semver": "^7.8.0",
     "@types/three": "^0.187.0",
-    "sharp": "^0.34.5",
     "typescript": "^5.9.3"
   }
 }

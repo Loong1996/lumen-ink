@@ -42,6 +42,9 @@ export function bindNavigation() {
   const panels = document.querySelectorAll<HTMLElement>('.studio-panel');
   const settings = document.querySelectorAll<HTMLElement>('[data-setting-page]');
   const select = document.querySelector<HTMLSelectElement>('#setting-section')!;
+  const appearance = document.getElementById('tab-appearance')!;
+  const appearanceNav = appearance.querySelectorAll<HTMLButtonElement>('[data-appearance-target]');
+  const appearanceSelect = appearance.querySelector<HTMLSelectElement>('#appearance-section')!;
   const arrange = () => {
     drawer.close();
     (compactNav.matches ? drawer : slot).append(nav);
@@ -65,12 +68,29 @@ export function bindNavigation() {
     title.focus();
   });
   let lastSetting = 'identity';
+  let lastAppearance = 'library';
   function activate(route: string, navigate = true) {
     const [requested, section] = route.split('/');
     const tab = Array.from(buttons).find((b) => b.dataset.tabTarget === requested) ?? buttons[0];
     const id = tab.dataset.tabTarget!;
-    if (section && Array.from(settings).some((p) => p.dataset.settingPage === section)) lastSetting = section;
-    const destination = id === 'tab-profile' ? id + '/' + lastSetting : id;
+    if (
+      id === 'tab-profile' &&
+      section &&
+      Array.from(settings).some((p) => p.dataset.settingPage === section)
+    )
+      lastSetting = section;
+    if (
+      id === 'tab-appearance' &&
+      section &&
+      Array.from(appearanceNav).some((b) => b.dataset.appearanceTarget === section)
+    )
+      lastAppearance = section;
+    const destination =
+      id === 'tab-profile'
+        ? id + '/' + lastSetting
+        : id === 'tab-appearance'
+          ? id + '/' + lastAppearance
+          : id;
     if (navigate && location.hash !== '#' + destination) rememberAddress('#' + destination);
     try {
       sessionStorage.setItem('lumen-studio-tab', destination);
@@ -89,6 +109,15 @@ export function bindNavigation() {
       else b.removeAttribute('aria-current');
     }
     select.value = lastSetting;
+    if (id === 'tab-appearance') {
+      appearance.dataset.section = lastAppearance;
+      appearanceSelect.value = lastAppearance;
+      for (const b of appearanceNav) {
+        if (b.dataset.appearanceTarget === lastAppearance) b.setAttribute('aria-current', 'page');
+        else b.removeAttribute('aria-current');
+      }
+      appearance.dispatchEvent(new Event('studio:appearance'));
+    }
     title.textContent = tab.dataset.label!;
     for (const b of document.querySelectorAll<HTMLButtonElement>('[data-open-list]')) {
       b.hidden = b.dataset.openList !== id;
@@ -107,6 +136,26 @@ export function bindNavigation() {
     .getElementById('sidebar-avatar-shortcut')
     ?.addEventListener('click', () => activate('tab-profile/identity'));
   select.addEventListener('change', () => activate('tab-profile/' + select.value));
+  appearanceNav.forEach((button) => {
+    button.addEventListener('click', () => activate('tab-appearance/' + button.dataset.appearanceTarget));
+    button.addEventListener('keydown', (event) => {
+      const index = Array.from(appearanceNav).indexOf(button);
+      const last = appearanceNav.length - 1;
+      if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+      event.preventDefault();
+      const next =
+        event.key === 'Home'
+          ? 0
+          : event.key === 'End'
+            ? last
+            : (index + (event.key === 'ArrowRight' ? 1 : -1) + appearanceNav.length) % appearanceNav.length;
+      appearanceNav[next].focus();
+    });
+  });
+  appearanceSelect.addEventListener('change', () => activate('tab-appearance/' + appearanceSelect.value));
+  appearance.addEventListener('studio:appearance-section', (e) =>
+    activate('tab-appearance/' + (e as CustomEvent<string>).detail)
+  );
   document.querySelectorAll<HTMLButtonElement>('[data-open-list]').forEach((button) =>
     button.addEventListener('click', () => {
       const list = button.getAttribute('aria-expanded') !== 'true';
@@ -133,6 +182,8 @@ export function bindNavigation() {
   activate(initial || 'tab-post', false);
   if (!location.hash) {
     const current = visiblePanel()?.id || 'tab-post';
-    rememberAddress('#' + current + (current === 'tab-profile' ? '/' + lastSetting : ''), true);
+    const section =
+      current === 'tab-profile' ? lastSetting : current === 'tab-appearance' ? lastAppearance : '';
+    rememberAddress('#' + current + (section ? '/' + section : ''), true);
   }
 }

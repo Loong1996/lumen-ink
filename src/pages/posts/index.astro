@@ -1,90 +1,34 @@
 ---
-import PlacementSlot from '../../components/PlacementSlot.astro';
 import SiteLayout from '../../layouts/SiteLayout.astro';
-import { db, listPublishedPosts, recordPageVisit } from '../../lib/database';
+import PlacementSlot from '../../components/PlacementSlot.astro';
+import ThemeRegion from '../../components/ThemeRegion.astro';
+import ClassicArchive from '../../themes/lumen/Archive.astro';
+import ReaderArchive from '../../themes/reader/Archive.astro';
+import { getSettings, recordPageVisit } from '../../lib/database';
+import { archiveModel } from '../../lib/themes/models';
+import { getOverride } from '../../lib/themes/developer';
+import { publicPage } from '../../lib/public-extensions';
 
+const theme = Astro.locals.theme!;
+const settings = getSettings();
 recordPageVisit(Astro.request, Astro.clientAddress);
-const selectedCat = Astro.url.searchParams.get('category') || '';
-
-const allCategories = (
-  db.prepare('SELECT DISTINCT category FROM posts WHERE draft = 0 ORDER BY category ASC').all() as { category: string }[]
-).map((r) => r.category);
-
-const posts = listPublishedPosts({ category: selectedCat });
+const model = archiveModel(settings, Astro.url.searchParams.get('category') || '');
+Astro.locals.publicPage = publicPage(Astro.request, settings, 'posts');
+const Custom = await getOverride(theme, 'Archive');
 ---
 
-<SiteLayout title="文稿" activeNav="posts">
-  <div class="mx-auto max-w-3xl px-6 pt-12 lg:px-10">
-    <header class="mb-8 border-b border-border pb-7">
-      <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">ESSAYS &amp; ARCHIVE</p>
-      <h1 class="mt-1.5 font-serif text-title-28 font-medium text-neutral-10">文稿</h1>
-      <p class="mt-2 text-copy-14 text-neutral-7">一些代码里碰到的问题，写清来龙去脉，也附上实现。</p>
-
-      {allCategories.length > 0 && (
-        <div class="mt-5 flex flex-wrap gap-2">
-          <a
-            href="/posts"
-            class:list={[
-              'rounded-md px-2.5 py-1 text-label-12 transition-colors',
-              !selectedCat
-                ? 'bg-accent font-medium text-white'
-                : 'bg-neutral-2 text-neutral-7 ring-1 ring-border hover:text-neutral-10',
-            ]}
-          >
-            全部 ({posts.length})
-          </a>
-          {allCategories.map((cat) => (
-            <a
-              href={`/posts?category=${encodeURIComponent(cat)}`}
-              class:list={[
-                'rounded-md px-2.5 py-1 text-label-12 transition-colors',
-                selectedCat === cat
-                  ? 'bg-accent font-medium text-white'
-                  : 'bg-neutral-2 text-neutral-7 ring-1 ring-border hover:text-neutral-10',
-              ]}
-            >
-              {cat}
-            </a>
-          ))}
-        </div>
-      )}
-    </header>
-
-    <div class="divide-y divide-border">
-      {!posts.length && <p class="col-span-full py-8 text-center font-serif text-copy-14 text-neutral-7">这里还没有公开的文稿。</p>}
-      {posts.map((post) => (
-        <a
-          href={`/posts/${post.slug}`}
-          class="group grid grid-cols-1 gap-2 px-3 py-5 transition-colors hover:bg-neutral-2/70 sm:grid-cols-[1fr_auto] sm:gap-x-8"
-        >
-          <div class="flex flex-wrap items-center gap-2">
-            {post.pinned === 1 && (
-              <span class="rounded bg-accent/12 px-1.5 py-0.5 font-mono text-caption-10 text-accent">
-                置顶
-              </span>
-            )}
-            {post.locked === 1 && (
-              <span class="rounded bg-neutral-2 px-1.5 py-0.5 font-mono text-caption-10 text-neutral-7 ring-1 ring-border">
-                🔒 暗语
-              </span>
-            )}
-            <span class="rounded bg-neutral-2 px-1.5 py-0.5 text-caption-10 text-neutral-7 ring-1 ring-border">
-              {post.category}
-            </span>
-            <h2 class="font-serif text-copy-16 font-normal text-neutral-10 transition-colors group-hover:text-accent">
-              {post.title} {post.ai_generated===1 && <small class="text-accent">含 AI 生成内容</small>}
-            </h2>
-          </div>
-
-          <div class="font-mono text-label-12 text-neutral-6 sm:row-span-2 sm:self-start sm:text-right">
-            <div>{post.created_at.slice(0, 10)}</div>
-            <div class="mt-0.5 text-caption-10 text-neutral-6">{post.views} 阅读 · {post.likes} 共鸣</div>
-          </div>
-
-          <p class="text-copy-13 text-neutral-7 sm:col-start-1">{post.locked ? '此文设有阅读暗语，解锁后可阅览全文' : post.summary}</p>
-        </a>
-      ))}
-    </div>
-    <PlacementSlot position="post_list" />
-  </div>
+<SiteLayout title="文稿" activeNav="posts" {settings}>
+  {theme.engine === 'lumen' || theme.engine === 'washi' ? (
+    <ClassicArchive {model} {theme}>
+      <PlacementSlot position="post_list" />
+    </ClassicArchive>
+  ) : (
+    <>
+      <ThemeRegion region="Archive">
+        <Fragment slot="override">{Custom && <Custom {model} {theme} />}</Fragment>
+        <ReaderArchive {model} {theme} />
+      </ThemeRegion>
+      <PlacementSlot position="post_list" />
+    </>
+  )}
 </SiteLayout>

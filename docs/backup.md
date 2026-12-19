@@ -19,6 +19,7 @@
 - 数据库就绪后，生产进程会检查最近一次自动快照，找不到清单文件或已过间隔时生成新快照。新快照通过校验后才轮换旧版本。开发服务器 `npm run dev` 和 `npm run preview` 不执行定时备份。
 - `BACKUP_INTERVAL_HOURS=0` 关闭定时备份，`BACKUP_KEEP` 应为正整数。Node 直跑可通过 `BACKUP_DIR` 更改保存位置，路径须在 `data/` 之外。默认 Compose 将 `/app/data` 和 `/app/backups` 分别挂载到 `site-data`、`site-backups` 两个卷。
 - 只有已提交到服务端的内容能进入备份。浏览器本地存稿、`.env`、初始管理口令文件、AI 主密钥和登录会话均不随新版备份导出。另行保存管理凭据、配置和密钥。
+- SQLite 快照包含已安装的主题清单、图片、独立设置、启用状态和上一版回退数据。请另行保存源码主题与自定义的 `public/` 资源。目标环境缺少相应源码时将回到可用的内置主题。[外观恢复说明](./themes.md#recovery)
 - **整个备份包未加密。** 私密手记、受暗语保护的文稿、访客及审核记录、反馈联系方式、广告档案与可执行的代码片段仍可从副本中读取。恢复来源不确定的备份前请隔离环境，并用 `LUMEN_DISABLE_EXTENSIONS=true` 暂停投放。将备份放入受限的加密存储，并定期保留异机副本和演练恢复。SHA-256 清单用于发现损坏，不能确认不可信文件的来源。可参考 [OWASP 的备份和恢复建议](https://cheatsheetseries.owasp.org/cheatsheets/Secrets_Management_Cheat_Sheet.html#29-downtime-break-glass-backup-and-restore)。
 
 <a id="ai-keys"></a>

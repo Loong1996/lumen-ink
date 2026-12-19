@@ -7,7 +7,7 @@ _以微光探新知，留余白载笔墨。_
 一套可以自己部署的个人网站。用 Markdown 写文章，记录近况，展示项目，在枫树下或宣纸上阅读。<br />
 由 [Loong（龙小江）](https://github.com/Loong1996) 开发和自用。新站默认空库，图中展示的是作者预设。
 
-[快速建站](#docker-quickstart) · [试用作者预设](#site-presets) · [创作台](./docs/studio.md) · [部署与升级](./docs/deployment.md) · [备份恢复](./docs/backup.md) · [English](./README.en.md)
+[快速建站](#docker-quickstart) · [试用作者预设](#site-presets) · [创作台](./docs/studio.md) · [主题中心](./docs/themes.md) · [部署与升级](./docs/deployment.md) · [备份恢复](./docs/backup.md) · [English](./README.en.md)
 
 <img src="./docs/screenshots/hero-light.webp" alt="作者站点的晴空首页，左侧为秋枫山坡，右侧为介绍、项目和搜索入口" width="100%" />
 
@@ -97,6 +97,31 @@ PORT=4322 SEED_PROFILE=true SEED_DEMO=false LUMEN_IMAGE=lumen-ink:preview \
 [查看手机编辑、菜单和设置截图](./docs/studio.md#mobile)
 
 </details>
+
+<a id="themes"></a>
+
+## 换一套主题
+
+在「创作台 → 外观管理」预览并启用主题。切换期间保留原来的文章、评论和网址。每个主题有独立的颜色、菜单与排版设置。
+
+| 晴空 · 五幕漫游 | 宣纸 · 轻量阅读 |
+| --- | --- |
+| ![晴空首页](./public/themes/lumen.webp) | ![宣纸首页](./public/themes/washi.webp) |
+| **山间集 · 双栏杂志** | **简素 · 时间目录** |
+| ![山间集首页](./public/themes/folio.webp) | ![简素首页](./public/themes/minimal.webp) |
+
+### 烟岚渡 · 三维水墨长卷
+
+从松下出发，撑篙看荷，投饵观鱼。穿过细雨中的石桥，登上右岸钟亭撞钟，循瀑布升到峰顶，把心愿写上天灯。回到书斋，透过圆窗回望那棵峰顶松，亲手写画、钤印，保存为 PNG。七幕可自由切换，也可用约 84 秒自动游览。点「直接阅读」可随时跳到正文。[七幕操作与题字](./docs/themes.md#ink)
+
+| 江上晨光 | 山寺夜灯 |
+| --- | --- |
+| ![烟岚渡首页，竖排题字、朱日与迎客松](./public/themes/ink.webp) | ![夜色下的烟岚渡，檐下亮起灯火](./docs/screenshots/ink-dark.webp) |
+
+### 安装与开发
+
+- **站长**　[下载潮汐手记 ZIP](./examples/themes/tidal-notes-1.0.0.zip)，在「安装主题」里上传，先预览再启用。支持更新、回退和设置导出。[使用与恢复](./docs/themes.md)
+- **主题作者**　运行 `npm run theme:create -- my-theme` 制作免重建安装的主题包。需要自定义 Astro 组件时，用 `npm run theme:source -- dev-almanac` 创建源码主题。[主题包规范](./docs/theme-packages.md) · [源码接口](./docs/themes.md#source)
 
 <a id="local-dev"></a>
 <a id="architecture"></a>

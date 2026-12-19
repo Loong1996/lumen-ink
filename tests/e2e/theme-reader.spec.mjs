@@ -292,6 +292,8 @@ test('ink travels along the water, supports pausing, then hands reading to the n
   page,
   reader,
 }) => {
+  // Software WebGL may compile the scene twice on the trip to an essay and back.
+  test.slow();
   const { url, configure, resources } = reader;
   const { state } = await configure('activate', 'ink');
   test.skip(state.paperOnly, 'The paper build includes a still ink scroll');
@@ -342,6 +344,9 @@ test('ink travels along the water, supports pausing, then hands reading to the n
   await page.locator('.reader-post').first().click();
   await expect(page.locator('#essay-prose')).toBeVisible();
   await expect(canvas).toHaveCount(0);
+  // Astro swaps the DOM before the view transition finishes. Going back
+  // during the swap can cancel the transition on a slow compositor.
+  await expect(page.locator('html[data-astro-transition]')).toHaveCount(0);
   await page.goBack();
   await expect(page.locator('.reader-post').first()).toBeInViewport();
   await expect
@@ -352,6 +357,7 @@ test('ink travels along the water, supports pausing, then hands reading to the n
         .evaluate((el) => el.getBoundingClientRect().top)
     )
     .toBeCloseTo(before, -1);
+  await expect(page.locator('html[data-astro-transition]')).toHaveCount(0);
   await page.locator('.reader-brand').click();
   await expect(page.locator('#ink-world')).toHaveAttribute('data-progress', /^0\.00/);
   await expect(page.locator('#ink-world')).toHaveCount(1);
@@ -450,6 +456,7 @@ test('seven ink scenes support direct jumps, boat steering, feeding, rainfall, b
   const { url, configure, resources } = reader;
   const { state } = await configure('activate', 'ink');
   test.skip(state.paperOnly, 'The interactive scenes require the full build.');
+  test.slow();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const writes = [];
@@ -644,10 +651,15 @@ test('ink travels over the mountain in either direction and yields to a manual s
 }) => {
   const { state } = await reader.configure('activate', 'ink');
   test.skip(state.paperOnly, 'The paper build shows the still cover.');
+  test.slow();
   const errors = [];
   page.on('pageerror', (err) => errors.push(err.message));
   await page.setViewportSize({ width: 1100, height: 714 });
+  // Start playback explicitly. The low-frame-rate safeguard can pause
+  // unattended animation on software WebGL before the first flight.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(reader.url + '/');
+  await page.getByRole('button', { name: '开启动画' }).click();
   const root = page.locator('.ink-journey');
   const world = page.locator('#ink-world');
   const advance = page.locator('.ink-advance');
@@ -655,6 +667,8 @@ test('ink travels over the mountain in either direction and yields to a manual s
   await expect(root).toHaveAttribute('data-live', '');
   await page.locator('[data-stop="4"]').click();
   await expect.poll(() => world.evaluate((e) => Number(e.dataset.progress))).toBeCloseTo(4 / 6, 2);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect(root).not.toHaveAttribute('data-paused', '');
   await advance.click();
   await expect(root).toHaveAttribute('data-flying', '');
   await expect(caption).toBeHidden();
@@ -664,18 +678,18 @@ test('ink travels over the mountain in either direction and yields to a manual s
   expect(midway).toBeGreaterThan(4 / 6);
   expect(midway).toBeLessThan(5 / 6);
   await page.locator('[data-stop="5"]').click();
-  await expect(world).toHaveAttribute('data-progress', '0.833');
+  await expect(world).toHaveAttribute('data-progress', '0.833', { timeout: 30_000 });
   await page.locator('#ink-wish-input').fill('望山');
   await page.locator('.ink-act').click();
   await expect(page.locator('.ink-feedback')).toHaveText('灯已升空');
   await advance.click();
   await expect(root).toHaveAttribute('data-flying', '');
   await expect(caption).toBeHidden();
-  await expect(world).toHaveAttribute('data-progress', '1.000');
+  await expect(world).toHaveAttribute('data-progress', '1.000', { timeout: 30_000 });
   await expect(page.locator('.ink-act')).toHaveText('提笔');
   await page.keyboard.press('ArrowLeft');
   await expect(root).toHaveAttribute('data-flying', '');
-  await expect(world).toHaveAttribute('data-progress', '0.833');
+  await expect(world).toHaveAttribute('data-progress', '0.833', { timeout: 30_000 });
   await expect(caption).toBeVisible();
   // The chapter label changes before the summit. A user who has stopped
   // here can continue towards the study without rushing over the mountain.

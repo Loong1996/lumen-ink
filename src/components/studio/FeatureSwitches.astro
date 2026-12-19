@@ -1,90 +1,63 @@
 ---
+import { PAPER_ONLY } from '../../lib/edition';
 import type { SiteSettings } from '../../lib/database';
-
 interface Props {
   settings: SiteSettings;
 }
 const { settings } = Astro.props;
+const groups = [
+  [
+    '互动',
+    [
+      ['enable_comments', '评论与留言', '访客留言经审核后公开。身份要求请在「合规与隐私」设置。'],
+      ['enable_reactions', '点赞与心情印记', '显示文稿、手记与评论的互动按钮。'],
+      ['enable_friend_apply', '友链申请', '接收新申请。关闭后仍会展示已通过的友链。'],
+      ['enable_sponsor', '文章赞赏', '在文章末尾显示已上传的赞赏码。'],
+    ],
+  ],
+  [
+    '访问统计',
+    [
+      [
+        'enable_visit_logging',
+        '记录访问足迹',
+        '经访客同意后记录路径、部分隐藏的 IP 和阅读量。关闭后按保留期限清理旧记录。',
+      ],
+      ['enable_visitor_stats', '公开访客统计', '在页脚和关于页展示汇总数字。'],
+    ],
+  ],
+  [
+    '浏览体验',
+    [
+      ['enable_ai_assistant', '知识库问答', '在搜索框提供基于公开内容的问答。默认使用本站检索。'],
+      ['enable_ambient_sound', '环境音效', '允许访客通过导航栏开关背景音。'],
+    ],
+  ],
+] as const;
 ---
 
-<div class="rounded-xl bg-paper p-5 ring-1 ring-border">
-  <div class="mb-3.5">
-    <h3 class="font-serif text-copy-15 font-medium text-neutral-10">🎛️ 全站交互模块总开关</h3>
-    <p class="mt-0.5 text-label-12 text-neutral-6">
-      点击开关即刻全站实时生效，前后端接口同步拦截，无需改动任何代码。
-    </p>
-  </div>
-
-  <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
-    {[
-      {
-        key: 'enable_comments',
-        title: '全站评论与留言板',
-        desc: '控制文章回响、友链茶叙、关于页留言板及评论提交 API',
-      },
-      {
-        key: 'enable_reactions',
-        title: '四维共鸣印记与点赞',
-        desc: '控制文章末尾情绪印记、手记爱心与评论点赞功能',
-      },
-      {
-        key: 'enable_sponsor',
-        title: '文章末尾赞赏码展台',
-        desc: '控制每篇长文底部是否展示「赏 · 赞赏作者」二维码卡片',
-      },
-      {
-        key: 'enable_friend_apply',
-        title: '邻里友链自助投递',
-        desc: '关闭后仅展示已有友链，隐藏访客在线申请表单',
-      },
-      {
-        key: 'enable_visit_logging',
-        title: '记录访问足迹',
-        desc: '关闭后停止记录访问 IP、路径和浏览量，保留历史记录。互动和登录仍单独处理。',
-      },
-      {
-        key: 'enable_visitor_stats',
-        title: '前台公开访客统计条',
-        desc: '控制页脚和关于页的数据展示，访问记录单独设置',
-      },
-      {
-        key: 'enable_ai_assistant',
-        title: '⌘K 站内知识库 AI 问答',
-        desc: '控制全局搜索框右上角是否开放「✦ 问知识库」问答入口',
-      },
-      {
-        key: 'enable_ambient_sound',
-        title: '顶栏秋风与风铃白噪音',
-        desc: '控制悬浮胶囊坞是否显示「|||」自然环境白噪音按钮',
-      },
-    ].map((sw) => {
-      const enabled = settings[sw.key] !== '0';
-      return (
-        <div class="flex items-center justify-between gap-3 rounded-lg bg-neutral-2/45 px-3.5 py-3 ring-1 ring-border">
-          <div class="min-w-0">
-            <div class="text-copy-13 font-medium text-neutral-10">{sw.title}</div>
-            <div class="mt-0.5 text-[11px] leading-snug text-neutral-6">{sw.desc}</div>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-label={sw.title}
-            aria-checked={enabled ? 'true' : 'false'}
-            data-switch-key={sw.key}
-            class:list={[
-              'feature-switch-btn relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors',
-              enabled ? 'bg-accent' : 'bg-neutral-4/60',
-            ]}
-          >
-            <span
-              class:list={[
-                'switch-knob inline-block size-4.5 rounded-full bg-white shadow-xs transition-transform',
-                enabled ? 'translate-x-5.5' : 'translate-x-0.5',
-              ]}
-            />
-          </button>
-        </div>
-      );
-    })}
-  </div>
-</div>
+<p>开关单独保存，切换后立即生效。</p>
+{groups.map(([title, items]) => (
+  <section class="switch-group">
+    <h3>{title}</h3>
+    {items
+      .filter(([key]) => !PAPER_ONLY || key !== 'enable_ambient_sound')
+      .map(([key, label, description]) => (
+        <button
+          type="button"
+          role="switch"
+          class="feature-switch-btn"
+          data-switch-key={key}
+          aria-checked={settings[key] !== '0' ? 'true' : 'false'}
+          aria-label={label}
+          aria-describedby={key + '-help'}
+        >
+          <span>
+            <strong>{label}</strong>
+            <small id={key + '-help'}>{description}</small>
+          </span>
+          <span class="switch-track" aria-hidden="true"></span>
+        </button>
+      ))}
+  </section>
+))}

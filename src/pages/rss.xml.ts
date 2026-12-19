@@ -8,9 +8,9 @@ export const GET: APIRoute = ({ url }) => {
 
   const posts = db
     .prepare(
-      "SELECT slug, title, summary, created_at FROM posts WHERE draft = 0 AND access_password = '' ORDER BY id DESC LIMIT 20"
+      "SELECT slug, title, summary,ai_generated, created_at FROM posts WHERE draft = 0 AND access_password = '' ORDER BY id DESC LIMIT 20"
     )
-    .all() as { slug: string; title: string; summary: string; created_at: string }[];
+    .all() as { slug: string; title: string; summary: string;ai_generated:number; created_at: string }[];
 
   const itemsXml = posts
     .map((p) => {
@@ -20,7 +20,7 @@ export const GET: APIRoute = ({ url }) => {
       <title>${escapeXml(p.title)}</title>
       <link>${origin}/posts/${safeSlug}</link>
       <guid>${origin}/posts/${safeSlug}</guid>
-      <description>${escapeXml(p.summary)}</description>
+      <description>${p.ai_generated ? '【含 AI 生成内容】':''}${escapeXml(p.summary)}</description>
       <pubDate>${new Date(p.created_at.replace(' ', 'T')).toUTCString()}</pubDate>
     </item>`;
     })

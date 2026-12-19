@@ -179,6 +179,12 @@ li.done span::after {
   z-index: -1;
   background: linear-gradient(0deg, #211309da 0%, #39180870 36%, transparent 68%);
 }
+#preview[data-paper-only] {
+  background-position: 50% 50%;
+}
+#preview[data-paper-only]::before {
+  background: linear-gradient(0deg, #0b221dd9 0%, #0c211d99 40%, transparent 70%, #0b221d33);
+}
 .preview-nav {
   justify-content: space-between;
   gap: 0.7rem;
@@ -236,21 +242,21 @@ li.done span::after {
   line-height: 1.7;
   font-family: var(--serif);
 }
-#preview[data-scene='washi'] {
+#preview[data-scene='washi']:not([data-paper-only]) {
   color: #3b342b;
   background-color: #f0e8d5;
-  background-image: url('/lettra/textures/sheet-paper.webp');
+  background-image: var(--sheet-paper, none);
 }
-#preview[data-scene='washi']::before {
+#preview[data-scene='washi']:not([data-paper-only])::before {
   background: #fffaeb70;
 }
-#preview[data-scene='washi'] em {
+#preview[data-scene='washi']:not([data-paper-only]) em {
   color: var(--accent);
 }
-#preview[data-scene='washi'] .signature {
+#preview[data-scene='washi']:not([data-paper-only]) .signature {
   background: #fff9;
 }
-#preview[data-scene='washi'] .preview-label {
+#preview[data-scene='washi']:not([data-paper-only]) .preview-label {
   text-shadow: none;
 }
 .panel {
@@ -528,6 +534,9 @@ noscript {
     gap: 18px;
     background-position: 33% 52%;
   }
+  #preview[data-paper-only]::before {
+    background: linear-gradient(0deg, #0b302ad9, #0c282478 50%, transparent);
+  }
   .preview-copy {
     padding: 0;
   }
@@ -592,3 +601,5 @@ noscript {
     margin-top: 3px;
   }
 }
+
+.scenes label:only-child { grid-column: 1/-1; }

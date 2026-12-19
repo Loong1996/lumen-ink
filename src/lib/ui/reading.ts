@@ -1,3 +1,4 @@
+import { emitMetric } from './events';
 // Retain fractions, never titles or article text. A new revision starts at the top.
 const storageKey = 'lumen-reading-v1';
 function read(): Record<string, number> {
@@ -29,6 +30,7 @@ export function bindReading(article: HTMLElement, signal: AbortSignal) {
   const range = () => Math.max(1, article.offsetHeight - innerHeight * 0.55);
   let timer: ReturnType<typeof setTimeout>;
   let pending: number | null = null;
+  let nextMark = 25;
   function flush() {
     clearTimeout(timer);
     if (key && pending !== null) save(key, pending >= 0.98 ? undefined : pending);
@@ -38,6 +40,10 @@ export function bindReading(article: HTMLElement, signal: AbortSignal) {
     const ratio = Math.max(0, Math.min(1, (offset() - article.getBoundingClientRect().top) / range()));
     if (bar) bar.style.width = Math.round(ratio * 100) + '%';
     if (!key || !record || ratio < 0.04 || article.offsetHeight < innerHeight) return;
+    while (nextMark <= 100 && ratio * 100 >= nextMark) {
+      emitMetric('read_progress', { percent: nextMark });
+      nextMark += 25;
+    }
     pending = ratio;
     clearTimeout(timer);
     timer = setTimeout(flush, 300);

@@ -1,4 +1,5 @@
 ---
+import { PAPER_ONLY } from '../lib/edition';
 import SceneLoader from './SceneLoader.astro';
 interface Props {
   isHome?: boolean;
@@ -7,7 +8,8 @@ interface Props {
 const { isHome = false } = Astro.props;
 ---
 
-{isHome && <SceneLoader />}
+{isHome && !PAPER_ONLY && <SceneLoader />}
+<div id="lumen-sky-backdrop" aria-hidden="true" class="pointer-events-none fixed inset-0 z-0"></div>
 
 <!-- Switchable Handmade Washi Paper Layer (visible only when data-scene="washi") -->
 <canvas
@@ -32,26 +34,44 @@ const { isHome = false } = Astro.props;
 ></canvas>
 
 <script>
+  // Gate the dynamic import before Vite collects the Draco binary URLs.
+  // An imported boolean only folds after those assets have been emitted.
+  declare const __LUMEN_PAPER_ONLY__: boolean;
+  const loadEngine = __LUMEN_PAPER_ONLY__ ? null : () => import('../lib/scene/engine');
   import type { SceneHandle, SceneCallbacks } from '../lib/scene/context';
-  import { mountPaper } from '../lib/scene/paper';
+  import { mountBackdrop } from '../lib/scene/paper';
+  import { createJourneyReader } from '../lib/scene/journey';
   let generation = 0;
 
   let engine: SceneHandle | null = null;
   let themeObserver: MutationObserver | null = null;
+  let listeners: AbortController | null = null;
 
-  function bootScene() {
-    const current = ++generation;
+  function stopScene() {
+    generation++;
+    listeners?.abort();
+    listeners = null;
     engine?.dispose();
     engine = null;
     themeObserver?.disconnect();
     themeObserver = null;
+  }
 
+  function bootScene() {
+    stopScene();
+    const current = generation;
     const washiCanvas = document.getElementById('lumen-washi-canvas') as HTMLCanvasElement | null;
     const backCanvas = document.getElementById('lumen-webgl-back') as HTMLCanvasElement | null;
     const frontCanvas = document.getElementById('lumen-webgl-front') as HTMLCanvasElement | null;
     if (!washiCanvas || !backCanvas || !frontCanvas) return;
 
     const isHome = washiCanvas.dataset.isHome === '1';
+    const journey = isHome ? createJourneyReader() : () => 0;
+    if (isHome && location.hash === '#scene-sheet' && !scrollY) {
+      document.getElementById('scene-sheet')?.scrollIntoView({ behavior: 'instant' });
+    }
+    listeners = new AbortController();
+    const { signal } = listeners;
 
     const loader = document.getElementById('scene-loader');
     const started = performance.now();
@@ -67,7 +87,7 @@ const { isHome = false } = Astro.props;
         setTimeout(() => { loader.hidden = true; }, 650);
       }, Math.max(0, 750 - (performance.now() - started)));
     }
-    const callbacks: SceneCallbacks = {
+    const callbacks = {
       onProgress(ratio) {
         if (!loader || loader.hidden) return;
         progress = Math.max(progress, ratio * .9);
@@ -84,32 +104,43 @@ const { isHome = false } = Astro.props;
         backCanvas.dataset.journey = journey.toFixed(4);
         window.dispatchEvent(new CustomEvent('lumen:journey', { detail: journey }));
       },
-    };
+    } satisfies SceneCallbacks;
 
     let skyLoaded = false;
     let loading = false;
     const paperMode = () => document.documentElement.dataset.scene === 'washi';
+    // A direct link or a restored scroll position can land on the reading
+    // sheet without needing to load Three.js. Wait for an actual scene.
+    const onSheet = () => isHome && journey() === 3;
+    const startTour = () => {
+      if (!onSheet()) void sync();
+    };
     const sync = async () => {
+      window.removeEventListener('scroll', startTour);
       if (skyLoaded) {
         engine?.syncThemeAndMode();
         if (paperMode()) finishIntro();
         return;
       }
-      if (paperMode()) {
+      const reading = onSheet();
+      if (!loadEngine || !isHome || paperMode() || reading) {
         backCanvas.style.opacity = frontCanvas.style.opacity = '0';
         if (engine) engine.syncThemeAndMode();
-        else engine = mountPaper(washiCanvas, isHome, callbacks);
+        else engine = mountBackdrop(washiCanvas);
+        callbacks.onJourney(reading ? 3 : 0);
+        if (reading) window.addEventListener('scroll', startTour, { passive: true, signal });
         finishIntro();
         return;
       }
       if (loading) return;
       loading = true;
       try {
-        const {mountScene} = await import('../lib/scene/engine');
+        const { mountScene } = await loadEngine();
         if (current !== generation || paperMode()) return;
+        if (onSheet()) return void sync();
         engine?.dispose();
         engine = null;
-        engine = mountScene(backCanvas, frontCanvas, washiCanvas, isHome, callbacks);
+        engine = mountScene(backCanvas, frontCanvas, washiCanvas, journey, callbacks);
         skyLoaded = true;
       } catch (error) {
         if (current !== generation) return;
@@ -117,7 +148,7 @@ const { isHome = false } = Astro.props;
         if (loader) loader.hidden = true;
         backCanvas.dataset.fallback = 'webgl';
         document.documentElement.dataset.scene = 'washi';
-        for (const id of ['scene-toggle-btn','mob-scene-btn','footer-scene-btn']) {
+        for (const id of ['scene-toggle-btn','mob-scene-btn','footer-scene-btn','hero-scroll-btn']) {
           const button = document.getElementById(id);
           if (button) button.hidden = true;
         }
@@ -134,13 +165,18 @@ const { isHome = false } = Astro.props;
     });
   }
 
-  document.addEventListener('astro:before-swap', () => {
-    generation++;
-    themeObserver?.disconnect();
-    themeObserver = null;
-    engine?.dispose();
-    engine = null;
-  });
-
+  document.addEventListener('astro:before-swap', stopScene);
   document.addEventListener('astro:page-load', bootScene);
 </script>
+
+<style>
+  :global(html[data-scene="sky"]) #lumen-sky-backdrop {
+    background: linear-gradient(165deg, #0766bc, #3c9be6 42%, #96c5ec 84%, #d3e2ee);
+  }
+  :global(html.dark[data-scene="sky"]) #lumen-sky-backdrop {
+    background: linear-gradient(165deg, #071632, #183354 56%, #37536b);
+  }
+  #lumen-webgl-back[data-reading], #lumen-webgl-back[data-reading] + #lumen-webgl-front {
+    visibility: hidden;
+  }
+</style>

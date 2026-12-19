@@ -1,0 +1,142 @@
+---
+import type { SiteSettings } from '../../lib/database';
+import { PAPER_ONLY } from '../../lib/edition';
+interface Props {
+  settings: SiteSettings;
+}
+const { settings: s } = Astro.props;
+const gateway = (process.env.COMMENT_GATEWAY_TOKEN?.trim().length || 0) >= 32;
+const root = process.env.SITE_URL?.trim() || s.site_url;
+const missing = [
+  s.icp_beian ? '' : 'ICP 号',
+  s.gongan_beian ? '' : '公安备案号',
+  s.gongan_icon ? '' : '图标',
+  s.gongan_link ? '' : '查询链接',
+].filter(Boolean);
+const checklist = [
+  [
+    '正式地址',
+    /^https:\/\//.test(root) ? '已填写 HTTPS 地址，证书需实测' : '请在站点信息或 SITE_URL 填写 HTTPS 根地址',
+    'site',
+  ],
+  ['备案展示', missing.length ? '待填 ' + missing.join('、') : '四项已填，请核对平台核发信息', 'site'],
+  [
+    '公开互动',
+    s.enable_comments === '0' ? '访客留言已关闭' : '访客留言先审核，再公开。请核实身份要求',
+    'features',
+  ],
+  ['站点素材', PAPER_ONLY ? '正在使用纯宣纸版本' : '完整版含三维素材，公开使用前请核实授权', 'home'],
+  [
+    '公开问答',
+    s.enable_ai_assistant === '0'
+      ? '已关闭'
+      : s.ai_public_mode === 'external'
+        ? '已允许外部问答，请检查登记与告知'
+        : '仅本地检索',
+    'ai',
+  ],
+  [
+    '隐私与日志',
+    s.enable_visit_logging === '1'
+      ? '获同意后记录访问，请另核实主机安全日志'
+      : '新增访问统计已关闭，请另核实主机安全日志',
+    'security',
+  ],
+];
+---
+
+<section class="setting-block">
+  <h3>上线核对</h3>
+  <p>这里显示打开页面时的配置。备案状态、服务器证书、资质与授权需站长另行核实。</p>
+  <div class="readiness">
+    {checklist.map(([label, detail, page]) => (
+      <a href={'#tab-profile/' + page}>
+        <strong>{label}</strong>
+        <span>{detail}</span>
+        <span aria-hidden="true">›</span>
+      </a>
+    ))}
+  </div>
+  <button type="button" id="limit-public">
+    关闭非必要互动与统计
+  </button>
+  <small>
+    同时关闭访客留言、点赞、友链自助申请、访问统计、公开访客数字、公开问答与赞赏。保留已有内容，广告与代码在各自的栏目控制。
+  </small>
+</section>
+<section class="setting-block">
+  <h3>公开联系与数据保存</h3>
+  <div class="field-grid">
+    <label class="field">
+      运营者名称
+      <input
+        name="privacy_operator"
+        value={s.privacy_operator}
+        maxlength="100"
+        placeholder="留空沿用站长昵称"
+      />
+    </label>
+    <label class="field">
+      隐私与举报邮箱
+      <input
+        type="email"
+        name="privacy_contact"
+        value={s.privacy_contact}
+        maxlength="200"
+        placeholder="留空沿用公开邮箱"
+      />
+    </label>
+  </div>
+  <label class="field">
+    访客记录保留期限
+    <select name="visit_retention_days">
+      {['7', '30', '90', '180'].map((n) => (
+        <option value={n} selected={s.visit_retention_days === n}>
+          {n} 天
+        </option>
+      ))}
+    </select>
+    <small>更改后将立即清理超过所选期限的访问明细和访客档案，不影响安全日志或总浏览量。</small>
+  </label>
+  <label class="field">
+    隐私说明补充
+    <textarea
+      rows="5"
+      name="privacy_note"
+      maxlength="5000"
+      placeholder="例，备份期限、外部服务及接收方、处理依据与用户权利申请时限"
+    >{s.privacy_note}</textarea>
+  </label>
+</section>
+<section class="setting-block">
+  <h3>留言与审核</h3>
+  <label class="field">
+    访客身份策略
+    <select name="comment_identity">
+      <option value="review" selected={s.comment_identity === 'review'}>
+        昵称留言，全部先审后发
+      </option>
+      <option value="verified" selected={s.comment_identity === 'verified'}>
+        仅允许经可信网关核验的访客，全部先审后发
+      </option>
+    </select>
+    <small>
+      {gateway
+        ? '已检测到网关令牌，请确认身份服务和代理配置有效。'
+        : '未检测到网关令牌。选择网关模式后，所有未经核验的访客将无法留言。'}{' '}
+      昵称审核无法完成实名核验。
+    </small>
+  </label>
+  <label class="field">
+    留言约定补充
+    <textarea
+      rows="4"
+      name="terms_note"
+      maxlength="5000"
+      placeholder="补充社区规则、违规处理、申诉方式等"
+    >{s.terms_note}</textarea>
+  </label>
+  <a class="button" href="/privacy" target="_blank" rel="noopener">
+    查看已发布的隐私说明
+  </a>
+</section>

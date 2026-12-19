@@ -1,5 +1,6 @@
 ---
 import { isPublicLink } from '../lib/validation';
+import PlacementSlot from './PlacementSlot.astro';
 import WritingHeatmap from './WritingHeatmap.astro';
 import { db, listPublishedPosts, type SiteSettings, type getSiteStats } from '../lib/database';
 
@@ -11,12 +12,8 @@ const { settings, stats } = Astro.props;
 
 type NoteItem = {
   id: number;
-  kind: string;
   title: string;
-  mood: string;
-  location: string;
   content: string;
-  likes: number;
   created_at: string;
 };
 
@@ -38,7 +35,6 @@ type CommentItem = {
 
 type CurationMini = {
   id: number;
-  kind: string;
   title: string;
   status: string;
   created_at: string;
@@ -48,7 +44,7 @@ const recentPosts = listPublishedPosts({ limit: 5 });
 
 const recentNotes = db
   .prepare(
-    'SELECT id, kind, title, mood, location, content, likes, created_at FROM notes WHERE is_private = 0 ORDER BY id DESC LIMIT 3'
+    'SELECT id, title, substr(content, 1, 180) AS content, created_at FROM notes WHERE is_private = 0 ORDER BY id DESC LIMIT 2'
   )
   .all() as NoteItem[];
 
@@ -58,20 +54,29 @@ const featuredProjects = db
   )
   .all() as ProjectItem[];
 
-const latestLetter = db
+const lettersEnabled = settings.enable_comments !== '0';
+const latestLetter = lettersEnabled ? db
   .prepare(
-    `SELECT author, content FROM comments
+    `SELECT author, content FROM published_comments
      WHERE is_owner = 0 AND (
        target_key IN ('guestbook', 'friends')
        OR target_key IN (SELECT 'post:' || slug FROM posts WHERE draft = 0 AND access_password = '')
      )
      ORDER BY id DESC LIMIT 1`
   )
-  .get() as CommentItem | undefined;
+  .get() as CommentItem | undefined : undefined;
 
 const recentCurations = db
-  .prepare('SELECT id, kind, title, status, created_at FROM curations ORDER BY id DESC LIMIT 2')
+  .prepare('SELECT id, title, status, created_at FROM curations ORDER BY id DESC LIMIT 2')
   .all() as CurationMini[];
+
+const hasPosts = recentPosts.length > 0;
+const hasMusings = recentNotes.length + recentCurations.length > 0;
+const hasWriting = hasPosts || hasMusings;
+const hasContent = hasWriting || featuredProjects.length > 0;
+const showSidebar = hasMusings || !!latestLetter || (hasPosts && lettersEnabled);
+const emptyPost = '第一篇文稿还在酝酿中。';
+const folioTitles = hasPosts ? recentPosts.map((post) => post.title) : [emptyPost];
 
 function relativeTimeLabel(dateStr: string): string {
   const ts = new Date(dateStr.replace(' ', 'T')).getTime();
@@ -92,20 +97,30 @@ function chineseDateLabel(dateStr: string): string {
 <section id="scene-sheet-section" class="relative z-10 mx-auto max-w-[1240px] px-4 pt-6 pb-12 sm:px-8 lg:px-14">
   <div
     id="scene-sheet" tabindex="-1"
-    data-titles={JSON.stringify(recentPosts.map((post) => post.title))}
+    data-titles={JSON.stringify(folioTitles)}
     class="scroll-mt-20 lumen-floating-sheet lumen-inner-sheet mx-auto max-w-[1140px] rounded-[26px] px-6 py-10 sm:px-11 sm:py-13 lg:px-16 lg:py-16"
   >
     <!-- Sheet Masthead Folio Line -->
-    <div class="mb-10 flex flex-wrap items-center justify-between gap-3 border-b border-hair pb-5 font-mono text-[11px] uppercase tracking-[0.18em] text-neutral-6">
+    {hasWriting && <div class="sheet-masthead mb-10 flex flex-wrap items-center justify-between gap-3 border-b border-hair pb-5 font-mono text-[11px] uppercase tracking-[0.18em] text-neutral-6">
       <span>✿ {settings.brand_title} · FIELD NOTES</span>
-      <span>{settings.owner_name.toUpperCase()} · {stats.postCount + stats.noteCount} ENTRIES</span>
-    </div>
+      {stats.postCount + stats.noteCount > 0 && <span>{settings.owner_name.toUpperCase()} · {stats.postCount + stats.noteCount} ENTRIES</span>}
+    </div>}
+
+    <PlacementSlot position="page_top" />
+    {!hasContent && !latestLetter && (
+      <div class="mx-auto max-w-lg py-8 text-center [text-wrap:balance]">
+        <h2 class="font-serif text-title-24 text-neutral-10">{settings.hero_quote || settings.brand_title}</h2>
+        <p class="mt-4 font-serif text-copy-15 text-neutral-7">{emptyPost}</p>
+        {lettersEnabled && <a href="/about#guestbook" class="mt-5 inline-block px-3 py-2 font-serif text-copy-15 text-accent underline-offset-4 hover:underline">给我留言 ↗</a>}
+      </div>
+    )}
 
     <!-- Part 1: Two-Column Editorial Split (Recent Essays + Musings & Guestbook) -->
-    <div class="grid grid-cols-1 gap-14 lg:grid-cols-[1.56fr_1fr] lg:gap-12">
+    {(hasPosts || showSidebar) && <div class:list={['reading-columns grid grid-cols-1 gap-14 lg:gap-12', hasPosts && showSidebar && 'lg:grid-cols-[1.56fr_1fr]']}>
       <!-- Left Main Column: RECENT WRITING / 近期笔墨 -->
-      <div>
-        <div class="mb-7">
+      {hasPosts && <div class="min-w-0">
+        <div class="mb-7 flex items-end justify-between gap-3">
+          <div>
           <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
             RECENT WRITING
           </p>
@@ -115,6 +130,8 @@ function chineseDateLabel(dateStr: string): string {
           >
             近期笔墨
           </h3>
+          </div>
+          <a class="shrink-0 py-1 font-serif text-copy-13 text-neutral-7 hover:text-accent" href="/posts">全部文稿 →</a>
         </div>
 
         <div class="relative pl-1">
@@ -123,13 +140,12 @@ function chineseDateLabel(dateStr: string): string {
             class="pointer-events-none absolute left-[15px] top-2 h-[76%] w-[1.5px] bg-gradient-to-b from-accent/85 via-accent/30 to-transparent"
           ></span>
 
-          {recentPosts.length === 0 && <p class="pl-8 font-serif text-copy-14 text-neutral-7">第一篇文稿还在酝酿中。</p>}
           <div class="space-y-7">
             {recentPosts.map((post, idx) => {
               const num = String(idx + 1).padStart(2, '0');
               const isFirst = idx === 0;
               return (
-                <a href={`/posts/${post.slug}`} class="group relative grid grid-cols-[26px_1fr_auto] items-baseline gap-x-4">
+                <a href={`/posts/${post.slug}`} class="group relative grid grid-cols-[26px_minmax(0,1fr)_auto] items-baseline gap-x-4">
                   <span
                     class:list={[
                       'relative z-[1] inline-flex h-[18px] w-[22px] items-center justify-center rounded-[3px] font-mono text-[10px]',
@@ -141,7 +157,7 @@ function chineseDateLabel(dateStr: string): string {
                     {num}
                   </span>
 
-                  <div>
+                  <div class:list={['min-w-0', isFirst && 'col-span-2']}>
                     {isFirst && (
                       <div class="mb-1 font-mono text-[11px] text-neutral-6">
                         {post.category} · {relativeTimeLabel(post.created_at)}
@@ -155,7 +171,7 @@ function chineseDateLabel(dateStr: string): string {
                         isFirst ? 'text-title-20 leading-snug' : 'text-copy-16 leading-snug',
                       ]}
                     >
-                      {post.title}
+                      {post.title} {post.ai_generated===1 && <small class="text-accent">含 AI 生成内容</small>}
                       {!isFirst && post.locked === 1 && (
                         <span class="ml-1.5 text-label-12 text-neutral-5" title="口令保护">🔒</span>
                       )}
@@ -182,11 +198,11 @@ function chineseDateLabel(dateStr: string): string {
             })}
           </div>
         </div>
-      </div>
+      </div>}
 
       <!-- Right Sidebar Column: MUSINGS (碎念与拾遗) + LETTERS (来信) -->
-      <div class="lg:border-l lg:border-hair lg:pl-12">
-        <div>
+      {showSidebar && <div class:list={['reading-aside min-w-0', hasPosts && 'lg:border-l lg:border-hair lg:pl-12']}>
+        {hasMusings && <div>
           <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
             MUSINGS &amp; CURATIONS
           </p>
@@ -194,11 +210,10 @@ function chineseDateLabel(dateStr: string): string {
             style="font-family: var(--font-lumen-serif);"
             class="mt-1.5 text-title-24 font-normal tracking-[1px] text-neutral-10"
           >
-            碎念与拾遗
+            {recentCurations.length ? recentNotes.length ? '碎念与拾遗' : '近期拾遗' : '近期手记'}
           </h3>
 
           <div class="mt-6 space-y-5">
-            {!recentCurations.length && !recentNotes.length && <p class="font-serif text-copy-14 text-neutral-7">这里将收录生活手记与书影音。</p>}
             {recentCurations.map((cur) => (
               <div class="border-l-2 border-accent/55 pl-4">
                 <a
@@ -212,7 +227,7 @@ function chineseDateLabel(dateStr: string): string {
                 </div>
               </div>
             ))}
-            {recentNotes.slice(0, 2).map((note) => (
+            {recentNotes.map((note) => (
               <div class="border-l border-neutral-4/80 pl-4">
                 <a
                   href={`/notes#note-${note.id}`}
@@ -226,10 +241,10 @@ function chineseDateLabel(dateStr: string): string {
               </div>
             ))}
           </div>
-        </div>
+        </div>}
 
-        {settings.enable_comments !== '0' && (
-          <div class="mt-10 border-t border-hair pt-8">
+        {lettersEnabled && (
+          <div class:list={['reading-letters', hasMusings && 'mt-10 border-t border-hair pt-8']}>
             <div class="flex items-baseline justify-between">
               <div>
                 <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
@@ -261,11 +276,12 @@ function chineseDateLabel(dateStr: string): string {
             )}
           </div>
         )}
-      </div>
-    </div>
+      </div>}
+    </div>}
 
+    <PlacementSlot position="home_middle" />
     <!-- Part 2: Craft & Experiments Inside the Floating Pond Sheet -->
-    <div class="mt-14 border-t border-hair pt-12">
+    {featuredProjects.length > 0 && <div class:list={['reading-projects', (hasWriting || showSidebar) && 'mt-14 border-t border-hair pt-12']}>
       <div class="mb-7 flex items-end justify-between">
         <div>
           <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
@@ -283,8 +299,7 @@ function chineseDateLabel(dateStr: string): string {
         </a>
       </div>
 
-      <div class="grid grid-cols-1 gap-5 md:grid-cols-3">
-        {!featuredProjects.length && <p class="font-serif text-copy-14 text-neutral-7">新项目将在这里亮相。</p>}
+      <div class="project-list grid grid-cols-1 gap-5 md:grid-cols-3">
         {featuredProjects.map((proj, idx) => {
           const stacks = proj.tech_stack
             ? proj.tech_stack.split(',').map((s) => s.trim()).filter(Boolean)
@@ -325,10 +340,10 @@ function chineseDateLabel(dateStr: string): string {
           );
         })}
       </div>
-    </div>
+    </div>}
 
     <!-- Part 3: Seasonal Cadence & Writing Heatmap Strip -->
-    <div class="mt-12 border-t border-hair pt-10">
+    {hasWriting && <div class="mt-12 border-t border-hair pt-10">
       <div class="mb-5 flex flex-wrap items-baseline justify-between gap-2">
         <div>
           <p class="font-mono text-caption-10 uppercase tracking-[2.2px] text-neutral-6">
@@ -347,6 +362,8 @@ function chineseDateLabel(dateStr: string): string {
       </div>
 
       <WritingHeatmap compact />
-    </div>
+    </div>}
+    <PlacementSlot position="home_bottom" />
+    <PlacementSlot position="page_bottom" />
   </div>
 </section>

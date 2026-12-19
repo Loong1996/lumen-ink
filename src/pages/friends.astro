@@ -95,7 +95,7 @@ const friends = db
       </div>
 
       {settings.enable_friend_apply !== '0' && (
-        <form id="friend-apply-form" class="space-y-3 rounded-xl bg-neutral-2/60 p-5 ring-1 ring-border">
+        <form id="friend-apply-form" method="post" class="space-y-3 rounded-xl bg-neutral-2/60 p-5 ring-1 ring-border">
           <h3 class="font-serif text-copy-16 font-medium text-neutral-10">自助投递友链</h3>
           <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <input
@@ -125,6 +125,7 @@ const friends = db
             placeholder="一句话站点简介"
             class="w-full rounded-lg bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
           />
+          <p class="text-label-12 text-neutral-7">申请内容通过审核后会公开，提交前请阅读<a href="/privacy#terms" class="underline" target="_blank" rel="noopener">隐私说明</a>。</p>
           <div class="flex items-center justify-between pt-1">
             <span id="friend-apply-msg" class="text-label-12 text-neutral-6"></span>
             <button

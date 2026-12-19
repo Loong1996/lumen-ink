@@ -1,3 +1,4 @@
+import { PAPER_ONLY } from '../edition';
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { db, UPLOADS_DIR } from './connection';
@@ -26,7 +27,7 @@ export async function completeSetup(body: Record<string, unknown>, token: string
   const title = text('brand_title');
   const email = text('email');
   const intro = text('intro');
-  const scene = text('scene_style') || 'sky';
+  const scene = PAPER_ONLY ? 'washi' : text('scene_style') || 'sky';
   const avatar = text('avatar_url');
   const address = text('site_url');
   if (!owner || owner.length > 24) return invalid('昵称需要 1 到 24 个字符。');

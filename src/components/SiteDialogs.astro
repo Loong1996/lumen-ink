@@ -1,6 +1,7 @@
 ---
-interface Props { aiEnabled: boolean }
-const { aiEnabled } = Astro.props;
+import type { publicAI } from '../lib/privacy';
+interface Props { aiEnabled: boolean; externalAI: ReturnType<typeof publicAI> }
+const { aiEnabled, externalAI } = Astro.props;
 ---
 
 <!-- Instant Search + AI Knowledge Base Q&A Modal (Cmd+K) -->
@@ -43,11 +44,19 @@ const { aiEnabled } = Astro.props;
       </button>
     </div>
 
+    {externalAI && (
+      <label class="block max-h-36 overflow-y-auto border-b border-border px-4 py-3 text-copy-13 text-neutral-8">
+        <input id="ai-agree" type="checkbox" value={externalAI.version} />
+        同意将本次问题和相关公开内容发送至 {externalAI.provider}（{externalAI.model}）生成回答。
+        {externalAI.registration && <span>登记或备案号 {externalAI.registration}。</span>}
+        {externalAI.notice} 请勿输入隐私信息。<a href="/privacy#ai" data-astro-reload class="underline">查看说明</a>
+      </label>
+    )}
     <div id="ai-answer-box" class="hidden border-b border-border bg-neutral-2/45 px-4 py-3.5 text-copy-13 text-neutral-9"></div>
 
     <div id="search-results" class="max-h-[52vh] overflow-y-auto p-2 text-copy-13 text-neutral-7">
       <p class="px-3 py-6 text-center font-serif text-label-12 text-neutral-6">
-        输入字词寻访旧墨，或点击右上角「✦ 问知识库」基于全站内容作答
+        {aiEnabled ? '输入关键词搜索，或点击「问知识库」根据公开内容作答。' : '输入关键词搜索文稿、手记和项目。'}
       </p>
     </div>
   </div>

@@ -11,6 +11,7 @@
   "scripts": {
     "dev": "astro dev --port 4321",
     "check": "astro check",
+    "check:docs": "node scripts/check-docs.mjs",
     "build": "astro build",
     "preview": "node ./dist/server/entry.mjs",
     "start": "node --import ./scripts/schedule.mjs ./dist/server/entry.mjs",
@@ -20,7 +21,8 @@
     "backup": "node scripts/backup.mjs create",
     "backup:verify": "node scripts/backup.mjs verify",
     "backup:restore": "node scripts/backup.mjs restore",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "test:paper": "node --test tests/paper.mjs"
   },
   "dependencies": {
     "@astrojs/node": "^9.0.0",
@@ -29,6 +31,7 @@
     "astro": "^5.5.0",
     "highlight.js": "^11.12.0",
     "marked": "^15.0.0",
+    "parse5": "^8.1.1",
     "qrcode": "^1.5.4",
     "sanitize-html": "^2.18.2",
     "tailwindcss": "^4.1.0",

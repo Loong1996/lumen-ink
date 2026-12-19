@@ -1,73 +1,103 @@
 ---
-import type { SiteSettings } from '../../lib/database';
-
+import { getAiKeyStatus, normalizeAiBaseUrl, type SiteSettings } from '../../lib/database';
 interface Props {
   settings: SiteSettings;
 }
 const { settings } = Astro.props;
+const state = getAiKeyStatus();
+const stored = state.stored !== 'empty';
+const base = process.env.AI_BASE_URL?.trim();
+const safeBase = normalizeAiBaseUrl(base || settings.ai_base_url || 'https://api.openai.com/v1');
+const model = process.env.AI_MODEL?.trim();
 ---
 
-<!-- AI Engine Configuration + Full Backup Export Card -->
-<div class="grid grid-cols-1 gap-4 lg:grid-cols-[1.5fr_1fr]">
-  <div class="rounded-xl bg-paper p-5 ring-1 ring-border">
-    <h3 class="font-serif text-copy-15 font-medium text-neutral-10">🤖 AI 大模型引擎配置（选填）</h3>
-    <p class="mt-0.5 text-label-12 text-neutral-6">
-      兼容 OpenAI / DeepSeek / Moonshot / 本地 Ollama 格式，用于文稿一键提炼导读与 <code>⌘K</code> 知识库深度问答（不填则自动使用内置本地摘录引擎）。
-    </p>
-
-    <div class="mt-3.5 grid grid-cols-1 gap-3 sm:grid-cols-2">
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">API Base URL</label>
-        <input
-          type="text"
-          name="ai_base_url"
-          value={settings.ai_base_url || 'https://api.openai.com/v1'}
-          placeholder="https://api.deepseek.com/v1"
-          class="w-full rounded-md bg-neutral-2/50 px-2.5 py-1.5 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">模型名称 (Model)</label>
-        <input
-          type="text"
-          name="ai_model"
-          value={settings.ai_model || 'gpt-4o-mini'}
-          placeholder="deepseek-chat / gpt-4o-mini"
-          class="w-full rounded-md bg-neutral-2/50 px-2.5 py-1.5 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none"
-        />
-      </div>
-    </div>
-
-    <div class="mt-3">
-      <div class="mb-1 flex items-center justify-between">
-        <label class="text-label-12 text-neutral-7">API Key（加密托管，页面不回显明文）</label>
-        {settings.ai_api_key && (
-          <span class="font-mono text-[10px] text-success">● 已配置密钥（留空保持原密钥，填 __CLEAR__ 清空）</span>
-        )}
-      </div>
-      <input
-        type="password"
-        id="ai-api-key-ui"
-        data-has-key={settings.ai_api_key ? '1' : '0'}
-        autocomplete="off"
-        placeholder={settings.ai_api_key ? '••••••••••••••••（留空则保持已存密钥不变）' : 'sk-...'}
-        class="w-full rounded-md bg-neutral-2/50 px-2.5 py-1.5 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none"
-      />
-    </div>
-  </div>
-
-  <div class="flex flex-col justify-between rounded-xl bg-paper p-5 ring-1 ring-border">
-    <div>
-      <h3 class="font-serif text-copy-15 font-medium text-neutral-10">📦 全站数据主权备份</h3>
-      <p class="mt-1 text-label-12 leading-relaxed text-neutral-6">
-        一键在线热备打包：包含一致性快照 <code>lumen.db</code>、所有文稿与手记的标准 <code>.md</code> 源文件、结构化元数据及全部 <code>uploads/</code> 上传图片。
-      </p>
-    </div>
-    <a
-      href="/api/backup"
-      class="mt-4 inline-flex items-center justify-center gap-2 rounded-lg bg-neutral-9 px-4 py-2.5 text-copy-13 font-medium text-paper transition-opacity hover:opacity-90"
-    >
-      <span>⬇ 下载全站备份归档 (.tar.gz)</span>
-    </a>
-  </div>
+<p>
+  配置兼容 Chat Completions
+  的服务。创作台提炼可调用外部模型，公开问答需在下方单独授权。未配置密钥时使用本地摘录。
+</p>
+<label class="field">
+  服务地址
+  <input type="url" name="ai_base_url" required maxlength="220" disabled={!!base} value={safeBase} />
+  <small>
+    {!safeBase
+      ? '当前服务地址无效，请检查 AI_BASE_URL 或重新填写。'
+      : base
+        ? '由 AI_BASE_URL 管理。'
+        : '请核实服务地址。调用时会发送密钥和相应的文稿内容。'}
+  </small>
+</label>
+<label class="field">
+  模型名称
+  <input
+    name="ai_model"
+    required
+    disabled={!!model}
+    value={model || settings.ai_model || 'gpt-4o-mini'}
+    maxlength="160"
+  />
+  {model && <small>由 AI_MODEL 管理。</small>}
+</label>
+<div class="field" id="key-status" data-kind={state.stored} data-managed={String(state.managed)}>
+  <label for="ai-api-key-ui">API 密钥</label>
+  {state.managed && <p class="field-note">当前使用服务器的 AI_API_KEY。修改时请更新部署配置。</p>}
+  <input
+    type="password"
+    id="ai-api-key-ui"
+    disabled={state.managed}
+    maxlength="4096"
+    autocomplete="new-password"
+    placeholder={state.managed ? '由部署环境管理' : stored ? '留空保留已存密钥' : '选填'}
+  />
+  <p class="field-note" id="key-note" hidden={!stored}>
+    {state.stored === 'locked'
+      ? '无法解密已存密钥。请先恢复原主密钥，或重新输入服务密钥并保存。'
+      : state.stored === 'legacy'
+        ? '旧版密钥尚未完成加密迁移，请检查主密钥和文件权限。'
+        : '数据库中有一份加密保存的密钥。'}
+  </p>
+  <label class="check-field" id="clear-key-label" hidden={!stored}>
+    <input type="checkbox" id="clear-ai-key" />
+    移除数据库中保存的密钥
+  </label>
+  <small>
+    主密钥由 <code>{state.keySource === 'env' ? 'AI_SECRET_KEY' : 'data/ai-secret.key'}</code>{' '}
+    提供，请与数据库分开备份。
+  </small>
 </div>
+<section class="setting-block">
+  <h3>公开问答方式</h3>
+  <p>
+    访客入口由「功能开关」控制。允许调用外部模型后，每次提问前都要单独确认。请先核实服务适用的备案、登记、数据处理和标识要求。
+  </p>
+  <label class="field">
+    回答来源
+    <select name="ai_public_mode">
+      <option value="local" selected={settings.ai_public_mode !== 'external'}>
+        仅本站检索与摘录
+      </option>
+      <option value="external" selected={settings.ai_public_mode === 'external'}>
+        访客同意后可调用外部模型
+      </option>
+    </select>
+  </label>
+  <div class="field-grid">
+    <label class="field">
+      服务提供方
+      <input name="ai_public_provider" maxlength="100" value={settings.ai_public_provider} />
+    </label>
+    <label class="field">
+      备案号或登记号
+      <input name="ai_registration" maxlength="100" value={settings.ai_registration} />
+    </label>
+  </div>
+  <label class="field">
+    公开数据处理说明
+    <textarea
+      name="ai_public_notice"
+      rows="4"
+      maxlength="500"
+      placeholder="说明服务所在地、所接收的数据、处理方式、保存期限与联系途径"
+    >{settings.ai_public_notice}</textarea>
+    <small>对外调用模型时会同时公布服务提供方、模型名称、所填编号和这段说明。不要填写密钥。</small>
+  </label>
+</section>

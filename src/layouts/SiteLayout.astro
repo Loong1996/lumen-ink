@@ -1,6 +1,13 @@
 ---
+import { PAPER_ONLY } from '../lib/edition';
 import '../styles/global.css';
 import { ClientRouter } from 'astro:transitions';
+import { publicPage } from '../lib/public-extensions';
+import { readPreferences, publicAI } from '../lib/privacy';
+import PlacementSlot from '../components/PlacementSlot.astro';
+import AdScripts from '../components/AdScripts.astro';
+import PrivacyChoices from '../components/PrivacyChoices.astro';
+import '../styles/public-extras.css';
 import PageMetadata from '../components/PageMetadata.astro';
 import SceneCanvas from '../components/SceneCanvas.astro';
 import SiteHeader from '../components/SiteHeader.astro';
@@ -10,39 +17,60 @@ import { DEFAULT_AVATAR, getSettings, getSiteStats } from '../lib/database';
 import { sanitizeHexColor } from '../lib/validation';
 
 interface Props {
+  settings?: ReturnType<typeof getSettings>;
+  stats?: ReturnType<typeof getSiteStats>;
   title?: string;
   noindex?: boolean;
   article?: { title: string; created_at: string; updated_at: string; category: string };
   description?: string;
-  activeNav?: 'home' | 'posts' | 'notes' | 'curations' | 'projects' | 'friends' | 'timeline' | 'about' | 'studio' | 'missing' | 'privacy';
+  activeNav?:
+    | 'home'
+    | 'posts'
+    | 'notes'
+    | 'curations'
+    | 'projects'
+    | 'friends'
+    | 'timeline'
+    | 'about'
+    | 'studio'
+    | 'missing'
+    | 'privacy';
 }
 
-const settings = getSettings();
-const stats = getSiteStats();
+const settings = Astro.props.settings ?? getSettings();
+const stats = Astro.props.stats ?? getSiteStats();
 
-const {
-  title,
-  description = settings.hero_subtitle,
-  activeNav = 'home',
-} = Astro.props;
+const { title, description = settings.hero_subtitle, activeNav = 'home' } = Astro.props;
 
-const pageTitle = title ? `${title} · ${settings.brand_title}`
+const pageTitle = title
+  ? `${title} · ${settings.brand_title}`
   : [settings.brand_title, settings.owner_alias, settings.hero_badge].filter(Boolean).join(' · ');
 const defaultScene = settings.scene_style === 'washi' ? 'washi' : 'sky';
 const lightAccent = sanitizeHexColor(settings.accent_color, '#af5744');
-const darkAccent =
-  lightAccent === '#af5744'
-    ? '#e39382'
-    : `color-mix(in srgb, ${lightAccent} 74%, #ffffff)`;
-const gfontsHref =
-  'https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@400;500;600&family=Outfit:ital,wght@0,200..700;1,300..600&family=Roboto+Mono:wght@400;500&family=Roboto+Serif:ital,opsz,wght@0,8..144,300..600;1,8..144,300..600&display=swap';
+const darkAccent = lightAccent === '#af5744' ? '#e39382' : `color-mix(in srgb, ${lightAccent} 74%, #ffffff)`;
+const preferences = readPreferences(Astro.request, settings);
+const scope =
+  Astro.props.noindex || activeNav === 'studio' || activeNav === 'missing' || activeNav === 'privacy'
+    ? null
+    : Astro.props.article
+      ? 'article'
+      : activeNav;
+const page = Astro.locals.publicPage ?? publicPage(Astro.request, settings, scope);
+Astro.locals.publicPage = page;
+const promptChoices =
+  !!scope &&
+  !preferences.privateSession &&
+  !preferences.chosen &&
+  (preferences.offerAnalytics || preferences.offerAds);
 ---
 
 <!doctype html>
 <html
   lang="zh-CN"
+  data-scene="washi"
   data-default-scene={defaultScene}
-  style={`--custom-accent-light: ${lightAccent}; --custom-accent-dark: ${darkAccent};`}
+  data-paper-only={PAPER_ONLY || undefined}
+  style={`--custom-accent-light: ${lightAccent}; --custom-accent-dark: ${darkAccent};${PAPER_ONLY ? '' : "--sheet-paper:url('/lettra/textures/sheet-paper.webp');"}`}
 >
   <head>
     <meta charset="utf-8" />
@@ -53,77 +81,119 @@ const gfontsHref =
     {Astro.props.noindex || activeNav === 'studio' ? (
       <meta name="robots" content="noindex, nofollow" />
     ) : (
-      <PageMetadata shareImage={settings.share_image} alias={settings.owner_alias} avatar={settings.avatar_url} github={settings.social_github} brand={settings.brand_title} author={settings.owner_name} siteUrl={settings.site_url}
-        title={pageTitle} description={description} article={Astro.props.article} />
+      <PageMetadata
+        shareImage={settings.share_image}
+        alias={settings.owner_alias}
+        avatar={settings.avatar_url}
+        github={settings.social_github}
+        brand={settings.brand_title}
+        author={settings.owner_name}
+        siteUrl={settings.site_url}
+        title={pageTitle}
+        description={description}
+        article={Astro.props.article}
+      />
     )}
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link id="lumen-gfonts" rel="stylesheet" href={gfontsHref} media="print" />
-    <noscript><link rel="stylesheet" href={gfontsHref} /></noscript>
+    {page.client && <meta name="google-adsense-account" content={page.client} />}
     <link rel="alternate" type="application/rss+xml" title={`${settings.brand_title} RSS`} href="/rss.xml" />
-    <ClientRouter />
+    {preferences.scripts ? (
+      <script is:inline nonce={page.nonce}>
+        // Full navigations discard third-party code, its listeners, and the
+        // previous document's CSP before entering a different privacy scope.
+        document.addEventListener(
+          'DOMContentLoaded',
+          () => document.dispatchEvent(new Event('astro:page-load')),
+          { once: true }
+        );
+      </script>
+    ) : (
+      <ClientRouter />
+    )}
 
-    <script is:inline>
+    <script is:inline nonce={page.nonce}>
       (function applyTheme() {
-        function activateFonts(doc) {
-          const gf = doc.getElementById('lumen-gfonts');
-          if (!gf) return;
-          if (gf.sheet) {
-            gf.media = 'all';
-          } else {
-            gf.addEventListener('load', function () { gf.media = 'all'; }, { once: true });
+        function stored(key) {
+          try {
+            return localStorage.getItem(key);
+          } catch {
+            return null;
           }
         }
-        function resolveScene(doc) {
-          const urlScene = new URLSearchParams(window.location.search).get('scene');
+        function resolveScene(doc, url) {
+          if (doc.documentElement.hasAttribute('data-paper-only')) return 'washi';
+          const urlScene = url.searchParams.get('scene');
           if (urlScene === 'sky' || urlScene === 'washi') return urlScene;
-          const saved = localStorage.getItem('lumen-scene');
+          // A link to a specific 3D chapter is an explicit request to see it.
+          if (url.pathname === '/' && /^#scene-(sky|pond|shore|finale)$/.test(url.hash)) return 'sky';
+          const saved = stored('lumen-scene');
           if (saved === 'sky' || saved === 'washi') return saved;
+          if (matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData)
+            return 'washi';
           return doc.documentElement.dataset.defaultScene === 'washi' ? 'washi' : 'sky';
         }
-        function resolveTheme(scene) {
-          const urlTheme = new URLSearchParams(window.location.search).get('theme');
+        function resolveTheme(scene, url) {
+          const urlTheme = url.searchParams.get('theme');
           if (urlTheme === 'dark' || urlTheme === 'light') return urlTheme;
-          const saved = localStorage.getItem('lumen-theme');
+          const saved = stored('lumen-theme');
           if (saved === 'dark' || saved === 'light') return saved;
           // Sky mode defaults to daylight.
           if (scene === 'sky') return 'light';
           return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
         }
-        function setDocTheme(doc) {
-          const s = resolveScene(doc);
-          const t = resolveTheme(s);
+        function setDocTheme(doc, url) {
+          const s = resolveScene(doc, url);
+          const t = resolveTheme(s, url);
           doc.documentElement.dataset.theme = t;
           doc.documentElement.dataset.scene = s;
           doc.documentElement.classList.toggle('dark', t === 'dark');
-          activateFonts(doc);
         }
-        setDocTheme(document);
+        setDocTheme(document, new URL(location.href));
         document.addEventListener('astro:before-swap', (ev) => {
-          setDocTheme(ev.newDocument);
+          setDocTheme(ev.newDocument, ev.to);
         });
       })();
     </script>
+    <PlacementSlot position="head" />
   </head>
 
-  <body data-brand={settings.brand_title || settings.owner_name} data-owner={settings.owner_name} data-heartbeat={activeNav !== 'studio' && settings.enable_visit_logging !== '0' && settings.enable_visitor_stats !== '0' ? 'on' : 'off'} class="relative flex min-h-screen flex-col selection:bg-accent/20">
+  <body
+    data-metrics={
+      preferences.analytics && page.entries.some((row) => row.purpose === 'analytics') ? 'on' : undefined
+    }
+    data-brand={settings.brand_title || settings.owner_name}
+    data-owner={settings.owner_name}
+    data-heartbeat={scope && preferences.canCount && settings.enable_visitor_stats !== '0' ? 'on' : 'off'}
+    class="relative flex min-h-screen flex-col selection:bg-accent/20"
+  >
+    <PlacementSlot position="body_start" />
     <SceneCanvas isHome={activeNav === 'home'} />
 
     <SiteHeader settings={settings} activeNav={activeNav} defaultScene={defaultScene} />
-    <main class:list={['relative flex-1', activeNav !== 'home' && 'z-10 px-3 pt-18 lg:px-6 lg:pt-22']}>
+    <main
+      class:list={[
+        'relative flex-1',
+        activeNav !== 'home' && 'z-10 px-3 pt-[calc(68px+env(safe-area-inset-top,0px))] lg:px-6 lg:pt-22',
+      ]}
+    >
       {activeNav === 'home' ? (
         <slot />
       ) : (
         <div class="lumen-floating-sheet lumen-inner-sheet mx-auto max-w-[74rem] rounded-[28px] pb-14">
+          <PlacementSlot position="page_top" />
           <slot />
+          <PlacementSlot position="page_bottom" />
         </div>
       )}
     </main>
 
+    <PlacementSlot position="footer" />
     <SiteFooter settings={settings} stats={stats} activeNav={activeNav} />
-    <SiteDialogs aiEnabled={settings.enable_ai_assistant !== '0'} />
+    {promptChoices && <PrivacyChoices compact />}
+    <SiteDialogs externalAI={publicAI(settings)} aiEnabled={settings.enable_ai_assistant !== '0'} />
     <script>
       import '../lib/ui/site';
     </script>
+    <AdScripts />
+    <PlacementSlot position="body_end" />
   </body>
 </html>

@@ -6,6 +6,7 @@ export function createJourneyReader() {
   if (stops.length !== 4 || !exit) return () => 0;
 
   return () => {
+    if (document.documentElement.dataset.scene === 'washi') return 0;
     const y = window.scrollY;
     const progress = (a: number, b: number) => Math.max(0, Math.min(1, (y - a) / Math.max(1, b - a)));
 

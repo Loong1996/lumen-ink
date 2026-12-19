@@ -1,19 +1,30 @@
 ---
+import { PAPER_ONLY } from '../lib/edition';
 import FolioEditor from '../components/FolioEditor.astro';
 import SiteLayout from '../layouts/SiteLayout.astro';
 import SocialLinks from '../components/SocialLinks.astro';
 import ReadingSheet from '../components/ReadingSheet.astro';
-import { getSettings, getSiteStats, recordPageVisit } from '../lib/database';
+import { db, getSettings, getSiteStats, recordPageVisit } from '../lib/database';
+import '../styles/reading-home.css';
 
 recordPageVisit(Astro.request, Astro.clientAddress);
 const settings = getSettings();
 const stats = getSiteStats();
+const hasProjects = !!db.prepare('SELECT 1 FROM projects LIMIT 1').get();
+const homeLink = hasProjects ? { href: '/projects', label: '我的项目' }
+  : stats.postCount ? { href: '/posts', label: '全部文稿' }
+  : stats.noteCount ? { href: '/notes', label: '我的手记' }
+  : db.prepare('SELECT 1 FROM curations LIMIT 1').get() ? { href: '/curations', label: '我的拾遗' }
+  : { href: '/about', label: '关于我' };
 const [intro, ...detail] = settings.hero_verb_2.split('，');
 const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g, '');
+const badge = [settings.owner_alias, settings.hero_badge].filter(Boolean).join(' · ') || settings.brand_title;
+const longHeading = settings.owner_name.length > 10 || settings.hero_greeting.length > 10;
 
 ---
 
-<SiteLayout activeNav="home">
+<SiteLayout activeNav="home" settings={settings} stats={stats}>
+  {!PAPER_ONLY && (<>
   <nav
     id="lumen-scene-rail"
     aria-label="五幕场景定位"
@@ -40,41 +51,44 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
       />
     ))}
   </nav>
+  </>)}
 
+  <div class="home-opening">
   <div id="lumen-cinema-track" class="relative w-full">
     <div id="scene-hero" data-camera-stop class="absolute top-0"></div>
+    {!PAPER_ONLY && (<>
     <div data-camera-stop style="position:absolute;top:var(--walk)"></div>
     <div data-camera-stop style="position:absolute;top:calc(var(--walk) + var(--leaves))"></div>
     <div data-camera-stop style="position:absolute;top:calc(var(--walk) + var(--leaves) + var(--pond))"></div>
     <div id="scene-sky" class="absolute" style="top:calc(var(--walk) * .68)"></div>
     <div id="scene-pond" class="absolute" style="top:calc(var(--walk) + var(--leaves) * .85)"></div>
     <div id="scene-shore" class="absolute" style="top:calc(var(--walk) + var(--leaves) + var(--pond) * .91)"></div>
+    </>)}
 
     <div id="lumen-sticky-stage" class="pointer-events-none sticky top-0 h-[100svh] w-full overflow-hidden">
       <section
         id="stage-act-hero"
-        aria-label="第一幕 · 秋枫山坡"
+        aria-label={PAPER_ONLY ? '个人简介' : '第一幕 · 秋枫山坡'}
         class="pointer-events-auto absolute inset-0 mx-auto flex max-w-[1440px] flex-col justify-between px-6 pt-22 pb-16 will-change-transform md:px-10 md:pt-24 md:pb-10 lg:px-14 lg:pt-22 lg:pb-7 xl:px-20"
       >
         <div class="my-auto grid grid-cols-1 items-center gap-8 md:grid-cols-[0.82fr_1.18fr] lg:grid-cols-[1.05fr_0.95fr]">
           <!-- Left Reserve Space for 3D Autumn Maple Tree & Russet Hillside -->
           <div aria-hidden="true" class="hidden min-h-[300px] md:block lg:min-h-[340px]"></div>
-          <div id="hero-stage" class="max-w-2xl will-change-transform md:pl-4 lg:pl-6">
+          <div id="hero-stage" data-long-heading={longHeading ? '' : undefined} class="max-w-2xl will-change-transform md:pl-4 lg:pl-6">
             <div class="identity-badge lumen-reveal mb-5 inline-flex max-w-full items-center gap-2.5 rounded-full border border-white/45 bg-white/18 px-3.5 py-1.5 backdrop-blur-md dark:border-white/15 dark:bg-black/25">
               <span class="lumen-squircle inline-flex size-5 shrink-0 overflow-hidden ring-1 ring-white/50">
                 <img src={settings.avatar_url} alt={settings.owner_name} width="20" height="20" class="size-full object-cover" />
               </span>
-              <span class="lumen-hero-sub text-[12px] tracking-[0.03em]">
-                {[settings.owner_alias, settings.hero_badge].filter(Boolean).join(' · ') || settings.brand_title}
+              <span class="lumen-hero-sub text-[12px] tracking-[0.03em]" title={badge}>
+                {badge}
               </span>
             </div>
 
             <h1
               class="lumen-display lumen-hero-text lumen-reveal lumen-delay-1 font-normal tracking-[-0.03em] text-neutral-10"
-              style="line-height: 0.98;"
             >
-              {settings.hero_greeting}
-              <br />
+              {settings.hero_greeting && <><span class="hero-greeting" title={settings.hero_greeting}>{settings.hero_greeting}</span><br /></>}
+              {' '}
               <span class="italic font-light lumen-hero-accent">{settings.owner_name}.</span>
             </h1>
 
@@ -85,8 +99,8 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
               {settings.hero_verb_1}{settings.hero_italic && <> <em class="font-medium italic">{settings.hero_italic}</em></>}{intro && ` ${intro}`}{detail.length > 0 && <>，<span class="block">{detail.join('，')}</span></>}
             </p>
             <div class="hero-actions lumen-reveal lumen-delay-3 mt-6 flex items-center gap-1.5">
-              <a href="/projects" class="lumen-pill inline-flex h-10 shrink-0 items-center gap-3 rounded-full px-5 text-[13px] font-medium transition-transform hover:-translate-y-0.5">
-                我的项目 <span aria-hidden="true">↗</span>
+              <a id="hero-main-link" href={homeLink.href} class="lumen-pill inline-flex h-10 shrink-0 items-center gap-3 rounded-full px-5 text-[13px] font-medium transition-transform hover:-translate-y-0.5">
+                {homeLink.label} <span aria-hidden="true">↗</span>
               </a>
               <button
                 type="button"
@@ -108,6 +122,7 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
 
         <!-- Bottom Center Connected Frosted Double-Pill: [ Scroll Down ][ v ] -->
         <div id="hero-scroll-wrap" class="lumen-reveal lumen-delay-3 flex items-center justify-center gap-2 pt-4 will-change-transform">
+          {!PAPER_ONLY && (<>
           <button
             type="button"
             id="hero-scroll-btn"
@@ -117,17 +132,20 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
               style="font-family: var(--font-lumen-serif);"
               class="lumen-frosted-pill inline-flex h-10 items-center rounded-full px-5 text-[13px] tracking-[0.02em] transition-transform group-hover:scale-[1.02]"
             >
-              <span class="tour-english">Scroll Down ·&nbsp;</span>向下漫游
+                <span class="tour-sky"><span class="tour-english">Scroll Down ·&nbsp;</span>向下漫游</span>
+                <span class="tour-paper">开启 3D 漫游</span>
             </span>
-            <span class="lumen-frosted-pill inline-flex size-10 items-center justify-center rounded-full transition-transform group-hover:translate-y-0.5">
+              <span class="tour-sky lumen-frosted-pill inline-flex size-10 items-center justify-center rounded-full transition-transform group-hover:translate-y-0.5">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="m6 9 6 6 6-6"></path>
               </svg>
             </span>
           </button>
+          </>)}
           <a id="skip-journey" href="#scene-sheet" class="lumen-frosted-pill inline-flex h-10 items-center rounded-full px-4 font-serif text-[13px]">直接阅读 ↘</a>
         </div>
       </section>
+      {!PAPER_ONLY && (<>
       <section
         id="stage-act-sky"
         aria-label="第二幕 · 万里晴空"
@@ -162,7 +180,7 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
           <h2 class="scene-heading lumen-display text-5xl"><span>Dev</span> <span>notes.</span></h2>
           <p class="sr-only">轻触水面激起涟漪，继续向下滚动，沿水面移向岸边的信笺。</p>
           <div id="pond-cta-group" class="flex flex-wrap items-center gap-3">
-            <a href="/posts" class="group inline-flex items-center gap-1">
+            <a href={stats.postCount ? '/posts' : homeLink.href} class="group inline-flex items-center gap-1">
               <span class="lumen-frosted-pill inline-flex size-10 items-center justify-center rounded-full font-mono text-[16px] transition-transform group-hover:rotate-90">
                 +
               </span>
@@ -170,18 +188,18 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
                 style="font-family: var(--font-lumen-serif);"
                 class="lumen-frosted-pill inline-flex h-10 items-center rounded-full px-5 text-[13.5px] transition-transform group-hover:translate-x-0.5"
               >
-                展阅全部文稿
+                {stats.postCount ? '展阅全部文稿' : homeLink.label}
               </span>
             </a>
 
-            <a
+            {stats.noteCount > 0 && homeLink.href !== '/notes' && <a
               href="/notes"
               style="font-family: var(--font-lumen-serif);"
               class="lumen-frosted-pill inline-flex h-10 items-center gap-2 rounded-full px-4 text-[13px] transition-transform hover:scale-[1.02]"
             >
               <span>吉光片羽 · 手记</span>
               <span>→</span>
-            </a>
+            </a>}
           </div>
         </div>
 
@@ -197,10 +215,13 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
           展开近期笔墨 <span aria-hidden="true">↓</span>
         </a>
       </div>
+      </>)}
     </div>
   </div>
 
   <ReadingSheet settings={settings} stats={stats} />
+  </div>
+  {!PAPER_ONLY && (<>
   <FolioEditor />
   <div id="scene-exit" aria-hidden="true"></div>
   <textarea
@@ -231,12 +252,13 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
       />
     ))}
   </nav>
-  <section id="scene-finale" aria-label="第五幕 · 桌面放映" class="relative flex h-[100svh] items-end justify-center pb-[14svh] md:pb-[8svh]">
+  </>)}
+  <section id="scene-finale" aria-label={PAPER_ONLY ? '继续探索' : '第五幕 · 桌面放映'} class="relative flex h-[100svh] items-end justify-center pb-[14svh] md:pb-[8svh]">
     <div class="finale-links flex items-center gap-2">
       {settings.enable_comments !== '0' && (
         <a href="/about#guestbook" class="lumen-frosted-pill rounded-full px-4 py-2 text-sm">给我留言 ↗</a>
       )}
-      <a href="#scene-hero" class="lumen-frosted-pill rounded-full px-4 py-2 text-sm">回到山坡 ↑</a>
+      <a href="#scene-hero" class="lumen-frosted-pill rounded-full px-4 py-2 text-sm">回到页首 ↑</a>
     </div>
   </section>
 
@@ -252,8 +274,8 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
     --pond: 265svh;
     height: calc(var(--walk) + var(--leaves) + var(--pond) + 100svh);
   }
-  #hero-stage h1 { font-size: clamp(3.15rem, 7.15vw, 6.5rem); overflow-wrap:anywhere; }
-  #hero-stage h1 > span { display: inline-block; padding-right: .12em; max-width:100%; }
+  #hero-stage h1 { line-height: .98; font-size: clamp(3.15rem, 7.15vw, 6.5rem); overflow-wrap:anywhere; }
+  #hero-stage h1 > .lumen-hero-accent { display: inline-block; padding-right: .12em; max-width:100%; text-wrap: balance; }
   .identity-badge { text-wrap: balance; }
   @media (max-width: 375px), (max-height: 510px) {
     .identity-badge { padding-inline: .65rem; gap: .4rem; }
@@ -268,7 +290,7 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
     :global(html[data-scene="sky"]) #stage-act-hero {
       background: linear-gradient(155deg, rgb(3 41 88 / 16%), rgb(10 34 66 / 13%) 45%, transparent 63%);
     }
-    #hero-stage h1 { font-size: clamp(3.3rem, 8.2svh, 4.6rem); }
+    :global(html[data-scene="sky"]) #hero-stage h1 { font-size: clamp(3.3rem, 8.2svh, 4.6rem); }
   }
   @media (max-width:600px) and (max-height:510px) {
     .hero-actions a { padding-inline: .75rem; gap: .35rem; }
@@ -285,7 +307,7 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
     #hero-stage > div:first-child { margin-bottom: 10px; }
     #hero-stage > p, .hero-actions { margin-top: 12px; }
     #hero-stage > p { font-size: 14px; line-height: 1.45; }
-    #hero-stage h1 { font-size: clamp(30px, 8svh, 46px); }
+    :global(html[data-scene="sky"]) #hero-stage h1 { font-size: clamp(30px, 8svh, 46px); }
     #hero-scroll-wrap { padding-top: 8px; }
     #stage-act-hero > div:first-child > div[aria-hidden] { min-height: 0; }
   }
@@ -309,7 +331,7 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
   }
   #scene-exit { height: 290svh; }
   @media (max-width: 767px), (max-height: 510px) {
-    #hero-scroll-btn > span:first-child { padding-inline: .85rem; }
+    :global(html[data-scene="sky"]) #hero-scroll-btn > span:first-child { padding-inline: .85rem; }
     .tour-english { display: none; }
     #skip-journey { padding-inline: .75rem; }
   }
@@ -340,13 +362,6 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
     #lumen-cinema-track { --walk: 230svh; --leaves: 210svh; --pond: 240svh; }
     #scene-exit { height: 260svh; }
   }
-  :global(html[data-scene="washi"]) #lumen-cinema-track {
-    --walk: 115svh;
-    --leaves: 110svh;
-    --pond: 100svh;
-    height: calc(var(--walk) + var(--leaves) + var(--pond));
-  }
-  :global(html[data-scene="washi"]) #shore-link { display: none; }
   :global(html[data-scene="washi"]) #scene-exit,
   :global(body:has(#lumen-webgl-back[data-fallback])) #scene-exit { height: 0; }
   :global(html[data-scene="washi"]) #scene-finale,
@@ -364,7 +379,10 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
   }
   .scene-detail summary { list-style:none; cursor:pointer; padding:7px 15px; }
   .scene-detail summary::-webkit-details-marker { display:none; }
-  .scene-detail p { padding:1rem; width:min(320px,80vw); margin-top:8px; line-height:1.8; }
+  .scene-detail p {
+    padding:1rem; width:min(320px,80vw); margin-top:8px; line-height:1.8;
+    max-height:min(38svh,18rem); overflow:auto; overscroll-behavior:contain; overflow-wrap:anywhere;
+  }
   :global(html[data-scene="sky"]) .scene-detail { position:absolute; top:43%; left:72%; margin:0; }
   :global(html[data-scene="sky"]) .scene-detail p { position:absolute; top:100%; right:0; }
   :global(html[data-scene="sky"]) .lumen-sky-glass-pill {
@@ -373,7 +391,6 @@ const cleanHeroQuote = settings.hero_quote.replace(/^[「“"']+|[」”"']+$/g,
   }
   #pond-stage-card { margin:auto; }
   :global(html[data-scene="sky"]) #pond-stage-card { position:absolute; left:60%; top:52%; }
-  :global(html[data-scene="washi"]) #pond-cta-group { justify-content:center; margin-top:2rem; }
   @media (max-width: 767px), (max-aspect-ratio: 1/1) {
     :global(html[data-scene="sky"]) .lumen-sky-glass-pill { bottom: max(13%,80px); }
     :global(html[data-scene="sky"]) .scene-detail { top:16%; left:auto; right:8%; }

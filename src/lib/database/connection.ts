@@ -150,6 +150,44 @@ db.exec(`
     PRIMARY KEY (target_key, fingerprint, reaction)
   );
 
+  CREATE TABLE IF NOT EXISTS placements (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    kind TEXT NOT NULL CHECK (kind IN ('ad', 'snippet')),
+    enabled INTEGER NOT NULL DEFAULT 0,
+    revision INTEGER NOT NULL DEFAULT 1,
+    config TEXT NOT NULL,
+    updated_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS ad_history (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    placement_id INTEGER NOT NULL,
+    event TEXT NOT NULL,
+    snapshot TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS security_events (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    action TEXT NOT NULL,
+    result INTEGER NOT NULL,
+    subject TEXT NOT NULL DEFAULT '',
+    ip TEXT NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_security_expiry ON security_events(created_at);
+
+  CREATE TABLE IF NOT EXISTS requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    category TEXT NOT NULL,
+    subject TEXT NOT NULL DEFAULT '',
+    content TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    closed_at INTEGER NOT NULL DEFAULT 0,
+    resolution TEXT NOT NULL DEFAULT ''
+  );
+
   CREATE TABLE IF NOT EXISTS rate_limits (
     bucket_key TEXT PRIMARY KEY,
     expires_at INTEGER NOT NULL
@@ -157,12 +195,19 @@ db.exec(`
 `);
 
 const safeMigrations = [
+  'ALTER TABLE login_attempts ADD COLUMN updated_at INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE posts ADD COLUMN ai_generated INTEGER NOT NULL DEFAULT 0',
+  'ALTER TABLE posts ADD COLUMN revision INTEGER NOT NULL DEFAULT 1',
   'ALTER TABLE posts ADD COLUMN draft INTEGER NOT NULL DEFAULT 0',
   "ALTER TABLE posts ADD COLUMN ai_summary TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE posts ADD COLUMN access_password TEXT NOT NULL DEFAULT ''",
   'ALTER TABLE notes ADD COLUMN is_private INTEGER NOT NULL DEFAULT 0',
   'CREATE INDEX IF NOT EXISTS idx_posts_pub ON posts(draft, pinned, id)',
   'CREATE INDEX IF NOT EXISTS idx_comments_target ON comments(target_key, id)',
+  "ALTER TABLE comments ADD COLUMN status TEXT NOT NULL DEFAULT 'published'",
+  "ALTER TABLE comments ADD COLUMN verified_id TEXT NOT NULL DEFAULT ''",
+  'ALTER TABLE comments ADD COLUMN ai_generated INTEGER NOT NULL DEFAULT 0',
+  'CREATE INDEX IF NOT EXISTS idx_comment_moderation ON comments(status, id)',
   'ALTER TABLE comments ADD COLUMN likes INTEGER NOT NULL DEFAULT 0',
   "ALTER TABLE comments ADD COLUMN ip TEXT NOT NULL DEFAULT ''",
   "ALTER TABLE visitors ADD COLUMN ip TEXT NOT NULL DEFAULT ''",
@@ -175,10 +220,25 @@ const safeMigrations = [
 for (const sql of safeMigrations) {
   try {
     db.exec(sql);
-  } catch {
-    // column already exists
+  } catch (error) {
+    // ALTER TABLE has no ADD COLUMN IF NOT EXISTS. Never hide other migration errors.
+    if (!/duplicate column name/i.test(String(error))) throw error;
   }
 }
+
+// One visibility rule for threads, the home page, reactions and reply targets.
+// Withdrawing an ancestor hides its entire branch without erasing earlier decisions.
+db.exec(`
+  CREATE INDEX IF NOT EXISTS idx_comments_parent ON comments(parent_id);
+  CREATE VIEW IF NOT EXISTS published_comments AS
+    WITH RECURSIVE visible(id,target_key) AS (
+      SELECT id,target_key FROM comments WHERE parent_id IS NULL AND status='published'
+      UNION ALL
+      SELECT c.id,c.target_key FROM comments c JOIN visible v ON c.parent_id=v.id AND c.target_key=v.target_key
+        WHERE c.status='published'
+    )
+    SELECT c.* FROM comments c JOIN visible v ON v.id=c.id;
+`);
 
 export const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 if (!fs.existsSync(UPLOADS_DIR)) {

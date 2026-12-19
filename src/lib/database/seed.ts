@@ -17,6 +17,8 @@ function initializeSite() {
     insert.run(key, key === 'site_launch_date' ? nowFormatted().slice(0, 10) : value);
   }
   insert.run('initialized', '1');
+  // Give upgraded installations a full retention period to export older statistics.
+  insert.run('retention_since', firstRun ? '0' : String(Date.now()));
   if (!firstRun) return;
   if (demo) insertExamples();
   else if (profile) insertPortfolio(db, nowFormatted());

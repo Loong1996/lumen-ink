@@ -1,3 +1,6 @@
+import { PAPER_ONLY } from '../edition';
+import { bindMetrics } from './events';
+import { bindPrivacy } from './privacy';
 import { bindAudio } from './audio';
 import { bindNavigation } from './navigation';
 import { bindDialogs } from './dialogs';
@@ -10,8 +13,10 @@ function bindGlobalUI() {
   const { signal } = uiAbort;
 
   const setMobileOpen = bindNavigation(signal);
-  bindAudio(signal);
+  if (!PAPER_ONLY) bindAudio(signal);
   bindDialogs(signal, setMobileOpen);
+  bindPrivacy(signal);
+  bindMetrics(signal);
 
   function findTarget() {
     const target = document.getElementById(location.hash.slice(1));

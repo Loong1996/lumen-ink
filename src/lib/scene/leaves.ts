@@ -8,7 +8,6 @@ export function createLeaves(
   ctx: SceneContext,
   fgScene: THREE.Scene,
   frontCanvas: HTMLCanvasElement,
-  isHome: boolean,
   rig: ReturnType<typeof createCameraRig>
 ) {
   const { track, loadTex, scene, camera, uTime, uNightMix, smoothPointer } = ctx;
@@ -51,8 +50,8 @@ export function createLeaves(
   }
   const tumblingLeaves: TumblingLeaf[] = [];
   const leafRand = lcg(99173);
-  const bgLeafCount = isHome ? 18 : 16;
-  const fgLeafCount = isHome && !ctx.quality.compact ? 2 : 0;
+  const bgLeafCount = 18;
+  const fgLeafCount = ctx.quality.compact ? 0 : 2;
 
   for (let i = 0; i < bgLeafCount + fgLeafCount; i++) {
     const isFg = i >= bgLeafCount;
@@ -267,7 +266,7 @@ export function createLeaves(
   let flutterClock = 0;
 
   function update(journey: number, dt: number, width: number, landLeaf?: (world: THREE.Vector3) => void) {
-    if (isHome && journey > 0.005 && !gustMesh) prepareFlight();
+    if (journey > 0.005 && !gustMesh) prepareFlight();
     const { pondStopCamDummy, pondDistance: currentPondDist } = rig;
     uGustAirborne.value = warpedRange(journey, 0.08, 1.12);
     if (journey < 1.38) leafSplashed = false;
@@ -392,7 +391,7 @@ export function createLeaves(
     camera.matrixWorld.extractBasis(camRight, camUp, camFwd);
     const leafVisibility = 1 - smoothstep(0.25, 0.6, journey);
     fallingLeafMat.opacity = leafVisibility;
-    frontCanvas.style.opacity = isHome ? Math.max(0, 1 - smoothstep(0.24, 0.58, journey)).toFixed(3) : '0';
+    frontCanvas.style.opacity = Math.max(0, 1 - smoothstep(0.24, 0.58, journey)).toFixed(3);
 
     if (leafVisibility > 0.01) {
       let remaining = Math.round(bgLeafCount * ctx.quality.density);

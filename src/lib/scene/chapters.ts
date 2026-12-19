@@ -22,16 +22,22 @@ function bindHomeInteractions() {
 
   let ptrX = 0;
   let ptrY = 0;
-  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   function jumpTo(id: string) {
-    document.getElementById(id)?.scrollIntoView({ behavior: reducedMotion ? 'instant' : 'smooth' });
+    document.getElementById(id)?.scrollIntoView({ behavior: motion.matches ? 'instant' : 'smooth' });
   }
 
-  // 1. Scroll down button -> smooth glide to Act II Perspective Stop (journey = 0.68)
-  document
-    .getElementById('hero-scroll-btn')
-    ?.addEventListener('click', () => jumpTo('scene-sky'), { signal });
+  document.getElementById('hero-scroll-btn')?.addEventListener(
+    'click',
+    () => {
+      if (document.documentElement.dataset.scene === 'washi') {
+        document.getElementById('scene-toggle-btn')?.click();
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      } else jumpTo('scene-sky');
+    },
+    { signal }
+  );
 
   document.getElementById('skip-journey')?.addEventListener(
     'click',
@@ -71,6 +77,8 @@ function bindHomeInteractions() {
   let lastMode = '';
   // 4. Synchronize HTML with the WebGL camera
   function applyChoreography(journey: number) {
+    const isWashi = document.documentElement.dataset.scene === 'washi';
+    if (isWashi || motion.matches) ptrX = ptrY = 0;
     // --- Act I: Hero (0.00 -> 0.34) ---
     if (stageHero) {
       const heroOut = smoothstep(0.04, 0.34, journey);
@@ -130,7 +138,6 @@ function bindHomeInteractions() {
       shoreLink.style.opacity = String(alpha);
     }
 
-    const isWashi = document.documentElement.dataset.scene === 'washi';
     if (desk) {
       const fog = isWashi ? 0 : smoothstep(3.72, 3.96, journey);
       desk.style.setProperty('--desk-fog', String(fog));
@@ -157,7 +164,12 @@ function bindHomeInteractions() {
   window.addEventListener(
     'pointermove',
     (e) => {
-      if (window.scrollY > window.innerHeight * 0.6) return;
+      if (
+        motion.matches ||
+        document.documentElement.dataset.scene === 'washi' ||
+        window.scrollY > window.innerHeight * 0.6
+      )
+        return;
       ptrX = (e.clientX / Math.max(1, window.innerWidth) - 0.5) * -12;
       ptrY = (e.clientY / Math.max(1, window.innerHeight) - 0.5) * -8;
     },

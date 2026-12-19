@@ -51,8 +51,11 @@ export function isRequestSecure(request: Request, url: URL): boolean {
   if (url.protocol === 'https:') {
     return true;
   }
-  const trustProxy = (process.env.TRUST_PROXY || '').trim();
-  if (trustProxy && request.headers.get('x-forwarded-proto') === 'https') {
+  const trustProxy = (process.env.TRUST_PROXY || '').trim().toLowerCase();
+  if (
+    ['1', 'true', 'cloudflare'].includes(trustProxy) &&
+    request.headers.get('x-forwarded-proto') === 'https'
+  ) {
     return true;
   }
   return false;

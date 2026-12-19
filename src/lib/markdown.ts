@@ -1,4 +1,5 @@
 import { marked } from 'marked';
+import { inlineMarker } from './placements';
 import hljs from 'highlight.js';
 import sanitizeHtml from 'sanitize-html';
 
@@ -126,18 +127,29 @@ export function renderMarkdown(md: string): string {
   return sanitizeHtml(raw, SANITIZE_OPTIONS);
 }
 
-export function renderMarkdownWithToc(md: string): { html: string; toc: TocHeading[] } {
-  const rawHtml = renderMarkdown(md);
+// Match only a standalone top-level HTML comment, never a fenced example,
+// inline code span, nested list, or quoted instruction. Both sides are sanitized.
+export function renderMarkdownWithToc(md: string): { html: string; afterSlot?: string; toc: TocHeading[] } {
   const toc: TocHeading[] = [];
   let idx = 0;
-  const html = rawHtml.replace(/<h([23])(?:\s+[^>]*)?>([\s\S]*?)<\/h\1>/gi, (_match, lvlStr, inner) => {
-    const level = Number(lvlStr);
-    const plainText = inner.replace(/<[^>]+>/g, '').trim();
-    const id = `sec-${idx++}`;
-    if (plainText) {
-      toc.push({ id, text: plainText, level });
+  const withIds = (rawHtml: string) =>
+    rawHtml.replace(/<h([23])(?:\s+[^>]*)?>([\s\S]*?)<\/h\1>/gi, (_match, lvlStr, inner) => {
+      const level = Number(lvlStr);
+      const plainText = inner.replace(/<[^>]+>/g, '').trim();
+      const id = `sec-${idx++}`;
+      if (plainText) {
+        toc.push({ id, text: plainText, level });
+      }
+      return `<h${level} id="${id}">${inner}</h${level}>`;
+    });
+  if (md.includes(inlineMarker)) {
+    const tokens = marked.lexer(md);
+    const index = tokens.findIndex((t) => t.type === 'html' && t.raw.trim() === inlineMarker);
+    if (index >= 0) {
+      const render = (items: (typeof tokens)[number][]) =>
+        withIds(sanitizeHtml(marked.parser(items, { renderer: markdownRenderer }), SANITIZE_OPTIONS));
+      return { html: render(tokens.slice(0, index)), afterSlot: render(tokens.slice(index + 1)), toc };
     }
-    return `<h${level} id="${id}">${inner}</h${level}>`;
-  });
-  return { html, toc };
+  }
+  return { html: withIds(renderMarkdown(md)), toc };
 }

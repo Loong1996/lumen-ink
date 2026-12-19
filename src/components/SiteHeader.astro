@@ -1,4 +1,5 @@
 ---
+import { PAPER_ONLY } from '../lib/edition';
 import type { SiteSettings } from '../lib/database';
 
 interface Props {
@@ -34,12 +35,12 @@ const mobileMainNav = [
   data-tone={defaultScene === 'sky' ? 'glass' : 'glass-ink'}
   class="lumen-dock pointer-events-none fixed inset-x-0 top-[24px] z-40 hidden justify-center px-3 md:flex lg:px-4"
 >
-  <div class="lumen-dock-bridge pointer-events-auto">
+  <div class="lumen-dock-bridge pointer-events-auto min-w-0 max-w-full">
     <!-- Pill 1: Brand Emblem + Italic Roboto Serif Wordmark -->
     <a
       href="/"
       title={settings.status_text ? `${settings.status_emoji || '🟢'} ${settings.status_text}` : settings.brand_title}
-      class="lumen-dock-pill group inline-flex items-center gap-2 rounded-full px-4"
+      class="lumen-dock-pill group inline-flex min-w-0 items-center gap-2 rounded-full px-4"
     >
       <span class="lumen-squircle relative inline-flex size-[22px] shrink-0 overflow-hidden ring-1 ring-white/35">
         <img
@@ -52,7 +53,8 @@ const mobileMainNav = [
       </span>
       <span
         style="font-family: var(--font-lumen-serif);"
-        class="text-[16.5px] italic tracking-[-0.01em]"
+        title={settings.brand_title}
+        class="max-w-[18em] truncate text-[16.5px] italic tracking-[-0.01em]"
       >
         {settings.brand_title}
       </span>
@@ -97,6 +99,7 @@ const mobileMainNav = [
         </button>
       )}
 
+      {!PAPER_ONLY && (<>
       <button
         type="button"
         id="scene-toggle-btn"
@@ -104,8 +107,9 @@ const mobileMainNav = [
         title="切换意境：晴空秋叶 / 宣纸余白"
         class="inline-flex h-7 items-center gap-1 rounded-full px-2 font-serif text-[11.5px] opacity-90 transition-colors hover:bg-white/14 hover:opacity-100"
       >
-        <span id="scene-toggle-label">晴空</span>
+        <span id="scene-toggle-label">{defaultScene === 'sky' ? '晴空' : '宣纸'}</span>
       </button>
+      </>)}
 
       <button
         type="button"
@@ -138,6 +142,7 @@ const mobileMainNav = [
 
       <a
         href="/studio"
+        data-astro-reload
         aria-label="在线创作台"
         title="进入在线创作台 (/studio)"
         class:list={[
@@ -157,13 +162,14 @@ const mobileMainNav = [
 </header>
 <div
   id="mobile-scrim"
-  class="pointer-events-none fixed inset-0 z-30 bg-black/[0.08] opacity-0 transition-opacity duration-300 dark:bg-black/[0.38] md:hidden"
+  class="pointer-events-none fixed inset-0 z-30 touch-none bg-black/[0.08] opacity-0 transition-opacity duration-300 dark:bg-black/[0.38] md:hidden"
 ></div>
 
 <div
   role="banner"
+  id="mobile-dock"
+  data-reading={activeNav !== 'home' ? 'true' : undefined}
   class="pointer-events-none fixed inset-x-3.5 z-40 md:hidden"
-  style="bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px));"
 >
   <div
     id="mobile-capsule"
@@ -171,14 +177,14 @@ const mobileMainNav = [
     class="pointer-events-auto mx-auto overflow-hidden border border-black/[0.06] bg-[#fefefb] shadow-[0_1px_2px_rgba(0,0,0,0.04),0_6px_20px_rgba(0,0,0,0.08)] dark:border-white/[0.06] dark:bg-neutral-2 dark:shadow-[0_1px_2px_rgba(0,0,0,0.2),0_8px_24px_rgba(0,0,0,0.32)]"
     style="width: 78%; max-width: 420px; border-radius: 22px; transition: background-color 300ms ease, border-color 300ms ease, width 460ms cubic-bezier(0.22, 1, 0.36, 1), max-width 460ms cubic-bezier(0.22, 1, 0.36, 1), border-radius 460ms cubic-bezier(0.22, 1, 0.36, 1);"
   >
-    <!-- 1. TOP EXPANDING PANEL (Opens UPWARD ABOVE the bottom bar!) -->
+    <!-- Expand toward the available space above or below the trigger. -->
     <div
       id="mobile-menu-grid"
       inert
       class="grid grid-rows-[0fr] opacity-0"
       style="transition: grid-template-rows 460ms cubic-bezier(0.22, 1, 0.36, 1), opacity 280ms ease;"
     >
-      <div class="max-h-[calc(100svh-6rem)] overflow-y-auto">
+      <div class="max-h-[calc(100svh-6rem-env(safe-area-inset-top,0px)-env(safe-area-inset-bottom,0px))] overflow-y-auto overscroll-contain">
         <div class="px-5 pt-3 pb-2">
           <!-- Primary Serif Vertical List -->
           <nav aria-label="移动端主导航" class="divide-y divide-black/[0.05] dark:divide-white/[0.06]">
@@ -187,6 +193,7 @@ const mobileMainNav = [
               return (
                 <a
                   href={item.href}
+                  aria-current={isActive ? 'page' : undefined}
                   class:list={[
                     'flex items-center justify-between py-3 font-serif text-copy-15 transition-colors',
                     isActive ? 'font-medium text-accent' : 'text-neutral-9 hover:text-accent',
@@ -202,7 +209,7 @@ const mobileMainNav = [
           <!-- Secondary "更多" Horizontal Links -->
           <div class="border-t border-black/[0.05] py-3.5 dark:border-white/[0.06]">
             <div class="mb-2 text-caption-10 text-neutral-5">更多</div>
-            <div class="flex flex-wrap items-center gap-x-5 gap-y-2 text-copy-14 text-neutral-8">
+            <div class="mobile-links flex flex-wrap items-center text-copy-14 text-neutral-8">
               <a href="/friends" class="hover:text-accent">邻里</a>
               <a href="/projects" class="hover:text-accent">项目</a>
               <a href="/about" class="hover:text-accent">关于</a>
@@ -214,34 +221,16 @@ const mobileMainNav = [
           </div>
 
           <!-- Utility + Studio Action Row -->
-          <div class="flex items-center justify-between border-t border-black/[0.05] pt-3 pb-2 dark:border-white/[0.06]">
-            <div class="flex flex-wrap items-center gap-2.5 text-label-12 text-neutral-7">
-              <button type="button" id="mob-search-btn" class="inline-flex items-center gap-1 hover:text-neutral-10">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                  <circle cx="11" cy="11" r="7"></circle>
-                  <path d="m20 20-3.5-3.5"></path>
-                </svg>
-                <span>检索</span>
-              </button>
-              <span>·</span>
-              <button type="button" id="mob-scene-btn" class="hover:text-neutral-10">
-                晴空/宣纸
-              </button>
-              <span>·</span>
-              <button type="button" id="mob-theme-btn" class="hover:text-neutral-10">
-                明暗
-              </button>
-              {ambientSoundEnabled && (
-                <>
-                  <span>·</span>
-                  <button type="button" id="mob-sound-btn" class="hover:text-accent">
-                    风声
-                  </button>
-                </>
-              )}
-            </div>
-
-            <a href="/studio" class="text-copy-13 font-medium text-accent">
+          <div class="mobile-tools flex flex-wrap items-center justify-between border-t border-black/[0.05] py-2 text-copy-13 text-neutral-8 dark:border-white/[0.06]">
+            <button type="button" id="mob-search-btn" class="hover:text-neutral-10">检索</button>
+            {!PAPER_ONLY && (<>
+            <button type="button" id="mob-scene-btn" class="hover:text-neutral-10">切换意境</button>
+            </>)}
+            <button type="button" id="mob-theme-btn" class="hover:text-neutral-10">明暗</button>
+            {ambientSoundEnabled && (
+              <button type="button" id="mob-sound-btn" class="hover:text-accent">风声</button>
+            )}
+            <a href="/studio" data-astro-reload class="text-copy-13 font-medium text-accent">
               创作台
             </a>
           </div>
@@ -252,8 +241,8 @@ const mobileMainNav = [
       </div>
     </div>
 
-    <!-- 2. PINNED BOTTOM BAR (Stays fixed at the bottom under user's thumb) -->
-    <div class="flex h-11 items-center justify-between">
+    <!-- Pinned trigger bar -->
+    <div class="flex h-[44px] items-center justify-between">
       <button
         type="button"
         id="mobile-brand-trigger"
@@ -311,3 +300,39 @@ const mobileMainNav = [
     </div>
   </div>
 </div>
+
+<style>
+  #mobile-dock {
+    bottom: calc(0.875rem + env(safe-area-inset-bottom, 0px));
+  }
+  /* The reading layouts already reserve space at the top. Leave the
+     bottom of the visible text clear, including on short screens. */
+  #mobile-dock[data-reading] {
+    top: calc(9px + env(safe-area-inset-top, 0px));
+    bottom: auto;
+  }
+  #mobile-dock[data-reading] #mobile-capsule {
+    display: flex;
+    flex-direction: column-reverse;
+  }
+  #mobile-dock[data-collapsed]:not(:has(:focus-visible, [data-open="true"])) {
+    transform: translateY(calc(-100% - 32px - env(safe-area-inset-top, 0px)));
+  }
+  .mobile-links {
+    justify-content: space-between;
+    gap: 0 8px;
+  }
+  .mobile-tools > *, .mobile-links > a {
+    min-width: 40px;
+    min-height: 44px;
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    #mobile-dock[data-reading] { transition: transform 180ms ease; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #mobile-capsule, #mobile-menu-grid { transition: none !important; }
+  }
+</style>

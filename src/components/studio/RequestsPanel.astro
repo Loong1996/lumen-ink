@@ -1,0 +1,53 @@
+---
+import type { readOperations } from '../../lib/database/operations';
+interface Props {
+  data: ReturnType<typeof readOperations>;
+}
+const { data } = Astro.props;
+---
+
+<section id="tab-requests" class="studio-panel" hidden>
+  <div class="studio-list ops-requests">
+    <div class="panel-heading">
+      <h2>举报与申诉</h2>
+      <span id="open-requests" data-open={data.open}>
+        {data.open} 项待处理
+      </span>
+    </div>
+    <p class="field-note">
+      优先展示待处理请求，最多 100 条。处理意见仅自己可见，不会自动发送邮件。结案 90 天后自动清理。
+    </p>
+    {!data.requests.length && <p class="list-empty">暂未收到反馈。访客可以在隐私说明页提交请求。</p>}
+    {data.requests.map((row) => (
+      <article class="entry-row">
+        <div class="panel-heading">
+          <h3>
+            {String(row.category)} #{String(row.id)}
+          </h3>
+          <small>{new Date(Number(row.created_at)).toLocaleString('zh-CN', { hour12: false })}</small>
+        </div>
+        <small>{[row.subject, row.email].filter(Boolean).join(' · ')}</small>
+        <p class="comment-content">{String(row.content)}</p>
+        {row.closed_at ? (
+          <p class="field-note">已处理 · {String(row.resolution)}</p>
+        ) : (
+          <form method="post" data-request-id={String(row.id)}>
+            <label class="field">
+              处理记录
+              <textarea
+                name="resolution"
+                rows="2"
+                maxlength="500"
+                required
+                placeholder="记录核实结果、已采取的操作和回复情况"
+              ></textarea>
+            </label>
+            <button type="submit" class="primary">
+              标记已处理
+            </button>
+          </form>
+        )}
+      </article>
+    ))}
+  </div>
+</section>

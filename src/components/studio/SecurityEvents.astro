@@ -1,0 +1,65 @@
+---
+import type { readOperations } from '../../lib/database/operations';
+interface Props {
+  events: ReturnType<typeof readOperations>['events'];
+}
+const names: Record<string, string> = {
+  upload: '上传图片',
+  request_backup: '请求全站备份',
+  login: '登录',
+  logout: '退出',
+  complete_setup: '安装',
+  change_password: '修改口令',
+  save_settings: '保存设置',
+  save_placement: '保存广告或代码',
+  pause_placement: '停用广告或代码',
+  delete_placement: '删除广告或代码',
+  approve_comment: '通过留言',
+  withdraw_comment: '撤回留言',
+  reject_comment: '拒绝留言',
+  delete_comment: '删除留言',
+  reply_comment: '回复留言',
+  close_request: '处理反馈',
+  clear_visitors: '清空访客档案',
+  clear_visit_logs: '清空明细',
+  export_security: '导出安全日志',
+  export_ads: '导出广告档案',
+};
+---
+
+<section class="setting-block">
+  <h3>安全与操作记录</h3>
+  <p>
+    最近 40 条管理操作，按时间倒序排列。应用内保留 200
+    天，独立于访客统计。还需单独配置服务器、网络设备与反向代理的安全日志。
+  </p>
+  <div class="table-wrap" tabindex="0" role="region" aria-label="安全事件">
+    <table>
+      <thead>
+        <tr>
+          <th>时间</th>
+          <th>操作</th>
+          <th>来源 IP</th>
+          <th>结果</th>
+        </tr>
+      </thead>
+      <tbody>
+        {Astro.props.events.map((row) => (
+          <tr>
+            <td>{new Date(Number(row.created_at)).toLocaleString('zh-CN', { hour12: false })}</td>
+            <td>
+              {names[String(row.action)] || String(row.action)} {String(row.subject)}
+            </td>
+            <td>{String(row.ip)}</td>
+            <td>
+              {Number(row.result) < 400 ? '成功' : '失败'} · {String(row.result)}
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+  <a class="button" href="/api/studio-export?type=security" download>
+    导出安全记录（JSONL）
+  </a>
+</section>

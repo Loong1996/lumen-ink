@@ -1,6 +1,24 @@
+function rememberPreference(key: 'theme' | 'scene', value: string) {
+  // Even if storage is unavailable the current tab can switch normally.
+  try {
+    localStorage.setItem('lumen-' + key, value);
+  } catch {
+    // Some privacy modes disallow storage entirely.
+  }
+  const url = new URL(location.href);
+  if (url.searchParams.has(key)) url.searchParams.set(key, value);
+  if (key === 'scene' && value === 'washi' && /^#scene-(sky|pond|shore|finale)$/.test(url.hash)) {
+    url.hash = '';
+  }
+  if (url.href !== location.href) history.replaceState(history.state, '', url);
+}
+
 export function bindNavigation(signal: AbortSignal) {
   const siteHeader = document.getElementById('site-header');
   const capsule = document.getElementById('mobile-capsule');
+  const dock = document.getElementById('mobile-dock');
+  const sheet = document.getElementById('scene-sheet');
+  const isHome = siteHeader?.dataset.isHome === '1';
   const bridge = siteHeader?.querySelector<HTMLElement>('.lumen-dock-bridge');
   if (bridge) {
     const groups = Array.from(bridge.querySelectorAll<HTMLElement>('.lumen-dock-pill'));
@@ -35,6 +53,8 @@ export function bindNavigation(signal: AbortSignal) {
   const returnLink = finale?.querySelector<HTMLElement>('.finale-links');
   const sceneCanvas = document.getElementById('lumen-webgl-back');
   const sheets = Array.from(document.querySelectorAll<HTMLElement>('.lumen-floating-sheet'));
+  let lastY = scrollY;
+  let readingPosition: { top: number; height: number } | undefined;
   const syncDockTone = () => {
     if (!siteHeader) return;
     const isSky = document.documentElement.dataset.scene === 'sky';
@@ -67,12 +87,30 @@ export function bindNavigation(signal: AbortSignal) {
     }
     if (siteHeader.dataset.tone !== tone) siteHeader.dataset.tone = tone;
     if (capsule && capsule.dataset.tone !== tone) capsule.dataset.tone = tone;
+    if (dock) {
+      const rect = sheet?.getBoundingClientRect();
+      readingPosition =
+        isSky && rect && rect.top <= 110 && rect.bottom >= 0
+          ? { top: rect.top, height: rect.height }
+          : undefined;
+      const reading = !isHome || !isSky || !!(rect && rect.top < innerHeight - 70 && rect.bottom > 0);
+      // On an article, leave the last visible line unobstructed. A small
+      // upward scroll or keyboard navigation always brings the menu back.
+      if (!reading || !dock.hasAttribute('data-reading') || scrollY < 72 || atFooter) {
+        dock.removeAttribute('data-collapsed');
+        lastY = scrollY;
+      } else if (Math.abs(scrollY - lastY) > 8) {
+        dock.toggleAttribute('data-collapsed', scrollY > lastY);
+        lastY = scrollY;
+      }
+      dock.toggleAttribute('data-reading', reading);
+    }
   };
 
   const toggleTheme = () => {
     const isDark = document.documentElement.classList.contains('dark');
     const next = isDark ? 'light' : 'dark';
-    localStorage.setItem('lumen-theme', next);
+    rememberPreference('theme', next);
     document.documentElement.dataset.theme = next;
     document.documentElement.classList.toggle('dark', next === 'dark');
     syncDockTone();
@@ -83,47 +121,82 @@ export function bindNavigation(signal: AbortSignal) {
 
   // Scene Vibe Switcher (Sky <-> Handmade Washi)
   const sceneLabel = document.getElementById('scene-toggle-label');
+  const desktopScene = document.getElementById('scene-toggle-btn');
+  const mobileScene = document.getElementById('mob-scene-btn');
   const syncSceneLabel = () => {
     const cur = document.documentElement.dataset.scene === 'washi' ? 'washi' : 'sky';
-    if (sceneLabel) sceneLabel.textContent = cur === 'sky' ? '晴空' : '宣纸';
+    const current = cur === 'sky' ? '晴空' : '宣纸';
+    if (sceneLabel) sceneLabel.textContent = current;
+    const target = cur === 'sky' ? '宣纸' : '晴空';
+    if (mobileScene) mobileScene.textContent = target;
+    if (desktopScene) desktopScene.title = '切换到' + target;
+    desktopScene?.setAttribute('aria-label', '当前为' + current + '，切换到' + target);
+    mobileScene?.setAttribute('aria-label', '切换到' + target);
     syncDockTone();
   };
   syncSceneLabel();
   window.addEventListener('scroll', syncDockTone, { passive: true, signal });
-  window.addEventListener('resize', syncDockTone, { passive: true, signal });
+  window.addEventListener(
+    'resize',
+    () => {
+      // The tour above the sheet spans several viewport heights. A rotation
+      // must not send a reader back into the middle of an unrelated chapter.
+      if (sheet && readingPosition && document.documentElement.dataset.scene === 'sky') {
+        const rect = sheet.getBoundingClientRect();
+        const top =
+          readingPosition.top < 0
+            ? (readingPosition.top * rect.height) / readingPosition.height
+            : readingPosition.top;
+        if (Math.abs(rect.top - top) >= 1) window.scrollBy({ top: rect.top - top, behavior: 'instant' });
+      }
+      syncDockTone();
+      if (innerWidth >= 768 && capsule?.dataset.open === 'true') setMobileOpen(false);
+    },
+    { signal }
+  );
 
+  // Follow a visible heading or the footer across the two different page
+  // layouts. Toggling back without scrolling restores the exact camera stop.
+  function readingAnchor() {
+    if (!isHome || !sheet || scrollY < 8) return null;
+    if (footer && footer.getBoundingClientRect().top < innerHeight / 2) return footer;
+    if (finale && finale.getBoundingClientRect().top <= 100) return finale;
+    const rect = sheet.getBoundingClientRect();
+    if (rect.top > 110 || rect.bottom < 0) return null;
+    const headings = Array.from(sheet.querySelectorAll<HTMLElement>('h3, h4'));
+    return headings.findLast((heading) => heading.getBoundingClientRect().top <= 120) || sheet;
+  }
+  let previous: { y: number; after: number; width: number; height: number } | undefined;
   const toggleScene = () => {
     const cur = document.documentElement.dataset.scene === 'washi' ? 'washi' : 'sky';
     const next = cur === 'sky' ? 'washi' : 'sky';
-    // A paper background has shorter chapters. Keep the same content
-    // under the reader when switching either way, including the footer.
-    const nodes = document.querySelectorAll<HTMLElement>(
-      '[data-camera-stop], #scene-sheet-section, #scene-exit, #scene-finale, #scene-footer'
-    );
-    const anchors = Array.from(nodes);
-    const active = anchors.findLastIndex((node) => {
-      const margin = node.id === 'scene-sheet-section' ? 64 : 0;
-      return node.getBoundingClientRect().top <= margin;
-    });
-    const here = anchors[active];
-    const after = anchors[active + 1];
-    const offset = here ? -here.getBoundingClientRect().top : 0;
-    const beforeHeight = after ? after.getBoundingClientRect().top + offset : 0;
-    localStorage.setItem('lumen-scene', next);
+    const y = scrollY;
+    const anchor = readingAnchor();
+    const oldTop = anchor?.getBoundingClientRect().top ?? 0;
+    rememberPreference('scene', next);
     document.documentElement.dataset.scene = next;
-    if (here && !after) {
-      window.scrollBy({ top: here.getBoundingClientRect().top + offset, behavior: 'instant' });
-    } else if (here && after && beforeHeight > 0) {
-      const top = here.getBoundingClientRect().top;
-      const span = after.getBoundingClientRect().top - top;
-      window.scrollBy({ top: top + (offset * span) / beforeHeight, behavior: 'instant' });
+    if (isHome) {
+      if (
+        previous &&
+        Math.abs(y - previous.after) < 2 &&
+        innerWidth === previous.width &&
+        innerHeight === previous.height
+      ) {
+        window.scrollTo({ top: previous.y, behavior: 'instant' });
+      } else if (anchor) {
+        window.scrollBy({ top: anchor.getBoundingClientRect().top - oldTop, behavior: 'instant' });
+      } else {
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
+      previous = { y, after: scrollY, width: innerWidth, height: innerHeight };
     }
     syncSceneLabel();
+    setMobileOpen(false);
   };
-  document.getElementById('scene-toggle-btn')?.addEventListener('click', toggleScene, { signal });
-  document.getElementById('mob-scene-btn')?.addEventListener('click', toggleScene, { signal });
+  desktopScene?.addEventListener('click', toggleScene, { signal });
+  mobileScene?.addEventListener('click', toggleScene, { signal });
   document.getElementById('footer-scene-btn')?.addEventListener('click', toggleScene, { signal });
-  // Mobile upward-expanding morphing capsule logic
+  // Mobile menu
   const menuGrid = document.getElementById('mobile-menu-grid');
   const scrim = document.getElementById('mobile-scrim');
   const mobBtn = document.getElementById('mobile-menu-btn');
@@ -133,6 +206,7 @@ export function bindNavigation(signal: AbortSignal) {
 
   function setMobileOpen(open: boolean) {
     if (!capsule || !menuGrid || !scrim || !mobBtn) return;
+    const returnFocus = menuGrid.contains(document.activeElement);
     capsule.dataset.open = open ? 'true' : 'false';
     menuGrid.inert = !open;
     mobBtn.setAttribute('aria-expanded', String(open));
@@ -140,6 +214,7 @@ export function bindNavigation(signal: AbortSignal) {
     mobBrand?.setAttribute('aria-expanded', String(open));
 
     if (open) {
+      dock?.removeAttribute('data-collapsed');
       capsule.style.width = '100%';
       capsule.style.maxWidth = '100%';
       capsule.style.borderRadius = '20px';
@@ -149,7 +224,11 @@ export function bindNavigation(signal: AbortSignal) {
       scrim.classList.add('pointer-events-auto', 'opacity-100');
       iconBars?.classList.add('scale-75', 'opacity-0');
       iconClose?.classList.remove('scale-75', 'opacity-0');
+      if (mobBtn.matches(':focus-visible') || mobBrand?.matches(':focus-visible')) {
+        menuGrid.querySelector('a')?.focus({ preventScroll: true });
+      }
     } else {
+      if (returnFocus) mobBtn.focus({ preventScroll: true });
       capsule.style.width = '78%';
       capsule.style.maxWidth = '420px';
       capsule.style.borderRadius = '22px';

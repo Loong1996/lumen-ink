@@ -1,8 +1,9 @@
 import type { APIRoute } from 'astro';
+import { logEvent } from '../../lib/database/operations';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { isValidAdminSession, SESSION_COOKIE, UPLOADS_DIR } from '../../lib/database';
+import { extractClientIp, isValidAdminSession, SESSION_COOKIE, UPLOADS_DIR } from '../../lib/database';
 
 const ALLOWED_MIMES = new Set(['image/png', 'image/jpeg', 'image/webp', 'image/gif']);
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -58,7 +59,7 @@ function detectRasterImageExt(buf: Buffer): 'png' | 'jpg' | 'webp' | 'gif' | nul
   return null;
 }
 
-export const POST: APIRoute = async ({ request, cookies }) => {
+export const POST: APIRoute = async ({ request, cookies,clientAddress }) => {
   const token = cookies.get(SESSION_COOKIE)?.value;
   if (!isValidAdminSession(token)) {
     return Response.json({ error: '未登录创作台，无法上传图片' }, { status: 401 });
@@ -88,6 +89,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     const filename = `${Date.now()}-${crypto.randomBytes(5).toString('hex')}.${detectedExt}`;
     const dest = path.join(UPLOADS_DIR, filename);
     fs.writeFileSync(dest, buf, { mode: 0o644 });
+    logEvent('upload',extractClientIp(request,clientAddress),200,filename);
 
     return Response.json({
       ok: true,

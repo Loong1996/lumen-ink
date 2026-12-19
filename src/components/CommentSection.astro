@@ -1,4 +1,5 @@
 ---
+import PlacementSlot from './PlacementSlot.astro';
 import { db, getSettings, getVisitorFingerprint } from '../lib/database';
 
 interface Props {
@@ -15,7 +16,7 @@ type CommentRow = {
   id: number;
   target_key: string;
   author: string;
-  email: string;
+  ai_generated: number;
   website: string;
   content: string;
   is_owner: number;
@@ -36,24 +37,34 @@ const likedCommentKeys = new Set(
 const allRows = commentsEnabled
   ? (db
       .prepare(
-        'SELECT id, target_key, author, email, website, content, is_owner, parent_id, likes, created_at FROM comments WHERE target_key = ? ORDER BY id ASC'
+        'SELECT id, target_key, author, ai_generated, website, content, is_owner, parent_id, likes, created_at FROM published_comments WHERE target_key = ? ORDER BY id ASC'
       )
       .all(targetKey) as CommentRow[])
   : [];
 
 const topLevel = allRows.filter((r) => !r.parent_id);
 const repliesByParent = new Map<number, CommentRow[]>();
+// Older Studio versions could attach a reply to a child. The public layout
+// has two levels, so group those records under their original thread as well.
+const byId = new Map(allRows.map((row) => [row.id, row]));
 for (const r of allRows) {
   if (r.parent_id) {
-    const arr = repliesByParent.get(r.parent_id) || [];
+    let root = r.parent_id;
+    const seen = new Set<number>();
+    while (byId.get(root)?.parent_id && !seen.has(root)) {
+      seen.add(root);
+      root = byId.get(root)!.parent_id!;
+    }
+    const arr = repliesByParent.get(root) || [];
     arr.push(r);
-    repliesByParent.set(r.parent_id, arr);
+    repliesByParent.set(root, arr);
   }
 }
 
 const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '🎉'];
 ---
 
+<PlacementSlot position="discussion" />
 {commentsEnabled && (
 <section class="mt-16 border-t border-border pt-10" id="comments-section" data-target-key={targetKey}>
   <div class="mb-6 flex items-baseline justify-between">
@@ -65,7 +76,7 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
   </div>
 
   <!-- Enhanced Lumen Ink Comment Composer -->
-  <form id="lumen-comment-form" class="mb-10 rounded-2xl bg-neutral-2/60 p-5 ring-1 ring-border">
+  <form id="lumen-comment-form" method="post" class="mb-10 rounded-2xl bg-neutral-2/60 p-5 ring-1 ring-border">
     <input type="hidden" name="target_key" value={targetKey} />
     <input type="hidden" name="parent_id" id="comment-parent-id" value="" />
 
@@ -115,9 +126,15 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
       class="mt-3 w-full rounded-lg bg-paper px-3.5 py-2.5 text-copy-14 leading-relaxed text-neutral-10 ring-1 ring-border outline-none transition-shadow focus:ring-accent"
     ></textarea>
 
+    <div class="mt-3 grid gap-2 text-copy-13 text-neutral-8">
+      <p>访客留言经站长审核后公开。{settings.comment_identity==='verified' && '请先通过本站身份网关验证。'}邮箱和 IP 仅供站长处理联系与滥用问题。</p>
+      <label><input name="accept" type="checkbox" value="yes" required /> 我已阅读并同意<a class="underline" href="/privacy#terms" target="_blank" rel="noopener">留言约定与隐私说明</a>，同意公开昵称、网址和内容</label>
+      <label><input name="remember" id="comment-remember" type="checkbox" /> 在此设备记住昵称和网址</label>
+      <label><input name="ai_generated" type="checkbox" value="yes" /> 此内容含 AI 生成部分</label>
+    </div>
     <div class="mt-3 flex flex-wrap items-center justify-between gap-2">
       <!-- Quick Emoji Inserter -->
-      <div class="flex items-center gap-1">
+      <div class="flex flex-wrap items-center gap-1">
         {quickEmojis.map((em) => (
           <button
             type="button"
@@ -127,7 +144,7 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
             {em}
           </button>
         ))}
-        <span id="comment-msg" class="ml-2 text-label-12 text-neutral-6"></span>
+
       </div>
 
       <button
@@ -137,6 +154,7 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
         投递回响
       </button>
     </div>
+    <p role="status" id="comment-msg" class="mt-2 text-copy-13 text-neutral-8"></p>
   </form>
 
   <!-- Comment Thread List -->
@@ -149,7 +167,7 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
         const isLiked = likedCommentKeys.has(`comment:${c.id}`);
         return (
           <div class="grid gap-4">
-            <article class="grid grid-cols-[38px_1fr] gap-3.5">
+            <article id={'comment-'+c.id} class="grid grid-cols-[38px_minmax(0,1fr)] gap-3.5 [overflow-wrap:anywhere]">
               <div
                 aria-hidden="true"
                 class:list={[
@@ -167,7 +185,7 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
                       <a
                         href={c.website}
                         target={c.website === '/' ? undefined : '_blank'}
-                        rel={c.website === '/' ? undefined : 'noopener noreferrer'}
+                        rel={c.website === '/' ? undefined : 'ugc nofollow noopener noreferrer'}
                         class="font-serif font-medium text-neutral-10 underline decoration-border underline-offset-4 hover:decoration-accent"
                       >
                         {c.author}
@@ -185,7 +203,7 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
                   <span class="font-mono text-caption-10 text-neutral-5">#{idx + 1}</span>
                 </header>
 
-                <p class="whitespace-pre-line text-copy-14 leading-relaxed text-neutral-9">{c.content}</p>
+                <p class="whitespace-pre-line text-copy-14 leading-relaxed text-neutral-9">{c.ai_generated===1 && <strong>含 AI 生成内容 · </strong>}{c.content}</p>
 
                 <footer class="mt-2 flex items-center gap-4">
                   {reactionsEnabled && (
@@ -209,6 +227,7 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
                   >
                     回此言
                   </button>
+                  <a href={'/privacy?subject=comment-'+c.id+'#feedback'} class="text-label-12 text-neutral-7 hover:underline" data-astro-reload>举报</a>
                 </footer>
               </div>
             </article>
@@ -216,7 +235,7 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
             {replies.map((rep) => {
               const repLiked = likedCommentKeys.has(`comment:${rep.id}`);
               return (
-                <article class="ml-11 grid grid-cols-[32px_1fr] gap-3 border-l-2 border-accent/70 pl-4">
+                <article id={'comment-'+rep.id} class="ml-11 grid grid-cols-[32px_minmax(0,1fr)] gap-3 border-l-2 border-accent/70 pl-4 [overflow-wrap:anywhere]">
                   <div
                     aria-hidden="true"
                     class:list={[
@@ -236,7 +255,8 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
                       )}
                       <span class="font-mono text-caption-10 text-neutral-5">{rep.created_at}</span>
                     </header>
-                    <p class="whitespace-pre-line text-copy-14 leading-relaxed text-neutral-9">{rep.content}</p>
+                    <p class="whitespace-pre-line text-copy-14 leading-relaxed text-neutral-9">{rep.ai_generated===1 && <strong>含 AI 生成内容 · </strong>}{rep.content}</p>
+                    <a href={'/privacy?subject=comment-'+rep.id+'#feedback'} class="text-label-12 text-neutral-7 hover:underline" data-astro-reload>举报</a>
                     {reactionsEnabled && (
                       <footer class="mt-1.5">
                         <button
@@ -271,20 +291,28 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
     (form as unknown as { __bound?: boolean }).__bound = true;
 
     const authorInput = document.getElementById('comment-author-input') as HTMLInputElement | null;
-    const emailInput = document.getElementById('comment-email-input') as HTMLInputElement | null;
+    const remember = document.getElementById('comment-remember') as HTMLInputElement;
     const siteInput = document.getElementById('comment-site-input') as HTMLInputElement | null;
     const contentBox = document.getElementById('comment-content-box') as HTMLTextAreaElement | null;
 
     // Remember visitor nickname/website in localStorage for convenience
     try {
       const savedProfile = JSON.parse(localStorage.getItem('lumen-commenter') || '{}');
+      if (savedProfile.remember !== true) {
+        localStorage.removeItem('lumen-commenter');
+      } else {
+      remember.checked = true;
       if (savedProfile.author && authorInput && !authorInput.value) authorInput.value = savedProfile.author;
-      if (savedProfile.email && emailInput && !emailInput.value) emailInput.value = savedProfile.email;
+
       if (savedProfile.website && siteInput && !siteInput.value) siteInput.value = savedProfile.website;
+      }
     } catch {
       // ignore
     }
 
+    remember.addEventListener('change',()=>{
+      if (!remember.checked) { try { localStorage.removeItem('lumen-commenter'); } catch {} }
+    });
     // Emoji insert buttons
     document.querySelectorAll('.emoji-insert-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -346,18 +374,8 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
       e.preventDefault();
       const fd = new FormData(form);
       const payload = Object.fromEntries(fd.entries());
-      try {
-        localStorage.setItem(
-          'lumen-commenter',
-          JSON.stringify({
-            author: payload.author,
-            email: payload.email,
-            website: payload.website,
-          })
-        );
-      } catch {
-        // ignore
-      }
+      if (form.inert) return;
+      form.inert = true;
       if (msgEl) msgEl.textContent = '正在投递...';
       try {
         const res = await fetch('/api/comments', {
@@ -366,13 +384,26 @@ const quickEmojis = ['✨', '👏', '🍵', '💡', '❤️', '🙌', '🌿', '�
           body: JSON.stringify(payload),
         });
         if (res.ok) {
-          window.location.reload();
+          const result = await res.json();
+          try {
+            if (remember.checked) localStorage.setItem('lumen-commenter', JSON.stringify({
+              remember:true, author:payload.author, website:payload.website,
+            }));
+            else localStorage.removeItem('lumen-commenter');
+          } catch {}
+          if (result.pending) {
+            if (msgEl) msgEl.textContent = '已收到，站长审核通过后会公开显示。';
+            if (contentBox) contentBox.value='';
+            cancelBtn?.click();
+          } else window.location.reload();
         } else {
           const err = await res.json();
           if (msgEl) msgEl.textContent = err.error || '提交失败';
         }
       } catch {
         if (msgEl) msgEl.textContent = '网络异常，请稍后再试';
+      } finally {
+        form.inert=false;
       }
     });
   }

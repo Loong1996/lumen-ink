@@ -1,0 +1,64 @@
+---
+import type { Position } from '../lib/placements';
+import { trustedMarkup } from '../lib/public-extensions';
+interface Props {
+  position: Position;
+}
+const { position } = Astro.props;
+const page = Astro.locals.publicPage;
+const entries = page?.entries.filter((entry) => entry.position === position) || [];
+---
+
+{entries.map((item) =>
+  item.kind === 'snippet' ? (
+    item.format === 'js' ? (
+      <script is:inline nonce={page?.nonce} data-snippet={item.id} set:html={item.code} />
+    ) : item.format === 'html' && position !== 'head' ? (
+      <div class="lumen-insert lumen-safe-html" data-position={position} set:html={item.code} />
+    ) : (
+      <Fragment set:html={trustedMarkup(item, page?.nonce)} />
+    )
+  ) : (
+    <aside
+      class="lumen-insert lumen-ad"
+      aria-label={'广告 · ' + item.advertiser}
+      data-ad={item.format}
+      data-position={position}
+    >
+      <div class="lumen-ad-info">
+        <span>广告</span>
+        <span>{item.advertiser}</span>
+        <a data-astro-reload href={'/privacy?subject=ad-' + item.id + '#feedback'}>
+          反馈
+        </a>
+      </div>
+      {item.format === 'direct' ? (
+        <a
+          class="lumen-ad-link"
+          href={item.url}
+          target="_blank"
+          rel="sponsored nofollow noopener noreferrer"
+          referrerpolicy="no-referrer"
+        >
+          {item.image && <img src={item.image} loading="lazy" alt="" />}
+          <span>
+            <strong>{item.title}</strong>
+            {item.summary && <small>{item.summary}</small>}
+          </span>
+          <span aria-hidden="true">↗</span>
+        </a>
+      ) : item.format === 'adsense' ? (
+        <ins
+          class="adsbygoogle"
+          style="display:block"
+          data-ad-client={page?.client}
+          data-ad-slot={item.unit}
+          data-ad-format="auto"
+          data-full-width-responsive="true"
+        ></ins>
+      ) : (
+        <div class={'lumen_baidu_' + item.id} data-baidu-unit={item.unit}></div>
+      )}
+    </aside>
+  )
+)}

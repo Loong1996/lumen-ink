@@ -1,19 +1,14 @@
 import type { APIRoute } from 'astro';
 import { checkActionRateLimit, db, extractClientIp, getSettings, isValidAdminSession, SESSION_COOKIE } from '../../lib/database';
+import { publicAI } from '../../lib/privacy';
+import { getAiApiKey, normalizeAiBaseUrl } from '../../lib/database/ai-key';
 import { PayloadTooLargeError, readBoundedJson } from '../../lib/http';
 
 function resolveAiConfig(settings: Record<string, string>) {
-  const apiKey = (process.env.AI_API_KEY || settings.ai_api_key || '').trim();
-  const rawBase = (process.env.AI_BASE_URL || settings.ai_base_url || 'https://api.openai.com/v1').trim();
-  let baseUrl = 'https://api.openai.com/v1';
-  try {
-    const parsed = new URL(rawBase);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
-      baseUrl = rawBase.replace(/\/+$/, '');
-    }
-  } catch {
-    // keep default
-  }
+  const baseUrl = normalizeAiBaseUrl(process.env.AI_BASE_URL || settings.ai_base_url || 'https://api.openai.com/v1');
+  // Invalid configuration must not redirect another provider's credential
+  // or the user's draft to the default model service.
+  const apiKey = baseUrl ? getAiApiKey() : '';
   const model = (process.env.AI_MODEL || settings.ai_model || 'gpt-4o-mini').trim();
   return { apiKey, baseUrl, model };
 }
@@ -67,6 +62,7 @@ async function callChatCompletion(
 
   const res = await fetch(endpoint, {
     method: 'POST',
+    redirect: 'error',
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${cfg.apiKey}`,
@@ -94,7 +90,6 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
     const body = await readBoundedJson<Record<string, unknown>>(request, 64 * 1024);
     const mode = String(body.mode || '');
     const settings = getSettings();
-    const cfg = resolveAiConfig(settings);
 
     // Mode 1: Admin Studio one-click Post Digest & Slug extraction
     if (mode === 'summarize_post') {
@@ -109,6 +104,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
         return Response.json({ error: '请先填写标题或正文内容' }, { status: 400 });
       }
 
+      const cfg = resolveAiConfig(settings);
       if (!cfg.apiKey) {
         const local = buildHeuristicDigest(title || '未命名文稿', content);
         return Response.json({ ok: true, provider: 'local', ...local });
@@ -168,6 +164,9 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
         return Response.json({ error: '站内 AI 知识库问答当前已关闭' }, { status: 403 });
       }
 
+      const external=publicAI(settings);
+      if (external && body.consent!==external.version)
+        return Response.json({error:'请先核对并同意本次外部问答的数据处理说明。'},{status:403});
       const ip = extractClientIp(request, clientAddress);
       if (!checkActionRateLimit(`ai_ask:${ip}`, 6000)) {
         return Response.json({ error: '提问过于频繁，请稍候片刻再试' }, { status: 429 });
@@ -227,7 +226,8 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
         url: `/posts/${encodeURIComponent(p.slug)}`,
       }));
 
-      if (!cfg.apiKey) {
+      const cfg = external ? resolveAiConfig(settings) : null;
+      if (!cfg?.apiKey) {
         const matched = scoredPosts.filter((s) => s.score > 0).map((s) => s.post);
         const picks = matched.length > 0 ? matched.slice(0, 2) : topPosts.slice(0, 2);
         const synth =

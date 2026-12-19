@@ -8,6 +8,7 @@ type PostListItem = {
   views: number;
   likes: number;
   pinned: number;
+  ai_generated: number;
   locked: number;
   created_at: string;
 };
@@ -17,7 +18,7 @@ type PostListItem = {
 export function listPublishedPosts({ category = '', limit = -1 } = {}): PostListItem[] {
   return db
     .prepare(
-      `SELECT slug, title, category, views, likes, pinned, created_at,
+      `SELECT slug, title, category, views, likes, pinned,ai_generated, created_at,
               access_password != '' AS locked,
               CASE WHEN access_password = '' THEN summary ELSE '' END AS summary
        FROM posts

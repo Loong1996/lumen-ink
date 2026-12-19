@@ -1,0 +1,324 @@
+#post-editor-form {
+  container: post-editor / inline-size;
+}
+
+#post-editor-form :is(input, textarea, summary) {
+  scroll-margin-bottom: 5rem;
+}
+
+.post-editor-header,
+.post-toolbar,
+.post-tools,
+.post-row-meta,
+#autosave-banner {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.post-editor-header,
+.post-toolbar,
+#autosave-banner {
+  justify-content: space-between;
+}
+
+.post-editor-header > div,
+.post-local-drafts {
+  min-width: 0;
+  flex: 1 1 12rem;
+  overflow-wrap: anywhere;
+}
+
+.post-editor-header > div {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.125rem 0.75rem;
+}
+
+#autosave-status,
+#post-word-count,
+#post-settings-summary,
+.post-row-meta {
+  color: var(--muted);
+  font-size: 0.875rem;
+  line-height: 1.55;
+}
+
+#autosave-banner {
+  border-radius: 0.75rem;
+  padding: 0.875rem;
+  color: var(--ink);
+  background: var(--brand-soft);
+}
+
+#autosave-banner-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  font-size: 0.9375rem;
+}
+#autosave-select {
+  max-width: 100%;
+  margin-top: 0.375rem;
+}
+#post-editor-error {
+  color: var(--danger);
+  overflow-wrap: anywhere;
+}
+#post-title {
+  font-size: 1.1875rem;
+  font-weight: 550;
+  line-height: 1.5;
+  field-sizing: content;
+  min-height: 50px;
+  max-height: 10rem;
+  resize: none;
+}
+#post-word-count {
+  margin-right: auto;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.post-tools {
+  gap: 0.25rem;
+}
+#tab-post .post-tools button {
+  min-height: 44px;
+  padding-inline: 0.625rem;
+}
+#tab-post .post-tools [aria-pressed='true'] {
+  color: var(--brand);
+  background: var(--brand-soft);
+}
+
+#post-md-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+  --editor-height: clamp(17rem, 38svh, 36rem);
+}
+
+#post-content,
+#post-preview-pane {
+  margin: 0;
+  padding: 1rem;
+  min-width: 0;
+  height: var(--editor-height);
+  min-height: 12rem;
+  font-size: 1rem;
+  line-height: 1.85;
+  overflow-wrap: anywhere;
+}
+
+#post-preview-pane {
+  overflow: auto;
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  background: var(--canvas);
+  color: var(--ink);
+}
+
+#post-preview-pane > * + * {
+  margin-top: 0.9em;
+}
+#post-preview-pane :is(h1, h2, h3) {
+  margin-top: 1.25em;
+}
+#post-preview-pane > :first-child {
+  margin-top: 0;
+}
+#post-preview-pane > :last-child {
+  margin-bottom: 0;
+}
+#post-preview-pane :is(figure, blockquote) {
+  margin-inline: 0;
+}
+#post-preview-pane figcaption {
+  color: var(--muted);
+  font-size: 0.875rem;
+  text-align: center;
+}
+#post-preview-pane img {
+  max-width: 100%;
+  height: auto;
+}
+#post-preview-pane a {
+  color: var(--brand);
+  text-decoration: underline;
+}
+#post-preview-pane pre {
+  padding: 0.875rem;
+  overflow-x: auto;
+  background: var(--surface);
+  border-radius: 0.5rem;
+}
+#post-preview-pane blockquote {
+  padding-left: 1rem;
+  border-left: 3px solid var(--brand);
+}
+#post-preview-pane table {
+  border-collapse: collapse;
+}
+#post-preview-pane :is(th, td) {
+  border: 1px solid var(--line);
+  padding: 0.25rem 0.5rem;
+}
+
+#post-settings {
+  border-block: 1px solid var(--line);
+  min-width: 0;
+}
+
+#post-settings summary {
+  display: flex;
+  gap: 0.625rem;
+  align-items: center;
+  min-height: 52px;
+  cursor: pointer;
+  list-style: none;
+}
+
+#post-settings summary::-webkit-details-marker {
+  display: none;
+}
+#post-settings summary > :first-child {
+  font-weight: 550;
+  white-space: nowrap;
+}
+#post-settings-summary {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+#post-settings[open] summary .icon {
+  transform: rotate(180deg);
+}
+.post-settings-body {
+  display: grid;
+  gap: 1rem;
+  padding-block: 0.5rem 0.875rem;
+}
+.post-row-title {
+  display: block;
+  overflow-wrap: anywhere;
+  font-size: 1.0625rem;
+  font-weight: 550;
+  line-height: 1.6;
+}
+.entry-row[data-editing] .post-row-title {
+  color: var(--brand);
+}
+.post-row-title:hover {
+  color: var(--brand);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+.post-row-meta {
+  gap: 0.375rem 0.625rem;
+  overflow-wrap: anywhere;
+}
+.post-lock-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+.post-lock-label .icon {
+  width: 15px;
+  height: 15px;
+}
+
+/* On desktop, let the rendered preview take the list's column. */
+@media (min-width: 1180px) {
+  #tab-post[data-preview] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  #tab-post[data-preview] > .studio-list {
+    display: none;
+  }
+}
+
+@container post-editor (min-width: 44rem) {
+  #tab-post[data-preview] #post-md-workspace {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* On smaller screens the preview replaces the text area in-place. */
+@container post-editor (width < 44rem) {
+  #tab-post[data-preview] #post-content {
+    display: none;
+  }
+}
+
+@container post-editor (max-width: 26rem) {
+  .post-editor-header > div {
+    flex-basis: 10rem;
+    align-items: start;
+    flex-direction: column;
+  }
+  .post-toolbar {
+    gap: 0.25rem;
+  }
+  .post-tools {
+    width: 100%;
+    justify-content: space-between;
+  }
+  #tab-post .post-tools button {
+    min-height: 44px;
+    padding-inline: 0.25rem;
+  }
+  #tab-post .post-tools .icon {
+    display: none;
+  }
+  #post-md-workspace {
+    --editor-height: clamp(14rem, 34svh, 24rem);
+  }
+  #post-content,
+  #post-preview-pane {
+    padding: 0.875rem;
+  }
+}
+
+@container post-editor (max-width: 20rem) {
+  .post-editor-header > div {
+    flex-basis: 9rem;
+  }
+  #post-settings summary {
+    gap: 0.375rem;
+  }
+}
+
+@media (max-height: 730px) and (max-width: 700px) {
+  #tab-post .post-tools {
+    width: auto;
+  }
+  #tab-post .post-tools .icon {
+    display: none;
+  }
+  #tab-post .post-tools button {
+    padding-inline: 0.25rem;
+  }
+  #post-settings summary {
+    min-height: 46px;
+  }
+}
+
+@media (max-height: 620px) and (max-width: 700px) {
+  #post-editor-form {
+    gap: 12px;
+  }
+  #post-md-workspace {
+    --editor-height: 12rem;
+  }
+  #tab-post .post-editor-header > div {
+    flex-direction: row;
+    align-items: baseline;
+  }
+  #tab-post .editor-actions {
+    padding-top: 8px;
+  }
+}

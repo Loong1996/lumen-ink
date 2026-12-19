@@ -1,4 +1,6 @@
-export const DEFAULT_AVATAR = '/lettra/textures/falling-leaf.webp';
+import { PAPER_ONLY } from '../edition';
+
+export const DEFAULT_AVATAR = PAPER_ONLY ? '/paper-leaf.svg' : '/lettra/textures/falling-leaf.webp';
 
 // A new installation must not inherit the author's identity.
 export const DEFAULT_SETTINGS: Record<string, string> = {
@@ -27,19 +29,33 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
   social_telegram: '',
   icp_beian: '',
   gongan_beian: '',
-  enable_comments: '1',
-  enable_reactions: '1',
-  enable_friend_apply: '1',
-  enable_visit_logging: '1',
-  enable_visitor_stats: '1',
-  enable_sponsor: '1',
+  gongan_icon: '',
+  gongan_link: '',
+  privacy_operator: '',
+  privacy_contact: '',
+  privacy_note: '',
+  terms_note: '',
+  visit_retention_days: '30',
+  comment_identity: 'review',
+  enable_comments: '0',
+  enable_reactions: '0',
+  enable_friend_apply: '0',
+  enable_visit_logging: '0',
+  enable_visitor_stats: '0',
+  enable_sponsor: '0',
+  adsense_client: '',
+  ads_txt: '',
   sponsor_title: '请我喝杯咖啡',
   sponsor_desc: '如果这里的代码或笔记帮到了你，谢谢你的支持。',
   sponsor_wechat_qr: '',
   sponsor_alipay_qr: '',
-  enable_ai_assistant: '1',
+  enable_ai_assistant: '0',
+  ai_public_mode: 'local',
+  ai_public_provider: '',
+  ai_registration: '',
+  ai_public_notice: '',
   enable_ambient_sound: '1',
-  scene_style: 'sky',
+  scene_style: PAPER_ONLY ? 'washi' : 'sky',
   ai_base_url: 'https://api.openai.com/v1',
   ai_api_key: '',
   ai_model: 'gpt-4o-mini',
@@ -49,6 +65,12 @@ export const DEFAULT_SETTINGS: Record<string, string> = {
 // Only selected by explicitly opting into the portfolio / demo.
 export const LOONG_PROFILE = {
   ...DEFAULT_SETTINGS,
+  // Explicit example profiles keep their interactive demonstrations.
+  enable_comments: '1',
+  enable_reactions: '1',
+  enable_friend_apply: '1',
+  enable_sponsor: '1',
+  enable_ai_assistant: '1',
   owner_name: 'Loong',
   owner_alias: '龙小江',
   brand_title: 'Loong',

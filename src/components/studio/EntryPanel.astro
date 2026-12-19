@@ -1,0 +1,155 @@
+---
+import Icon from './Icon.astro';
+import { contentTypes, type EntryKind } from '../../lib/studio/content';
+
+interface Props {
+  kind: EntryKind;
+  records: { id: number }[];
+}
+const { kind, records } = Astro.props;
+const type = contentTypes[kind];
+const filters = {
+  note: [
+    ['public', '公开'],
+    ['private', '仅自己可见'],
+  ],
+  friend: [
+    ['pending', '待审核'],
+    ['approved', '已公开'],
+  ],
+  project: contentTypes.project.fields.find((f) => f.name === 'status')?.options,
+  curation: contentTypes.curation.fields.find((f) => f.name === 'kind')?.options,
+  timeline: undefined,
+}[kind];
+---
+
+<section id={'tab-' + kind} class="studio-panel studio-split" data-entry-kind={kind} hidden>
+  <form id={kind + '-editor-form'} class="studio-editor" method="post" autocomplete="off">
+    <header class="panel-heading">
+      <h2 data-form-heading>新建{type.title}</h2>
+      <button type="button" data-new-entry hidden>
+        <Icon name="plus" />
+        新建{type.title}
+      </button>
+    </header>
+    <input type="hidden" name="id" />
+    {kind === 'friend' && (
+      <p class="field-note" data-review-note hidden>
+        修改申请资料后仍为待审核，点击「通过」后才会公开。
+      </p>
+    )}
+    <div class="field-grid">
+      {type.fields.map((field) => {
+        const controlId = kind + '-' + field.name;
+        const attrs = {
+          id: controlId,
+          name: field.name,
+          required: field.required,
+          placeholder: field.placeholder,
+          maxlength: field.max || (['image', 'link', 'url'].includes(field.type || '') ? 220 : undefined),
+        };
+        return (
+          <div class:list={['field', field.wide && 'wide']}>
+            {field.type === 'checkbox' ? (
+              <label class="check-field">
+                <input type="checkbox" {...attrs} value="1" />
+                {field.label}
+              </label>
+            ) : (
+              <>
+                <label for={controlId}>
+                  {field.label}
+                  {field.required && (
+                    <span class="required" aria-hidden="true">
+                      {' '}
+                      *
+                    </span>
+                  )}
+                </label>
+                {field.type === 'select' ? (
+                  <select {...attrs}>
+                    {field.options?.map(([value, label]) => (
+                      <option value={value}>{label}</option>
+                    ))}
+                  </select>
+                ) : field.type === 'textarea' ? (
+                  <textarea {...attrs} rows={kind === 'note' ? 8 : 4}></textarea>
+                ) : field.type === 'image' ? (
+                  <div class="upload-control">
+                    <input type="text" {...attrs} placeholder="上传图片或输入链接" />
+                    <button type="button" class="upload-field-btn" data-upload-into={controlId}>
+                      <Icon name="image" />
+                      上传
+                    </button>
+                  </div>
+                ) : (
+                  <input
+                    {...attrs}
+                    type={field.type === 'link' ? 'text' : field.type || 'text'}
+                    value={field.initial}
+                  />
+                )}
+                {field.hint && <small>{field.hint}</small>}
+              </>
+            )}
+          </div>
+        );
+      })}
+    </div>
+    <p role="alert" hidden></p>
+    <div class="editor-actions">
+      <button type="reset" class="subtle" data-reset-entry>
+        重置
+      </button>
+      <button type="submit" class="primary">
+        {type.action}
+      </button>
+    </div>
+  </form>
+
+  <section class="studio-list">
+    <h2>
+      {type.list} <span data-count-for={kind}>{records.length}</span>
+    </h2>
+    <div class="list-filters">
+      <input
+        type="search"
+        id={kind + '-filter-q'}
+        aria-label={'搜索' + type.title}
+        placeholder={'搜索' + type.title}
+      />
+      {filters && (
+        <select id={kind + '-filter-status'} aria-label={'筛选' + type.title}>
+          <option value="">全部</option>
+          {filters.map(([key, label]) => (
+            <option value={'status:' + key}>{label}</option>
+          ))}
+        </select>
+      )}
+    </div>
+    <div id={kind + '-list-box'} data-records={JSON.stringify(records)}></div>
+    <template>
+      <article class="entry-row filter-row">
+        <div class="entry-badges">
+          <span class="status-label"></span>
+        </div>
+        <h3 class="entry-name"></h3>
+        {kind === 'friend' && <a class="entry-url" rel="noopener noreferrer" target="_blank"></a>}
+        <p class="entry-excerpt"></p>
+        <small class="entry-meta"></small>
+        <div class="entry-actions">
+          {kind === 'friend' && <button type="button" class="approve-friend-btn" data-moderate></button>}
+          <button type="button" data-edit-entry>
+            <Icon name="edit" />
+            编辑
+          </button>
+          <button type="button" class="danger del-btn" data-del-action={'delete_' + kind}>
+            <Icon name="trash" />
+            <span>删除</span>
+          </button>
+        </div>
+      </article>
+    </template>
+    <div id={kind + '-pager'} class="studio-pager"></div>
+  </section>
+</section>

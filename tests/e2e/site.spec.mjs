@@ -116,6 +116,10 @@ test('mobile scene defers assets, handles instant jumps and keeps CRT typing leg
   await expect(page.locator('#scene-loader')).toBeHidden();
   expect(loads.some((s) => s.endsWith('/compact/leaf-clumps.webp'))).toBe(true);
   expect(loads.some((s) => /koi\.glb|tv-stack|water-noise|message-leaf/.test(s))).toBe(false);
+  await page.locator('#skip-journey').click();
+  await expect(page.locator('#scene-sheet')).toBeFocused();
+  await expect(back).toHaveAttribute('data-reading', '');
+  expect(loads.some((s) => /koi\.glb|tv-stack|water-noise|message-leaf/.test(s))).toBe(false);
   const jump = (name) =>
     page.evaluate(
       (name) => document.getElementById('scene-' + name).scrollIntoView({ behavior: 'instant' }),
@@ -133,6 +137,7 @@ test('mobile scene defers assets, handles instant jumps and keeps CRT typing leg
   await page.locator('#folio-reset').click();
   await expect(page.locator('#folio-writing .folio-title')).toHaveText(identity);
   await page.locator('#folio-done').click();
+  expect(loads.some((s) => s.includes('tv-stack'))).toBe(false);
   await jump('finale');
   const screen = page.locator('#desk-input');
   await screen.click();
@@ -180,7 +185,12 @@ test('reading and tour buttons stay reachable on short screens', async ({ page }
                   box.left < 0 ||
                   box.right > innerWidth + 1 ||
                   box.top < 0 ||
-                  box.bottom > (mobile.width ? mobile.top : innerHeight) ||
+                  box.bottom > innerHeight ||
+                  (mobile.width &&
+                    box.top < mobile.bottom &&
+                    box.bottom > mobile.top &&
+                    box.left < mobile.right &&
+                    box.right > mobile.left) ||
                   !el.contains(hit)
                 );
               })

@@ -6,6 +6,7 @@ recordPageVisit(Astro.request, Astro.clientAddress);
 const settings = getSettings();
 const reactionsEnabled = settings.enable_reactions !== '0';
 const isOwnerViewer = isValidAdminSession(Astro.cookies.get(SESSION_COOKIE)?.value);
+if (isOwnerViewer) Astro.response.headers.set('Cache-Control', 'private, no-store');
 const kindFilter = Astro.url.searchParams.get('kind') || '';
 const fp = getVisitorFingerprint(Astro.request, Astro.clientAddress);
 const likedNotes = new Set(

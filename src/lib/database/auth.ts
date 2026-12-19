@@ -8,6 +8,9 @@ import { updateSettings } from './settings';
 const scryptAsync = promisify(crypto.scrypt);
 
 export const SESSION_COOKIE = 'lumen_studio_session';
+// A direct arrival from another site omits the Strict login cookie. A separate
+// Lax flag suppresses third-party scripts there without granting any access.
+export const STUDIO_VIEW_COOKIE = 'lumen_studio_view';
 export const BOOTSTRAP_PW_FILE = path.join(DATA_DIR, 'INITIAL_ADMIN_PASSWORD.txt');
 const MAX_LOGIN_FAILS = 5;
 const LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes lockout after 5 wrong attempts
@@ -119,9 +122,9 @@ export function recordLoginFailure(ip: string): { locked: boolean; remaining: nu
   const fails = (row?.fails || 0) + 1;
   const lockedUntil = fails >= MAX_LOGIN_FAILS ? Date.now() + LOCKOUT_MS : 0;
   db.prepare(
-    `INSERT INTO login_attempts (ip, fails, locked_until) VALUES (?, ?, ?)
-     ON CONFLICT(ip) DO UPDATE SET fails = excluded.fails, locked_until = excluded.locked_until`
-  ).run(ip, fails, lockedUntil);
+    `INSERT INTO login_attempts (ip, fails, locked_until,updated_at) VALUES (?, ?, ?,?)
+     ON CONFLICT(ip) DO UPDATE SET fails = excluded.fails, locked_until = excluded.locked_until,updated_at=excluded.updated_at`
+  ).run(ip, fails, lockedUntil,Date.now());
   return { locked: lockedUntil > 0, remaining: Math.max(0, MAX_LOGIN_FAILS - fails) };
 }
 

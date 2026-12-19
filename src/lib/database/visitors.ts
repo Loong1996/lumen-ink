@@ -2,6 +2,7 @@ import crypto from 'node:crypto';
 import { db } from './connection';
 import { getSettings, updateSettings } from './settings';
 import { sanitizeHttpUrl } from '../validation';
+import { readPreferences } from '../privacy';
 import { nowFormatted } from '../time';
 
 export function extractClientIp(request: Request, clientAddress?: string): string {
@@ -54,13 +55,14 @@ export function extractVisitorMeta(request: Request, clientAddress?: string, ove
   const ip = extractClientIp(request, clientAddress);
   const ua = (request.headers.get('user-agent') || '').slice(0, 260);
   const device = parseUserAgentSummary(ua);
-  const referer = sanitizeHttpUrl(request.headers.get('referer') || '');
+  const source = sanitizeHttpUrl(request.headers.get('referer') || '');
+  const referer = source ? new URL(source).origin : '';
 
   const trustProxy = (process.env.TRUST_PROXY || '').toLowerCase().trim();
-  const country = trustProxy
+  const country = ['1', 'true', 'cloudflare'].includes(trustProxy)
     ? (request.headers.get('cf-ipcountry') || request.headers.get('x-vercel-ip-country') || '').slice(0, 16)
     : '';
-  const city = trustProxy
+  const city = ['1', 'true', 'cloudflare'].includes(trustProxy)
     ? (request.headers.get('cf-ipcity') || request.headers.get('x-vercel-ip-city') || '').slice(0, 30)
     : '';
 
@@ -73,18 +75,19 @@ export function extractVisitorMeta(request: Request, clientAddress?: string, ove
 
   let pathname = '/';
   if (overridePath && overridePath.startsWith('/')) {
-    pathname = overridePath.slice(0, 160);
+    pathname = overridePath.split(/[?#]/, 1)[0].slice(0, 160);
   } else {
     try {
       const u = new URL(request.url);
-      pathname = (u.pathname + (u.search || '')).slice(0, 160);
+      pathname = u.pathname.slice(0, 160);
     } catch {
       pathname = '/';
     }
   }
 
   const fingerprint = crypto.createHash('sha256').update(`${ip}::${ua}`).digest('hex').slice(0, 24);
-  return { fingerprint, ip, region, device, ua, referer, pathname };
+  const masked = ip.includes(':') ? ip.split(':').slice(0, 3).join(':') + '…' : ip.replace(/\.\d+$/, '.*');
+  return { fingerprint, ip: masked, region, device, ua: '', referer, pathname };
 }
 
 export function getVisitorFingerprint(request: Request, clientAddress?: string): string {
@@ -94,7 +97,7 @@ export function getVisitorFingerprint(request: Request, clientAddress?: string):
 export function recordPageVisit(request?: Request, clientAddress?: string, overridePath?: string) {
   const settings = getSettings();
   const cur = parseInt(settings.total_views || '0', 10) || 0;
-  if (settings.enable_visit_logging === '0') return cur;
+  if (!request || !readPreferences(request, settings).canCount) return cur;
   const next = cur + 1;
   updateSettings({ total_views: String(next) });
 

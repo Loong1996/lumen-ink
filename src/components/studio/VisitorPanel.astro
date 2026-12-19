@@ -1,122 +1,130 @@
 ---
+import Icon from './Icon.astro';
 import type { VisitorRow, VisitLogRow } from '../../lib/database/studio';
-const nowTs = Date.now();
-function formatTs(ts: number): string {
-  const d = new Date(ts);
-  const pad = (n: number) => String(n).padStart(2, '0');
-  return `${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
-}
-
+import type { getSiteStats } from '../../lib/database';
 interface Props {
   visitorProfiles: VisitorRow[];
   visitLogs: VisitLogRow[];
+  stats: ReturnType<typeof getSiteStats>;
 }
-const { visitorProfiles, visitLogs } = Astro.props;
+const { visitorProfiles, visitLogs, stats } = Astro.props;
+const nowTs = Date.now();
+const time = new Intl.DateTimeFormat('zh-CN', {
+  month: '2-digit',
+  day: '2-digit',
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
 ---
 
-<section id="tab-visitors" class="studio-panel hidden space-y-8">
-  <!-- Unique Visitor IP Profiles -->
-  <div class="rounded-xl bg-neutral-2/55 p-6 ring-1 ring-border">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
-      <div>
-        <h2 class="font-serif text-title-20 font-medium text-neutral-10">独立访客档案 ({visitorProfiles.length})</h2>
-        <p class="mt-0.5 text-label-12 text-neutral-6">
-          自动提取反向代理真实客户端 IP（支持 Cloudflare / Nginx / 直连）、系统浏览器设备指纹与停留路径，仅后台管理员可见。
-        </p>
-      </div>
+<section id="tab-visitors" class="studio-panel" hidden>
+  <div class="visitor-box">
+    <dl class="analytics">
+      {[
+        ['独立访客', stats.uniqueVisitors],
+        ['总浏览量', stats.totalViews],
+        ['今日访客', stats.todayVisitors],
+        ['当前在线', stats.onlineNow],
+      ].map(([name, value]) => (
+        <div>
+          <dt>{name}</dt>
+          <dd>{value}</dd>
+        </div>
+      ))}
+    </dl>
+    <div class="panel-heading">
+      <h2>访客档案</h2>
+      {(visitorProfiles.length > 0 || visitLogs.length > 0) && (
+        <button type="button" class="danger" id="clear-visitors">
+          清空档案与明细
+        </button>
+      )}
+      <small>最近 60 位访客，5 分钟内活跃视为在线</small>
     </div>
-
-    <div class="overflow-x-auto">
-      <table class="w-full text-left text-copy-13">
-        <thead>
-          <tr class="border-b border-border text-label-12 text-neutral-6">
-            <th class="py-2.5 pr-4 font-medium">状态 / IP 地址</th>
-            <th class="py-2.5 pr-4 font-medium">网络 / 归属</th>
-            <th class="py-2.5 pr-4 font-medium">系统与浏览器</th>
-            <th class="py-2.5 pr-4 font-medium">最后访问路径</th>
-            <th class="py-2.5 pr-4 font-medium">累计访问</th>
-            <th class="py-2.5 font-medium">最后活跃</th>
-          </tr>
-        </thead>
-        <tbody class="divide-y divide-border font-mono text-label-12">
-          {visitorProfiles.length === 0 ? (
+    {visitorProfiles.length ? (
+      <div id="visitor-table" class="table-wrap" tabindex="0" role="region" aria-label="访客档案">
+        <table>
+          <thead>
             <tr>
-              <td colspan="6" class="py-6 text-center font-sans text-neutral-6">暂无访客记录</td>
+              <th>IP 地址</th>
+              <th>归属</th>
+              <th>设备</th>
+              <th>最近访问</th>
+              <th>次数</th>
+              <th>最后活跃</th>
             </tr>
-          ) : (
-            visitorProfiles.map((v) => {
-              const isOnline = nowTs - v.last_seen < 5 * 60 * 1000;
-              return (
-                <tr class="hover:bg-paper/50">
-                  <td class="py-2.5 pr-4 text-neutral-10">
-                    <span class="inline-flex items-center gap-1.5">
-                      <span
-                        title={isOnline ? '当前在线' : '已离线'}
-                        class:list={[
-                          'size-2 rounded-full',
-                          isOnline ? 'bg-success' : 'bg-neutral-4',
-                        ]}
-                      />
-                      <span>{v.ip || '127.0.0.1'}</span>
-                    </span>
-                  </td>
-                  <td class="py-2.5 pr-4 font-sans text-neutral-7">{v.region || '直连'}</td>
-                  <td class="py-2.5 pr-4 font-sans text-neutral-8">{v.device || 'Browser'}</td>
-                  <td class="max-w-[200px] truncate py-2.5 pr-4 text-accent">{v.last_path || '/'}</td>
-                  <td class="py-2.5 pr-4 text-neutral-8">{v.visits} 次</td>
-                  <td class="py-2.5 text-neutral-6">{formatTs(v.last_seen)}</td>
-                </tr>
-              );
-            })
-          )}
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- Detailed Access Stream -->
-  <div class="rounded-xl bg-neutral-2/40 p-6 ring-1 ring-border">
-    <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+          </thead>
+          <tbody>
+            {visitorProfiles.map((v) => (
+              <tr>
+                <td>
+                  <span
+                    class:list={['status-dot', nowTs - v.last_seen < 300000 && 'online']}
+                    title={nowTs - v.last_seen < 300000 ? '在线' : '离线'}
+                  ></span>
+                  {v.ip || '未知'}
+                </td>
+                <td>{v.region || '未知'}</td>
+                <td>{v.device}</td>
+                <td>{v.last_path}</td>
+                <td>{v.visits}</td>
+                <td>{time.format(v.last_seen)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    ) : (
+      <p class="list-empty">暂无访客记录。</p>
+    )}
+    <div class="panel-heading">
       <div>
-        <h3 class="font-serif text-title-20 font-medium text-neutral-10">实时页面访问明细流水 (最近 {visitLogs.length} 条)</h3>
-        <p class="mt-0.5 text-label-12 text-neutral-6">自动滚动保留最近 500 条页面打开明细。</p>
+        <h2>访问明细</h2>
+        <small>展示最近 80 条，最多保留 500 条。</small>
       </div>
       {visitLogs.length > 0 && (
-        <button
-          type="button"
-          id="clear-visit-logs-btn"
-          class="rounded-md px-3 py-1 text-label-12 text-neutral-7 ring-1 ring-border hover:bg-paper hover:text-error"
-        >
-          清空明细日志
+        <button type="button" id="clear-visit-logs-btn" class="danger">
+          <Icon name="trash" />
+          清空明细
         </button>
       )}
     </div>
-
-    <div class="max-h-[420px] overflow-auto">
-      <table class="w-full text-left text-label-12">
+    <div
+      id="visit-log-table"
+      class="table-wrap"
+      hidden={!visitLogs.length}
+      tabindex="0"
+      role="region"
+      aria-label="访问明细"
+    >
+      <table>
         <thead>
-          <tr class="border-b border-border text-neutral-6">
-            <th class="py-2 pr-4 font-medium">时间</th>
-            <th class="py-2 pr-4 font-medium">访客 IP</th>
-            <th class="py-2 pr-4 font-medium">归属</th>
-            <th class="py-2 pr-4 font-medium">访问页面</th>
-            <th class="py-2 pr-4 font-medium">设备环境</th>
-            <th class="py-2 font-medium">来源 (Referer)</th>
+          <tr>
+            <th>时间</th>
+            <th>访客 IP</th>
+            <th>归属</th>
+            <th>页面</th>
+            <th>设备</th>
+            <th>来源</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-border font-mono">
+        <tbody>
           {visitLogs.map((log) => (
-            <tr class="hover:bg-paper/50">
-              <td class="whitespace-nowrap py-2 pr-4 text-neutral-6">{log.created_at}</td>
-              <td class="whitespace-nowrap py-2 pr-4 text-neutral-10">{log.ip}</td>
-              <td class="whitespace-nowrap py-2 pr-4 font-sans text-neutral-7">{log.region}</td>
-              <td class="max-w-[180px] truncate py-2 pr-4 text-accent">{log.path}</td>
-              <td class="whitespace-nowrap py-2 pr-4 font-sans text-neutral-7">{log.device}</td>
-              <td class="max-w-[180px] truncate py-2 text-neutral-5">{log.referer || '直接访问'}</td>
+            <tr>
+              <td>{log.created_at}</td>
+              <td>{log.ip}</td>
+              <td>{log.region}</td>
+              <td>{log.path}</td>
+              <td>{log.device}</td>
+              <td>{log.referer || '直接访问'}</td>
             </tr>
           ))}
         </tbody>
       </table>
     </div>
+    <p id="no-visit-logs" hidden={!!visitLogs.length} class="list-empty">
+      暂无访问明细。
+    </p>
   </div>
 </section>

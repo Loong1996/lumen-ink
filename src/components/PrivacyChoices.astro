@@ -1,0 +1,51 @@
+---
+import { readPreferences } from '../lib/privacy';
+interface Props {
+  compact?: boolean;
+}
+const { compact = false } = Astro.props;
+const p = readPreferences(Astro.request);
+---
+
+{(p.offerAds || p.offerAnalytics) && (
+  <form
+    id="privacy-choices"
+    class:list={['privacy-choices', compact && 'privacy-prompt']}
+    data-policy={p.version}
+    method="post"
+    aria-label="隐私偏好"
+  >
+    <div>
+      <strong>由你选择如何使用数据</strong>
+      <p>
+        仅勾选后启用，拒绝也能正常阅读。偏好保留 180 天。
+        {compact && (
+          <a href="/privacy#choices" data-astro-reload>
+            查看详情
+          </a>
+        )}
+      </p>
+    </div>
+    <div class="privacy-options">
+      {p.offerAnalytics && (
+        <label>
+          <input type="checkbox" name="analytics" checked={p.analytics} /> 统计分析
+        </label>
+      )}
+      {p.offerAds && (
+        <label>
+          <input type="checkbox" name="ads" checked={p.ads} /> 第三方广告
+        </label>
+      )}
+    </div>
+    <div class="privacy-actions">
+      <button type="submit" value="reject">
+        全部拒绝
+      </button>
+      <button type="submit" value="save">
+        保存选择
+      </button>
+    </div>
+    <span role="status" aria-live="polite"></span>
+  </form>
+)}

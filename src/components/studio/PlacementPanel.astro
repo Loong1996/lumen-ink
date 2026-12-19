@@ -1,0 +1,373 @@
+---
+import type { SiteSettings } from '../../lib/database';
+import { extensionsPaused } from '../../lib/database/placements';
+import {
+  adFormats,
+  snippetFormats,
+  locations,
+  scopes,
+  purposes,
+  validPosition,
+  type PlacementKind,
+  type Placement,
+} from '../../lib/placements';
+import Icon from './Icon.astro';
+interface Props {
+  kind: PlacementKind;
+  entries: Placement[];
+  settings: SiteSettings;
+}
+const { kind, entries, settings } = Astro.props;
+const ads = kind === 'ad';
+const name = ads ? '广告' : '代码';
+---
+
+<section
+  id={'tab-' + kind}
+  class="studio-panel studio-split placement-workspace"
+  data-placement-kind={kind}
+  hidden
+>
+  <div class="studio-editor">
+    {extensionsPaused() && (
+      <p class="ops-caution">
+        服务器已暂停广告与代码投放，保存后也不会在前台运行。请检查 LUMEN_DISABLE_EXTENSIONS。
+      </p>
+    )}
+    {ads && (
+      <details class="platform-details">
+        <summary>
+          <Icon name="site" />
+          平台设置与广告档案
+          <Icon name="chevron-down" />
+        </summary>
+        <form method="post" id="platform-settings">
+          <label class="field">
+            AdSense 发布商 ID
+            <input
+              name="adsense_client"
+              value={settings.adsense_client}
+              maxlength="23"
+              pattern="ca-pub-[0-9]{16}"
+              placeholder="ca-pub- 加 16 位数字"
+            />
+            <small>
+              保存后自动在公开内容页添加账号验证标签，并生成 Google 的 ads.txt 记录。变更前请停用旧账号广告。
+            </small>
+          </label>
+          <label class="field">
+            其他平台的 ads.txt 记录
+            <textarea
+              name="ads_txt"
+              class="ops-code"
+              rows="4"
+              spellcheck="false"
+              maxlength="12000"
+              placeholder="每行一条平台提供的记录。没有可留空。"
+            >{settings.ads_txt}</textarea>
+            <small>只填写获得授权的记录。未配置任何记录时 /ads.txt 返回 404。</small>
+          </label>
+          <p role="alert" hidden></p>
+          <div class="ops-buttons">
+            <button type="submit" class="primary">
+              保存平台设置
+            </button>
+            <a class="button" href="/ads.txt" target="_blank" rel="noopener">
+              查看 ads.txt
+            </a>
+          </div>
+          <p class="field-note">
+            每次保存、暂停和删除广告都会留存配置快照。请另行保存资质原件、合同、实际投放记录和落地页。广告档案不随广告删除。
+          </p>
+          <a class="button" href="/api/studio-export?type=ads" download>
+            <Icon name="download" />
+            导出广告档案（JSONL）
+          </a>
+        </form>
+      </details>
+    )}
+    <form method="post" class="placement-editor" data-editor-session="0">
+      <div class="panel-heading">
+        <h2 data-editor-title>新建{name}</h2>
+        <button type="button" class="subtle" data-new>
+          <Icon name="plus" />
+          新建{name}
+        </button>
+      </div>
+      <p class="field-note">
+        {ads
+          ? '直投图文使用本站图片。联盟广告需先由平台审核，再由访客同意后加载。'
+          : '仅用于公开内容页。后台、隐私页、草稿、暗语文章与带管理或解锁凭据的访问均不加载。'}
+      </p>
+      <div class="field-grid">
+        <label class="field">
+          内部名称
+          <input
+            name="name"
+            required
+            maxlength="60"
+            placeholder={ads ? '例如，秋季合作推广' : '例如，文章页浏览统计'}
+          />
+        </label>
+        <label class="field">
+          {name}类型
+          <select name="format">
+            {Object.entries(ads ? adFormats : snippetFormats).map(([value, text]) => (
+              <option value={value}>{text}</option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <section class="placement-location">
+        <div class="location-fields">
+          <label class="field">
+            插入位置
+            <select name="position">
+              {Object.entries(locations)
+                .filter(([key]) => validPosition(kind, key as keyof typeof locations))
+                .map(([value, text]) => (
+                  <option value={value}>{text}</option>
+                ))}
+            </select>
+          </label>
+          <label class="field">
+            页面范围
+            <select name="scope">
+              {Object.entries(scopes).map(([value, text]) => (
+                <option value={value}>{text}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div class="position-map" aria-hidden="true">
+          <div class="paper-map">
+            <span class="map-top"></span>
+            <span class="map-title"></span>
+            <span class="map-lines"></span>
+            <span class="map-lines"></span>
+            <span class="map-bottom"></span>
+            <span class="map-marker"></span>
+          </div>
+          <small>位置示意</small>
+        </div>
+      </section>
+      <p class="field-note" data-inline-help hidden>
+        在文稿编辑器点「插入位」，或单独一行输入 <code>{'<!-- lumen-slot -->'}</code>
+        。每篇只使用第一处有效标记，未标记的文章不显示。
+      </p>
+      {ads ? (
+        <>
+          <section class="ops-fields" data-format="direct">
+            <label class="field">
+              广告标题
+              <input name="title" maxlength="100" required placeholder="向读者介绍这次合作" />
+            </label>
+            <label class="field">
+              补充说明（选填）<textarea rows="2" name="summary" maxlength="240"></textarea>
+            </label>
+            <label class="field">
+              落地页网址
+              <input type="url" name="url" maxlength="1500" required placeholder="https://" />
+            </label>
+            <div class="field">
+              <label for="placement-image">广告图片（选填）</label>
+              <div class="input-wrap">
+                <input id="placement-image" name="image" maxlength="240" placeholder="/uploads/…" />
+                <button type="button" data-upload-into="placement-image">
+                  <Icon name="image" />
+                  上传
+                </button>
+              </div>
+            </div>
+            <div class="ops-ad-preview">
+              <small>广告预览</small>
+              <div>
+                <img hidden alt="" />
+                <span>
+                  <strong></strong>
+                  <small></small>
+                </span>
+              </div>
+            </div>
+          </section>
+          <section class="ops-fields" data-format="adsense baidu">
+            <label class="field">
+              平台广告位 ID
+              <input name="unit" required maxlength="21" autocomplete="off" />
+              <small data-provider-help></small>
+            </label>
+            <label class="field">
+              第三方数据处理补充说明
+              <textarea
+                name="notice"
+                rows="3"
+                maxlength="400"
+                placeholder="说明数据接收方、用途、服务所在地等，将展示在隐私说明页。"
+              ></textarea>
+            </label>
+          </section>
+          <label class="field">
+            广告主或平台名称
+            <input name="advertiser" maxlength="100" placeholder="显示在广告标识旁" />
+          </label>
+          <label class="field">
+            审核与资质记录（仅站长可见）
+            <textarea
+              name="evidence"
+              rows="3"
+              maxlength="1000"
+              placeholder="填写广告主、联系与资质档案编号、落地页和素材核验结果。联盟填写对应审核凭据。"
+            ></textarea>
+            <small>启用前请完成审核并保留证明，避免在此粘贴身份证件或密钥。</small>
+          </label>
+        </>
+      ) : (
+        <>
+          <label class="field">
+            用途与加载条件
+            <select name="purpose">
+              {Object.entries(purposes).map(([value, text]) => (
+                <option value={value}>{text}</option>
+              ))}
+            </select>
+            <small>统计及广告脚本必须选择对应的同意类别。基础展示仅用于不追踪访客的内容。</small>
+          </label>
+          <p class="ops-caution" data-format="embed js">
+            原始脚本拥有当前网页的操作权限。只运行你核实过的代码，不要包含密钥。启用后使用整页导航以隔离脚本。创作台不执行预览。
+          </p>
+          <div class="field">
+            <div class="panel-heading">
+              <label for="placement-code">代码内容</label>
+              <button type="button" data-example>
+                填入示例
+              </button>
+            </div>
+            <textarea
+              class="ops-code"
+              id="placement-code"
+              name="code"
+              maxlength="32000"
+              required
+              spellcheck="false"
+              autocomplete="off"
+              autocapitalize="off"
+              rows="10"
+            ></textarea>
+            <small data-code-help></small>
+          </div>
+          <label class="field" data-format="embed js">
+            允许的外部来源
+            <textarea
+              class="ops-code"
+              name="hosts"
+              rows="2"
+              maxlength="2000"
+              spellcheck="false"
+              placeholder="https://stats.example.org"
+            ></textarea>
+            <small>
+              每行一个 HTTPS 来源，不带路径，最多 12 个。只放行必需的脚本、连接、样式、字体和框架来源。
+            </small>
+          </label>
+          <label class="field">
+            公开用途说明
+            <textarea
+              rows="2"
+              name="notice"
+              maxlength="400"
+              placeholder="简述用途、接收方和数据范围，显示在隐私说明页。"
+            ></textarea>
+          </label>
+        </>
+      )}
+      <details class="placement-advanced">
+        <summary>指定路径、排序与生效时间</summary>
+        <div class="ops-fields">
+          <div class="field-grid">
+            <label class="field">
+              精确路径（选填）
+              <input name="path" maxlength="300" placeholder="/posts/my-article" />
+            </label>
+            <label class="field">
+              同一位置的顺序
+              <input type="number" min="0" max="999" required name="priority" />
+              <small>越小越靠前，范围 0 到 999。</small>
+            </label>
+          </div>
+          <div class="field-grid">
+            <label class="field">
+              开始时间
+              <input type="datetime-local" name="starts" />
+            </label>
+            <label class="field">
+              结束时间
+              <input type="datetime-local" name="ends" />
+            </label>
+          </div>
+          <small>使用当前设备的本地时区。开始留空立即生效，结束留空长期有效。只在启用后投放。</small>
+        </div>
+      </details>
+      <label class="check-field">
+        <input type="checkbox" name="enabled" />
+        启用这条{name}
+      </label>
+      {!ads && (
+        <label class="field" data-secret hidden>
+          重新输入管理口令
+          <input type="password" name="password" autocomplete="current-password" maxlength="256" />
+          <small>只用于确认这次启用或修改，不随代码保存。</small>
+        </label>
+      )}
+      <p role="alert" hidden></p>
+      <div class="editor-actions">
+        <span class="save-state" role="status"></span>
+        <button type="button" class="subtle" data-reset>
+          撤销修改
+        </button>
+        <button type="submit" class="primary">
+          保存{name}
+        </button>
+      </div>
+    </form>
+  </div>
+  <section class="studio-list">
+    <div class="panel-heading">
+      <h2>
+        {name}列表 <span data-total>{entries.length}</span>
+      </h2>
+      <button type="button" data-new>
+        <Icon name="plus" />
+        新建
+      </button>
+    </div>
+    <div class="list-filters">
+      <input type="search" aria-label={'搜索' + name} placeholder="搜索名称、位置或类型" />
+    </div>
+    <div class="placement-records" data-placements={JSON.stringify(entries)}></div>
+    <p class="list-empty"></p>
+    <p class="field-note">请用未登录的独立浏览器窗口检查效果。隐私偏好和时间范围都会影响展示。</p>
+    <template>
+      <article class="entry-row">
+        <div class="panel-heading">
+          <h3></h3>
+          <span class="status-label"></span>
+        </div>
+        <p></p>
+        <small></small>
+        <div class="entry-actions">
+          <button data-edit type="button">
+            <Icon name="edit" />
+            编辑
+          </button>
+          <button data-pause type="button">
+            停用
+          </button>
+          <button data-delete class="danger" type="button">
+            <Icon name="trash" />
+            删除
+          </button>
+        </div>
+      </article>
+    </template>
+  </section>
+</section>

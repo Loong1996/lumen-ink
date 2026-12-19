@@ -1,4 +1,5 @@
 ---
+import { PAPER_ONLY } from '../lib/edition';
 import { isPublicLink } from '../lib/validation';
 import type { SiteSettings, getSiteStats } from '../lib/database';
 
@@ -10,7 +11,7 @@ interface Props {
 const { settings, stats, activeNav } = Astro.props;
 ---
 
-<footer id="scene-footer" class:list={['lumen-obsidian-footer relative z-10 px-6 pt-18 pb-28 lg:px-14 lg:pt-14 lg:pb-9', activeNav === 'home' ? 'home-footer' : 'mt-20']}>
+<footer id="scene-footer" class:list={['lumen-obsidian-footer relative z-10 px-6 pt-18 pb-28 [overflow-wrap:anywhere] lg:px-14 lg:pt-14 lg:pb-9', activeNav === 'home' ? 'home-footer' : 'mt-20']}>
   <div class="mx-auto max-w-[1280px]">
     <!-- Giant Centered Italic Roboto Serif Display Wordmark -->
     <div class="border-b border-white/10 pb-14 text-center lg:pb-8">
@@ -29,10 +30,11 @@ const { settings, stats, activeNav } = Astro.props;
         {settings.status_text && <span class="mt-2 block text-label-12">{settings.status_emoji || '✦'} {settings.status_text}</span>}
       </p>
     </div>
-    <div class="grid grid-cols-2 gap-10 py-12 sm:grid-cols-4 lg:py-8 lg:grid-cols-[1fr_1fr_1fr_1fr_auto] lg:items-start lg:gap-12">
+    <div class:list={['grid grid-cols-2 gap-10 py-12 lg:py-8 lg:items-start lg:gap-12',
+      PAPER_ONLY ? 'sm:grid-cols-3 lg:grid-cols-[1fr_1fr_1fr_auto]' : 'sm:grid-cols-4 lg:grid-cols-[1fr_1fr_1fr_1fr_auto]']}>
       <div>
         <div class="mb-4 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-white/56">
-          <img src="/lettra/ui/bullet.svg" alt="" width="12" height="12" class="size-3 rotate-[8deg] opacity-70" />
+          <img src={PAPER_ONLY ? '/paper-leaf.svg' : '/lettra/ui/bullet.svg'} alt="" width="12" height="12" class="size-3 rotate-[8deg] opacity-70" />
           <span>频道 · Channels</span>
         </div>
         <ul class="space-y-2.5 text-copy-14 text-white/82" style="font-family: var(--font-lumen-serif);">
@@ -45,28 +47,29 @@ const { settings, stats, activeNav } = Astro.props;
 
       <div>
         <div class="mb-4 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-white/56">
-          <img src="/lettra/ui/bullet.svg" alt="" width="12" height="12" class="size-3 rotate-[22deg] opacity-70" />
+          <img src={PAPER_ONLY ? '/paper-leaf.svg' : '/lettra/ui/bullet.svg'} alt="" width="12" height="12" class="size-3 rotate-[22deg] opacity-70" />
           <span>探索 · Explore</span>
         </div>
         <ul class="space-y-2.5 text-copy-14 text-white/82" style="font-family: var(--font-lumen-serif);">
           <li><a href="/friends" class="transition-colors hover:text-white">邻里 · Friends</a></li>
           <li><a href="/timeline" class="transition-colors hover:text-white">时光 · Timeline</a></li>
           <li><a href="/about" class="transition-colors hover:text-white">关于 · About</a></li>
-          <li><a href="/studio" class="transition-colors hover:text-white">笔墨台 · Studio</a></li>
+          <li><a href="/studio" data-astro-reload class="transition-colors hover:text-white">创作台 · Studio</a></li>
         </ul>
       </div>
 
+      {!PAPER_ONLY && (
       <div>
         <div class="mb-4 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-white/56">
-          <img src="/lettra/ui/bullet.svg" alt="" width="12" height="12" class="size-3 scale-105 rotate-[30deg] opacity-80" />
+          <img src={PAPER_ONLY ? '/paper-leaf.svg' : '/lettra/ui/bullet.svg'} alt="" width="12" height="12" class="size-3 scale-105 rotate-[30deg] opacity-80" />
           <span>场景 · Scenes</span>
         </div>
         <ul class="space-y-2.5 text-copy-14 text-white/82" style="font-family: var(--font-lumen-serif);">
-          <li><a href="/#scene-hero" class="transition-colors hover:text-white">秋枫山坡 ↑</a></li>
-          <li><a href="/#scene-sky" class="transition-colors hover:text-white">万里晴空 ↑</a></li>
-          <li><a href="/#scene-pond" class="transition-colors hover:text-white">碧水锦鲤 ↑</a></li>
-          <li><a href="/#scene-shore" class="transition-colors hover:text-white">岸边信笺 ↑</a></li>
-          <li><a href="/#scene-finale" class="transition-colors hover:text-white">桌面放映 ↑</a></li>
+          <li><a href="/?scene=sky#scene-hero" class="transition-colors hover:text-white">秋枫山坡 ↑</a></li>
+          <li><a href="/?scene=sky#scene-sky" class="transition-colors hover:text-white">万里晴空 ↑</a></li>
+          <li><a href="/?scene=sky#scene-pond" class="transition-colors hover:text-white">碧水锦鲤 ↑</a></li>
+          <li><a href="/?scene=sky#scene-shore" class="transition-colors hover:text-white">岸边信笺 ↑</a></li>
+          <li><a href="/?scene=sky#scene-finale" class="transition-colors hover:text-white">桌面放映 ↑</a></li>
           <li>
             <button type="button" id="footer-scene-btn" class="cursor-pointer text-left text-white/82 transition-colors hover:text-white">
               切换晴空 / 宣纸
@@ -74,10 +77,11 @@ const { settings, stats, activeNav } = Astro.props;
           </li>
         </ul>
       </div>
+      )}
 
       <div>
         <div class="mb-4 flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.16em] text-white/56">
-          <img src="/lettra/ui/bullet.svg" alt="" width="12" height="12" class="size-3 rotate-[14deg] opacity-60" />
+          <img src={PAPER_ONLY ? '/paper-leaf.svg' : '/lettra/ui/bullet.svg'} alt="" width="12" height="12" class="size-3 rotate-[14deg] opacity-60" />
           <span>联络 · Connect</span>
         </div>
         <ul class="space-y-2.5 text-copy-14 text-white/82" style="font-family: var(--font-lumen-serif);">
@@ -94,17 +98,18 @@ const { settings, stats, activeNav } = Astro.props;
           {settings.enable_comments !== '0' && (
             <li><a href="/about#guestbook" class="transition-colors hover:text-white">投递来信 →</a></li>
           )}
-          <li><a href="/privacy" class="transition-colors hover:text-white">隐私说明</a></li>
+          <li><a href="/privacy" data-astro-reload class="transition-colors hover:text-white">隐私说明与偏好</a></li>
+          <li><a href="/privacy#feedback" data-astro-reload class="transition-colors hover:text-white">举报与申诉</a></li>
           <li><a href="/rss.xml" class="transition-colors hover:text-white">RSS 订阅 ↗</a></li>
         </ul>
       </div>
-      <div class="col-span-2 flex justify-center pt-2 sm:col-span-4 lg:col-span-1 lg:justify-end lg:pt-0">
-        <span
+      <div class:list={['col-span-2 flex justify-center pt-2 lg:col-span-1 lg:justify-end lg:pt-0', PAPER_ONLY ? 'sm:col-span-3' : 'sm:col-span-4']}>
+        {PAPER_ONLY ? <img src="/paper-leaf.svg" alt="" width="44" height="44" /> : <span
           aria-hidden="true"
           title={settings.brand_title}
           class="inline-block bg-white/92"
           style="width: 44px; height: 46px; -webkit-mask: url('/lettra/ui/flower-stamp.png') 0 0 / 600% 100% no-repeat; mask: url('/lettra/ui/flower-stamp.png') 0 0 / 600% 100% no-repeat;"
-        ></span>
+        ></span>}
       </div>
     </div>
 
@@ -129,35 +134,21 @@ const { settings, stats, activeNav } = Astro.props;
         )}
       </div>
 
-      {(settings.icp_beian || settings.gongan_beian) ? (
-        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 font-sans text-[11px] text-white/48">
-          {settings.icp_beian && (
-            <a
-              href="https://beian.miit.gov.cn/"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="transition-colors hover:text-white/85"
-            >
-              {settings.icp_beian}
-            </a>
-          )}
-          {settings.gongan_beian && (
-            <a
-              href={`https://beian.mps.gov.cn/#/query/webSearch?code=${settings.gongan_beian.replace(/\D/g, '')}`}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="inline-flex items-center gap-1 transition-colors hover:text-white/85"
-            >
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" class="text-white/70">
-                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
-              </svg>
-              <span>{settings.gongan_beian}</span>
-            </a>
-          )}
-        </div>
-      ) : (
-        <span class="font-mono text-[11px] text-white/40">{settings.brand_title} · {settings.hero_quote}</span>
-      )}
+      <span class="text-label-12 text-white/65">{settings.brand_title} · {settings.hero_quote}</span>
     </div>
+    {(settings.icp_beian || settings.gongan_beian) && (
+      <div id="filing-links" class="mt-4 flex flex-col items-center text-center text-copy-14 text-white/85">
+        {settings.icp_beian && (
+          <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" class="py-2 hover:underline">{settings.icp_beian}</a>
+        )}
+        {settings.gongan_beian && (
+          <a href={settings.gongan_link || `https://beian.mps.gov.cn/#/query/webSearch?code=${settings.gongan_beian.replace(/\D/g, '')}`}
+            target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 py-2 hover:underline">
+            {settings.gongan_icon && <img src={settings.gongan_icon} alt="" width="20" height="20" />}
+            <span>{settings.gongan_beian}</span>
+          </a>
+        )}
+      </div>
+    )}
   </div>
 </footer>

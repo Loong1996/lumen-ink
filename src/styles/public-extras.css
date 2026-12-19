@@ -1,0 +1,198 @@
+.lumen-insert {
+  position: relative;
+  z-index: 10;
+  width: min(100% - 2rem, 46rem);
+  margin: 1.75rem auto;
+  overflow-wrap: anywhere;
+  color: var(--n-9);
+  font-size: 15px;
+  line-height: 1.7;
+}
+.lumen-safe-html a {
+  color: var(--lumen-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.lumen-safe-html pre {
+  overflow: auto;
+}
+.lumen-safe-html img {
+  max-width: 100%;
+  height: auto;
+}
+.lumen-ad {
+  padding: 1rem 1.25rem 1.25rem;
+  border-block: 1px solid var(--surface-hair);
+  background: color-mix(in srgb, var(--surface-paper) 95%, var(--n-5));
+  border-radius: 14px;
+}
+.lumen-ad:has(ins[data-ad-status='unfilled']),
+.lumen-ad[hidden] {
+  display: none;
+}
+.lumen-ad-info,
+.lumen-ad-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.lumen-ad-info {
+  font-size: 13px;
+  color: var(--n-7);
+  margin-bottom: 0.75rem;
+}
+.lumen-ad-info span:first-child {
+  border: 1px solid var(--n-5);
+  padding: 0 0.4rem;
+  border-radius: 5px;
+  flex: none;
+}
+.lumen-ad-info a {
+  margin-left: auto;
+  flex: none;
+}
+.lumen-ad-info a:hover,
+.lumen-ad-link:hover strong {
+  text-decoration: underline;
+}
+.lumen-ad-link strong {
+  display: block;
+  font: 500 1.2rem/1.5 var(--font-lumen-serif);
+}
+.lumen-ad-link small {
+  display: block;
+  font-size: 14px;
+  color: var(--n-8);
+  margin-top: 4px;
+}
+.lumen-ad-link span:last-child {
+  margin-left: auto;
+  font-size: 20px;
+}
+.lumen-ad-link img {
+  width: min(30%, 9.5rem);
+  max-height: 9rem;
+  object-fit: contain;
+  border-radius: 8px;
+}
+.privacy-choices,
+#feedback-form {
+  display: grid;
+  gap: 14px;
+  font: 400 15px/1.6 var(--font-sans);
+  color: var(--n-9);
+}
+.privacy-page {
+  overflow-wrap: anywhere;
+}
+.privacy-page h1 {
+  font: 500 clamp(1.7rem, 3.2vw, 2.5rem)/1.4 var(--font-lumen-serif);
+  color: var(--n-10);
+}
+.privacy-page :is(h2, form) {
+  scroll-margin-top: 7rem;
+}
+.privacy-choices {
+  padding: 20px;
+  border: 1px solid var(--surface-border);
+  background: var(--surface-paper);
+  border-radius: 18px;
+}
+.privacy-choices p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--n-8);
+}
+.privacy-choices a {
+  color: var(--lumen-accent);
+  text-decoration: underline;
+}
+.privacy-choices .privacy-options,
+.privacy-actions {
+  display: flex;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+  align-items: center;
+}
+.privacy-options label {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.privacy-choices input,
+#feedback-form [type='checkbox'],
+#lumen-comment-form [type='checkbox'] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--lumen-accent);
+  vertical-align: middle;
+}
+.privacy-prompt {
+  position: fixed;
+  z-index: 48;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  max-height: 78dvh;
+  width: min(380px, 100% - 32px);
+  overflow: auto;
+  box-shadow: 0 10px 36px #19110a24;
+  gap: 10px;
+}
+.privacy-actions button,
+.privacy-button {
+  border: 1px solid var(--n-5);
+  min-height: 44px;
+  font: 500 15px/1.5 var(--font-sans);
+  cursor: pointer;
+  color: var(--n-9);
+  border-radius: 10px;
+  padding: 0.6rem 1.1rem;
+  background: var(--surface-paper);
+}
+.privacy-actions button {
+  flex: 1;
+  padding-inline: 0.5rem;
+}
+.privacy-actions button:hover,
+.privacy-button:hover {
+  color: var(--lumen-accent);
+  border-color: currentColor;
+}
+.privacy-choices [role='status']:empty,
+#feedback-form [role='status']:empty {
+  display: none;
+}
+#feedback-form :is(input:not([type='checkbox']), select, textarea) {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  color: var(--n-9);
+  background: var(--n-1);
+  margin: 0.35rem 0 0;
+  border: 1px solid var(--n-4);
+  border-radius: 9px;
+  padding: 0.6rem 0.7rem;
+  font-size: 16px;
+}
+#feedback-form .privacy-button {
+  background: var(--n-9);
+  color: var(--n-1);
+  justify-self: start;
+}
+@media (max-width: 540px) {
+  .lumen-ad-link {
+    flex-wrap: wrap;
+  }
+  .lumen-ad-link img {
+    width: 100%;
+    max-height: 10rem;
+  }
+  .lumen-ad-link span:nth-last-child(2) {
+    flex: 1;
+  }
+  .privacy-prompt {
+    padding: 16px;
+  }
+}

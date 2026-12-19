@@ -1,6 +1,5 @@
 import { lcg } from './random';
-import { createJourneyReader } from './journey';
-import type { SceneCallbacks, SceneHandle } from './context';
+import type { SceneHandle } from './context';
 
 export function drawPaper(washiCanvas: HTMLCanvasElement) {
   const width = innerWidth;
@@ -42,21 +41,14 @@ export function drawPaper(washiCanvas: HTMLCanvasElement) {
   }
 }
 
-// Paper mode has no dependency on Three.js or the GLB and WebP assets.
-export function mountPaper(
-  canvas: HTMLCanvasElement,
-  isHome: boolean,
-  callbacks: SceneCallbacks
-): SceneHandle {
+// Inner pages share a static sky or paper background. Neither starts a render loop.
+export function mountBackdrop(canvas: HTMLCanvasElement): SceneHandle {
   const controller = new AbortController();
-  const read = isHome ? createJourneyReader() : () => 0;
-  const scroll = () => callbacks.onJourney?.(read());
   function refresh() {
-    drawPaper(canvas);
-    canvas.style.opacity = '1';
-    scroll();
+    const paper = document.documentElement.dataset.scene === 'washi';
+    if (paper) drawPaper(canvas);
+    canvas.style.opacity = paper ? '1' : '0';
   }
-  window.addEventListener('scroll', scroll, { passive: true, signal: controller.signal });
   window.addEventListener('resize', refresh, { signal: controller.signal });
   refresh();
   return { syncThemeAndMode: refresh, dispose: () => controller.abort() };

@@ -1,4 +1,5 @@
 ---
+import PlacementSlot from '../../components/PlacementSlot.astro';
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import { db, listPublishedPosts, recordPageVisit } from '../../lib/database';
 
@@ -71,7 +72,7 @@ const posts = listPublishedPosts({ category: selectedCat });
               {post.category}
             </span>
             <h2 class="font-serif text-copy-16 font-normal text-neutral-10 transition-colors group-hover:text-accent">
-              {post.title}
+              {post.title} {post.ai_generated===1 && <small class="text-accent">含 AI 生成内容</small>}
             </h2>
           </div>
 
@@ -84,5 +85,6 @@ const posts = listPublishedPosts({ category: selectedCat });
         </a>
       ))}
     </div>
+    <PlacementSlot position="post_list" />
   </div>
 </SiteLayout>

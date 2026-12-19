@@ -1,5 +1,8 @@
 ---
+import { publicPage } from '../../lib/public-extensions';
+import { readPreferences } from '../../lib/privacy';
 import { relatedPosts } from '../../lib/database/related-posts';
+import PlacementSlot from '../../components/PlacementSlot.astro';
 import SiteLayout from '../../layouts/SiteLayout.astro';
 import CommentSection from '../../components/CommentSection.astro';
 import { db, getSettings, getVisitorFingerprint, isValidAdminSession, isValidPostUnlockCookie, recordPageVisit, SESSION_COOKIE } from '../../lib/database';
@@ -18,6 +21,7 @@ type PostRow = {
   tags: string;
   content: string;
   ai_summary: string;
+  ai_generated: number;
   access_password: string;
   views: number;
   likes: number;
@@ -54,16 +58,19 @@ const reactionsEnabled = settings.enable_reactions !== '0';
 const sponsorEnabled = settings.enable_sponsor !== '0';
 const hasSponsorQr = Boolean(settings.sponsor_wechat_qr || settings.sponsor_alipay_qr);
 
-recordPageVisit(Astro.request, Astro.clientAddress);
-const countView = !isLocked && settings.enable_visit_logging !== '0' && !post.draft;
+const countView = isPublic && readPreferences(Astro.request,settings).canCount;
+if (countView) recordPageVisit(Astro.request, Astro.clientAddress);
 if (countView) {
   db.prepare('UPDATE posts SET views = views + 1 WHERE id = ?').run(post.id);
 }
 const views = post.views + Number(countView);
 
-const { html: htmlContent, toc } = isLocked
-  ? { html: '', toc: [] }
+const { html: htmlContent, afterSlot,toc } = isLocked
+  ? { html: '', afterSlot:undefined,toc: [] }
   : renderMarkdownWithToc(post.content);
+// The conditional article fragment can render before the surrounding layout.
+// Resolve both visibility and the shared CSP nonce before rendering its slots.
+Astro.locals.publicPage=publicPage(Astro.request,settings,isPublic?'article':null,afterSlot!==undefined);
 const tags = post.tags ? post.tags.split(',').map((t) => t.trim()).filter(Boolean) : [];
 const charCount = post.content.replace(/\s+/g, '').length;
 const readMins = Math.max(1, Math.ceil(charCount / 380));
@@ -148,6 +155,7 @@ const reactionsConfig = [
                   🔒 暗语保护
                 </span>
               )}
+              {post.ai_generated===1 && !isLocked && <strong class="text-accent">含 AI 生成内容</strong>}
               <span>{post.created_at}</span>
               <span>·</span>
               <span>{charCount} 字 · 约 {readMins} 分钟</span>
@@ -218,7 +226,7 @@ const reactionsConfig = [
                 <div class="mb-2.5 flex items-center gap-2 font-mono text-caption-10 tracking-wider text-accent">
                   <span>✦ AI DIGEST</span>
                   <span>·</span>
-                  <span class="font-serif text-label-12 font-medium text-neutral-9">核心导读提要</span>
+                  <span class="font-serif text-label-12 font-medium text-neutral-9">AI 辅助导读 · 请以正文为准</span>
                 </div>
                 <ul class="space-y-1.5 font-serif text-copy-13 leading-relaxed text-neutral-8">
                   {aiSummaryLines.map((line) => (
@@ -248,18 +256,24 @@ const reactionsConfig = [
               </details>
             )}
 
+            <PlacementSlot position="article_top" />
             <div
               id="essay-prose" tabindex="-1"
               data-reading-key={isPublic ? post.id + '-' + post.updated_at : undefined}
               class="lumen-prose"
               data-post-title={post.title}
+              data-ai-generated={post.ai_generated===1?'yes':undefined}
               data-post-author={settings.owner_name}
               data-post-brand={settings.brand_title}
               data-post-date={post.created_at.slice(0, 10)}
               data-post-summary={post.summary}
               data-post-path={`/posts/${post.slug}`}
-              set:html={htmlContent}
-            />
+            >
+              <Fragment set:html={htmlContent} />
+              {afterSlot!==undefined && <PlacementSlot position="article_inline" />}
+              {afterSlot!==undefined && <Fragment set:html={afterSlot} />}
+            </div>
+            <PlacementSlot position="article_bottom" />
 
         {(reactionsEnabled || (sponsorEnabled && (hasSponsorQr || isOwnerViewer))) && (
           <div class="mt-14 space-y-5 rounded-2xl bg-neutral-2/45 px-5 py-7 text-center ring-1 ring-border">
@@ -357,7 +371,7 @@ const reactionsConfig = [
             {sponsorEnabled && !hasSponsorQr && isOwnerViewer && (
               <div class:list={[reactionsEnabled && post.draft === 0 && 'border-t border-border pt-4']}>
                 <a
-                  href="/studio"
+                  href="/studio" data-astro-reload
                   class="inline-flex items-center gap-1.5 rounded-lg border border-dashed border-accent/40 bg-paper/70 px-3.5 py-2 font-serif text-label-12 text-neutral-7 transition-colors hover:border-accent hover:text-accent"
                 >
                   <span>💡 赞赏开关已开启：前往创作台「功能开关与赞赏码」上传收款码后即可在此向读者展示 →</span>
@@ -683,6 +697,7 @@ const reactionsConfig = [
 
       let selectedSnippet = '';
       let cachedQrImg: HTMLImageElement | null = null;
+      const generated = article.dataset.aiGenerated==='yes';
       const postTitle = article.getAttribute('data-post-title') || '';
       const postAuthor = article.getAttribute('data-post-author') || document.body.dataset.owner || '';
       const postBrand = article.getAttribute('data-post-brand') || document.body.dataset.brand || '';
@@ -803,6 +818,7 @@ const reactionsConfig = [
         ctx.font = '400 21px "Outfit", -apple-system, sans-serif';
         ctx.fillText(`${postAuthor} · ${postBrand}   |   ${postDate}`, 94, ty + 18);
 
+        if (generated) ctx.fillText('含 AI 生成内容', 690, 112);
         const qrImg = await loadQrImage();
         if (qrImg) {
           ctx.drawImage(qrImg, W - 216, footerTop + 22, 126, 126);
@@ -843,7 +859,7 @@ const reactionsConfig = [
       copyQuoteBtn?.addEventListener(
         'click',
         async () => {
-          const txt = `${quoteEditor?.value || ''}\n—— ${postAuthor}《${postTitle}》 ${window.location.href}`;
+          const txt = `${generated ? '【含 AI 生成内容】' : ''}${quoteEditor?.value || ''}\n—— ${postAuthor}《${postTitle}》 ${window.location.href}`;
           try {
             await navigator.clipboard.writeText(txt);
             copyQuoteBtn.textContent = '已复制 ✓';

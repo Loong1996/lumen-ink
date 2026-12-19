@@ -1,33 +1,48 @@
+import type { AstroCookies } from 'astro';
 import { db } from './connection';
+import { isValidAdminSession, SESSION_COOKIE } from './auth';
+import { isValidPostUnlockCookie } from './passcodes';
 
-export function isValidTargetKey(targetKey: string, mode: 'comment' | 'reaction'): boolean {
-  if (!targetKey || targetKey.length > 120) return false;
-  if (mode === 'comment') {
-    if (targetKey === 'guestbook' || targetKey === 'friends') return true;
-    if (targetKey.startsWith('post:')) {
-      const slug = targetKey.slice(5);
-      return Boolean(db.prepare('SELECT 1 FROM posts WHERE slug = ? AND draft = 0').get(slug));
-    }
-    return false;
-  }
+function postTarget(slug: string, cookies: AstroCookies) {
+  const post = db.prepare('SELECT id, access_password FROM posts WHERE slug=? AND draft=0').get(slug) as
+    { id: number; access_password: string } | undefined;
+  if (!post) return null;
+  if (
+    post.access_password &&
+    !isValidAdminSession(cookies.get(SESSION_COOKIE)?.value) &&
+    !isValidPostUnlockCookie(cookies.get('lumen_unlock_' + post.id)?.value, post.id, post.access_password)
+  )
+    return null;
+  return { table: 'posts', id: post.id } as const;
+}
 
-  // reaction mode
-  if (targetKey.startsWith('post:')) {
-    const rest = targetKey.slice(5);
-    if (/^\d+$/.test(rest)) {
-      return Boolean(db.prepare('SELECT 1 FROM posts WHERE id = ? AND draft = 0').get(Number(rest)));
-    }
-    return Boolean(db.prepare('SELECT 1 FROM posts WHERE slug = ? AND draft = 0').get(rest));
+export function canComment(key: string, cookies: AstroCookies) {
+  return (
+    key === 'guestbook' ||
+    key === 'friends' ||
+    (key.startsWith('post:') && key.length <= 120 && !!postTarget(key.slice(5), cookies))
+  );
+}
+
+// The displayed count and the visitor's reaction must refer to the same row.
+// A numeric article slug is still a slug. IDs are only used as a fallback
+// when an older client did not include a target key at all.
+export function reactionTarget(key: string, cookies: AstroCookies, commentsEnabled: boolean) {
+  if (!key || key.length > 120) return null;
+  if (key.startsWith('post:')) return postTarget(key.slice(5), cookies);
+  const match = /^(note|comment):([1-9]\d*)$/.exec(key);
+  if (!match) return null;
+  const id = Number(match[2]);
+  if (!Number.isSafeInteger(id)) return null;
+  if (match[1] === 'note') {
+    const note = db.prepare('SELECT is_private FROM notes WHERE id=?').get(id);
+    if (!note || (note.is_private && !isValidAdminSession(cookies.get(SESSION_COOKIE)?.value))) return null;
+    return { table: 'notes', id } as const;
   }
-  if (targetKey.startsWith('note:')) {
-    const id = Number(targetKey.slice(5));
-    return Number.isInteger(id) && Boolean(db.prepare('SELECT 1 FROM notes WHERE id = ?').get(id));
-  }
-  if (targetKey.startsWith('comment:')) {
-    const id = Number(targetKey.slice(8));
-    return Number.isInteger(id) && Boolean(db.prepare('SELECT 1 FROM comments WHERE id = ?').get(id));
-  }
-  return false;
+  if (!commentsEnabled) return null;
+  const comment = db.prepare('SELECT target_key FROM published_comments WHERE id=?').get(id);
+  if (!comment || !canComment(String(comment.target_key), cookies)) return null;
+  return { table: 'comments', id } as const;
 }
 
 export function checkActionRateLimit(bucketKey: string, cooldownMs: number): boolean {

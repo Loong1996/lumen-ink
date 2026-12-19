@@ -1,0 +1,90 @@
+---
+import Icon from './Icon.astro';
+import type { CommentRow } from '../../lib/database/studio';
+interface Props {
+  comments: CommentRow[];
+  owner: string;
+}
+const { comments, owner } = Astro.props;
+---
+
+<section id="tab-comment" class="studio-panel" hidden>
+  <section class="studio-list comment-workspace">
+    <div class="panel-heading">
+      <h2>
+        评论与留言 <span data-count-for="comment">{comments.length}</span>
+      </h2>
+      <small>待审优先，每次加载 200 条。撤回主留言会隐藏其全部回复。</small>
+    </div>
+    <div class="list-filters">
+      <input
+        type="search"
+        id="comment-filter-q"
+        aria-label="搜索评论"
+        placeholder="搜索编号、昵称、内容、邮箱或 IP"
+      />
+      <select id="comment-filter-status" aria-label="筛选来源">
+        <option value="">全部状态与来源</option>
+        <option value="review:pending">待审核</option>
+        <option value="review:published">已公开</option>
+        <option value="review:rejected">已拒绝</option>
+        <option value="status:guestbook">关于页留言</option>
+        <option value="status:friends">邻里留言</option>
+        <option value="status:post">文章评论</option>
+      </select>
+    </div>
+    <div id="comment-list-box" data-records={JSON.stringify(comments)}></div>
+    <template>
+      <article class="entry-row filter-row">
+        <div class="comment-head">
+          <h3 class="comment-author"></h3>
+          <span class="status-label"></span>
+          <small class="comment-date"></small>
+        </div>
+        <p class="comment-content"></p>
+        <div class="comment-foot">
+          <small class="comment-meta"></small>
+          <div class="entry-actions">
+            <button type="button" class="primary" data-moderate="approve_comment">
+              通过
+            </button>
+            <button type="button" data-moderate="reject_comment" class="danger">
+              拒绝
+            </button>
+            <button type="button" data-moderate="withdraw_comment">
+              撤回
+            </button>
+            <button type="button" class="admin-reply-btn">
+              <Icon name="reply" />
+              回复
+            </button>
+            <button type="button" class="danger del-btn" data-del-action="delete_comment">
+              <Icon name="trash" />
+              删除
+            </button>
+          </div>
+        </div>
+      </article>
+    </template>
+    <div id="comment-pager" class="studio-pager"></div>
+  </section>
+  <dialog id="reply-dialog" class="confirm-dialog" aria-labelledby="reply-title">
+    <form method="post" id="reply-form">
+      <h2 id="reply-title">回复评论</h2>
+      <blockquote></blockquote>
+      <label for="reply-content">
+        以「<span data-owner-name>{owner}</span>」的身份公开回复
+      </label>
+      <textarea id="reply-content" name="content" rows="5" required maxlength="800" autofocus></textarea>
+      <p role="alert" hidden></p>
+      <div class="dialog-actions">
+        <button type="button" id="cancel-reply">
+          取消
+        </button>
+        <button class="primary" type="submit">
+          发布回复
+        </button>
+      </div>
+    </form>
+  </dialog>
+</section>

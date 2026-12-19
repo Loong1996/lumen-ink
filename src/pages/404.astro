@@ -1,4 +1,5 @@
 ---
+import { DEFAULT_AVATAR } from '../lib/database/defaults';
 import SiteLayout from '../layouts/SiteLayout.astro';
 Astro.response.status = 404;
 ---
@@ -6,7 +7,7 @@ Astro.response.status = 404;
   <section class="lost-page">
     <div class="water" aria-hidden="true">
       <i></i><i></i><i></i>
-      <img src="/lettra/textures/falling-leaf.webp" width="114" height="114" alt="" />
+      <img src={DEFAULT_AVATAR} width="114" height="114" alt="" />
     </div>
     <p class="font-mono text-label-12 tracking-[.22em] text-accent">404　/　LOST LEAF</p>
     <h1 class="lumen-display">这片叶子漂远了</h1>

@@ -1,252 +1,315 @@
 ---
-import SiteLayout from '../layouts/SiteLayout.astro';
+import Icon from '../components/studio/Icon.astro';
 import PostPanel from '../components/studio/PostPanel.astro';
-import NotePanel from '../components/studio/NotePanel.astro';
-import CurationPanel from '../components/studio/CurationPanel.astro';
-import FriendPanel from '../components/studio/FriendPanel.astro';
-import ProjectPanel from '../components/studio/ProjectPanel.astro';
-import TimelinePanel from '../components/studio/TimelinePanel.astro';
+import EntryPanel from '../components/studio/EntryPanel.astro';
+import CommentPanel from '../components/studio/CommentPanel.astro';
 import ProfilePanel from '../components/studio/ProfilePanel.astro';
 import VisitorPanel from '../components/studio/VisitorPanel.astro';
+import RequestsPanel from '../components/studio/RequestsPanel.astro';
+import PlacementPanel from '../components/studio/PlacementPanel.astro';
+import { readOperations } from '../lib/database/operations';
+import { listPlacements } from '../lib/database/placements';
+import '../styles/studio-ops.css';
 import { readStudioData } from '../lib/database/studio';
-import { getSettings, getSiteStats, hasBootstrapPasswordFile, isEnvManagedPassword, isValidAdminSession, SESSION_COOKIE } from '../lib/database';
+import {
+  getSettings,
+  getSiteStats,
+  hasBootstrapPasswordFile,
+  isEnvManagedPassword,
+  isValidAdminSession,
+  SESSION_COOKIE,
+} from '../lib/database';
+import '../styles/studio.css';
 
-const token = Astro.cookies.get(SESSION_COOKIE)?.value;
-const isAuthed = isValidAdminSession(token);
+const isAuthed = isValidAdminSession(Astro.cookies.get(SESSION_COOKIE)?.value);
 const settings = getSettings();
-const stats = getSiteStats();
-const isLocalhost = ['localhost', '127.0.0.1'].includes(Astro.url.hostname);
-const showBootstrapHint = isLocalhost && hasBootstrapPasswordFile();
-const envManagedPw = isEnvManagedPassword();
-
+const showBootstrapHint =
+  ['localhost', '127.0.0.1'].includes(Astro.url.hostname) && hasBootstrapPasswordFile();
 const { posts, notes, projects, curations, friends, timelines, comments, visitorProfiles, visitLogs } =
   readStudioData(isAuthed);
-const pendingFriendsCount = friends.filter((f) => f.approved === 0).length;
-const sidebarGroups = [
+const operations = isAuthed ? readOperations() : { events: [], requests: [], open: 0 };
+const placements = isAuthed ? listPlacements() : [];
+const pending = friends.filter((f) => !f.approved).length;
+const groups = [
   {
-    group: '内容创作',
-    items: [
-      { id: 'tab-post', icon: '✍️', label: '发布 / 编辑文稿', badge: String(posts.length), alert: false },
-      { id: 'tab-note', icon: '💭', label: '手记与思考', badge: String(notes.length), alert: false },
-      { id: 'tab-curation', icon: '📚', label: '书影音与好物', badge: String(curations.length), alert: false },
-      { id: 'tab-project', icon: '🧪', label: '项目管理', badge: String(projects.length), alert: false },
+    title: '内容',
+    entries: [
+      ['post', '文稿', posts.length],
+      ['note', '手记', notes.length],
+      ['curation', '拾遗', curations.length],
+      ['project', '项目', projects.length],
+      ['timeline', '时光轴', timelines.length],
     ],
   },
   {
-    group: '互动与足迹',
-    items: [
-      {
-        id: 'tab-friend',
-        icon: '🤝',
-        label: '邻里友链',
-        badge: pendingFriendsCount > 0 ? `${pendingFriendsCount} 待审` : String(friends.length),
-        alert: pendingFriendsCount > 0,
-      },
-      { id: 'tab-timeline', icon: '💬', label: '回响回复与时光', badge: String(comments.length), alert: false },
-      { id: 'tab-visitors', icon: '👣', label: '访客 IP 与足迹', badge: String(visitorProfiles.length), alert: false },
+    title: '互动与数据',
+    entries: [
+      ['comment', '评论与留言', comments.length],
+      ['friend', '友链审核', friends.length],
+      ['requests', '举报与申诉', operations.open],
+      ['visitors', '访客统计', null],
     ],
   },
   {
-    group: '系统配置',
-    items: [
-      { id: 'tab-profile', icon: '🎛️', label: '头像、开关与赞赏', badge: '', alert: false },
+    title: '管理',
+    entries: [
+      ['profile', '站点设置', null],
+      ['ad', '广告管理', null],
+      ['snippet', '代码注入', null],
     ],
   },
-];
+] as const;
 ---
 
-<SiteLayout title="在线创作台" activeNav="studio">
-  <div class="mx-auto max-w-6xl px-5 pt-8 lg:px-8">
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href={settings.avatar_url} />
+    <title>创作台 · {settings.brand_title}</title>
+    <script is:inline>
+      (() => {
+        let mode = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+        try {
+          mode = localStorage.getItem('lumen-studio-theme') || localStorage.getItem('lumen-theme') || mode;
+        } catch {}
+        document.documentElement.dataset.theme = mode === 'dark' ? 'dark' : 'light';
+      })();
+    </script>
+  </head>
+  <body class:list={['studio', !isAuthed && 'studio-login']}>
+    <noscript>请启用 JavaScript 后刷新页面以使用创作台。</noscript>
     {!isAuthed ? (
-      <div class="mx-auto mt-12 max-w-md rounded-2xl bg-neutral-2/70 p-7 ring-1 ring-border">
-        <p class="font-mono text-caption-10 uppercase tracking-[1.5px] text-accent">{settings.brand_title} · Studio</p>
-        <h1 class="mt-1.5 font-serif text-title-24 font-medium text-neutral-10">进入在线创作台</h1>
-        <p class="mt-2 text-copy-13 text-neutral-7">
-          无需打开代码编辑器，在此直接发布长文（支持截图粘贴直传）、手记、拾遗、友链审核或查看全站访客统计。
-        </p>
-
-        <form id="studio-login-form" class="mt-6 space-y-4">
-          <div>
-            <label class="mb-1.5 block text-label-12 text-neutral-7">创作台访问口令</label>
-            <input
-              type="password"
-              name="password"
-              required
-              autocomplete="current-password"
-              placeholder="请输入管理口令"
-              class="w-full rounded-md bg-paper px-3.5 py-2.5 text-copy-14 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
-            />
-            {showBootstrapHint && (
-              <p class="mt-1.5 font-mono text-caption-10 text-neutral-6">
-                首次启动已自动生成随机强口令，请查看项目本地文件 <code>data/INITIAL_ADMIN_PASSWORD.txt</code>（登录后修改口令会自动销毁该文件）
-              </p>
-            )}
-          </div>
-          <p id="login-error" class="hidden text-label-12 text-error"></p>
-          <button
-            type="submit"
-            class="w-full rounded-md bg-accent py-2.5 text-copy-14 font-medium text-white transition-opacity hover:opacity-90"
-          >
-            解锁创作台
-          </button>
-        </form>
-      </div>
-    ) : (
-      <div class="grid grid-cols-1 gap-6 md:grid-cols-[216px_minmax(0,1fr)] md:items-start lg:gap-7 lg:grid-cols-[232px_minmax(0,1fr)]">
-        <!-- Left Vertical Sidebar Navigation -->
-        <aside class="rounded-2xl bg-neutral-2/60 p-3.5 ring-1 ring-border md:sticky md:top-20">
-          <!-- Owner Identity + Quick Change Avatar Trigger -->
-          <div class="mb-3 flex items-center gap-3 rounded-xl bg-paper/80 p-2.5 ring-1 ring-border">
-            <button
-              type="button"
-              id="sidebar-avatar-shortcut"
-              title="点击前往更换站点头像"
-              class="group relative shrink-0"
-            >
-              <span class="lumen-squircle relative inline-flex size-10 overflow-hidden bg-neutral-2 ring-1 ring-border">
-                <img
-                  id="sidebar-avatar-img"
-                  src={settings.avatar_url}
-                  alt={settings.owner_name}
-                  class="block size-full object-cover transition-transform duration-200 group-hover:scale-105"
+      <main class="login-page">
+        <section class="login-card">
+          <a href="/" class="login-identity">
+            <img src={settings.avatar_url} alt="" width="44" height="44" />
+            {settings.brand_title}
+          </a>
+          <h1>登录创作台</h1>
+          <form id="studio-login-form" method="post">
+            <div class="field">
+              <label for="login-password">管理口令</label>
+              <div class="input-wrap">
+                <input
+                  type="password"
+                  id="login-password"
+                  name="password"
+                  required
+                  maxlength="256"
+                  autocomplete="current-password"
                 />
-              </span>
+                <button type="button" class="subtle" data-reveal="login-password" aria-pressed="false">
+                  显示
+                </button>
+              </div>
+              {showBootstrapHint && (
+                <small>
+                  初始口令在部署目录的 <code>data/INITIAL_ADMIN_PASSWORD.txt</code>
+                  。登录后可在「安全与备份」中修改。
+                </small>
+              )}
+            </div>
+            <p id="login-error" role="alert" hidden></p>
+            <button type="submit" class="primary">
+              进入创作台
             </button>
-            <div class="min-w-0 flex-1">
-              <div class="truncate font-serif text-copy-14 font-medium text-neutral-10">{settings.owner_name}</div>
-              <button
-                type="button"
-                id="sidebar-avatar-text-btn"
-                class="text-caption-10 text-accent hover:underline"
-              >
-                设置头像与资料 ›
+          </form>
+          <a href="/" class="studio-link">
+            <Icon name="back" />
+            返回网站
+          </a>
+        </section>
+      </main>
+    ) : (
+      <div class="studio-shell">
+        <a class="skip-editor" href="#workspace">
+          跳到工作区
+        </a>
+        <div id="sidebar-slot">
+          <aside id="studio-sidebar">
+            <div class="sidebar-brand">
+              <svg viewBox="0 0 40 40" width="38" height="38" aria-hidden="true" fill="none">
+                <rect x="1" y="1" width="38" height="38" rx="11" fill="#f8f2df" />
+                <path
+                  fill="#bc502d"
+                  d="M19 31 17 25 6 22l4-3-2-7 7 3 1-4 3 3 3-9 3 10 7-3-2 7 4 1-10 6-1 5-3-4z"
+                />
+                <path
+                  d="m16 34 5-11 1-9m-1 9-7-5m7 5 7-5"
+                  stroke="#fff8e8"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                />
+              </svg>
+              <div>
+                <strong>Lumen Ink</strong>
+                <span>创作台</span>
+              </div>
+              <button id="close-menu" class="icon-button" aria-label="关闭导航">
+                <Icon name="close" />
               </button>
             </div>
-          </div>
-
-          <!-- Grouped Vertical Menu Items -->
-          <nav aria-label="创作台功能分类" class="space-y-3.5">
-            {sidebarGroups.map((grp, gIdx) => (
-              <div>
-                <div class="mb-1 px-2.5 font-mono text-caption-10 tracking-wider text-neutral-5">
-                  {grp.group}
-                </div>
-                <div class="flex flex-col gap-1">
-                  {grp.items.map((item, iIdx) => {
-                    const isDefaultActive = gIdx === 0 && iIdx === 0;
-                    return (
-                      <button
-                        type="button"
-                        data-tab-target={item.id}
-                        class:list={[
-                          'studio-tab-btn flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-copy-13 transition-colors',
-                          isDefaultActive
-                            ? 'bg-accent font-medium text-white shadow-xs'
-                            : 'text-neutral-8 hover:bg-paper/80 hover:text-neutral-10',
-                        ]}
-                      >
-                        <span class="flex min-w-0 items-center gap-2">
-                          <span class="shrink-0 text-[14px]">{item.icon}</span>
-                          <span class="truncate">{item.label}</span>
+            <nav aria-label="创作台导航">
+              {groups.map(({ title, entries }) => (
+                <div class="nav-group">
+                  <h2>{title}</h2>
+                  {entries.map(([key, label, count]) => (
+                    <button
+                      type="button"
+                      class="studio-tab-btn"
+                      data-tab-target={'tab-' + key}
+                      data-label={label}
+                      aria-controls={'tab-' + key}
+                      aria-current={key === 'post' ? 'page' : undefined}
+                    >
+                      <Icon name={key} size={20} />
+                      <span>{label}</span>
+                      {key === 'comment' && <span id="comment-pending" class="pending-count" hidden></span>}
+                      {key === 'friend' && (
+                        <span id="pending-count" class="pending-count" hidden={!pending}>
+                          {pending} 待审
                         </span>
-                        {item.badge && (
-                          <span
-                            class:list={[
-                              'studio-tab-badge ml-1.5 shrink-0 rounded-full px-1.5 py-0.5 font-mono text-[10px] leading-none',
-                              isDefaultActive
-                                ? 'bg-white/20 text-white'
-                                : item.alert
-                                  ? 'bg-accent/15 font-medium text-accent'
-                                  : 'bg-paper text-neutral-6 ring-1 ring-border',
-                            ]}
-                          >
-                            {item.badge}
-                          </span>
-                        )}
-                      </button>
-                    );
-                  })}
+                      )}
+                      {count !== null && (
+                        <span class="nav-count" data-count-for={key} hidden={key === 'friend' && pending > 0}>
+                          {count}
+                        </span>
+                      )}
+                    </button>
+                  ))}
                 </div>
-              </div>
-            ))}
-          </nav>
-
-          <!-- Bottom Actions -->
-          <div class="mt-4 space-y-1.5 border-t border-border pt-3">
-            <a
-              href="/api/backup"
-              class="flex w-full items-center justify-between rounded-lg bg-accent/12 px-3 py-2 text-label-12 font-medium text-accent ring-1 ring-accent/25 transition-colors hover:bg-accent hover:text-white"
-            >
-              <span>📦 导出全站备份包</span>
-              <span>⬇</span>
-            </a>
-            <a
-              href="/"
-              class="flex w-full items-center justify-between rounded-lg bg-paper/80 px-3 py-2 text-label-12 text-neutral-8 ring-1 ring-border transition-colors hover:bg-paper hover:text-neutral-10"
-            >
-              <span>查看前台首页</span>
-              <span>↗</span>
-            </a>
+              ))}
+            </nav>
+            <footer class="sidebar-account">
+              <button id="sidebar-avatar-shortcut" title="编辑个人资料">
+                <img id="sidebar-avatar-img" src={settings.avatar_url} width="38" height="38" alt="" />
+                <span data-owner-name>{settings.owner_name}</span>
+              </button>
+              <button
+                type="button"
+                class="icon-button"
+                id="studio-logout-btn"
+                aria-label="退出登录"
+                title="退出登录"
+              >
+                <Icon name="leave" />
+              </button>
+            </footer>
+          </aside>
+        </div>
+        <dialog id="studio-menu" aria-label="创作台导航"></dialog>
+        <main id="workspace">
+          <header class="workspace-bar">
             <button
               type="button"
-              id="studio-logout-btn"
-              class="flex w-full items-center justify-between rounded-lg px-3 py-1.5 text-label-12 text-neutral-6 transition-colors hover:bg-paper/70 hover:text-error"
+              id="studio-menu-toggle"
+              class="icon-button"
+              aria-controls="studio-menu"
+              aria-expanded="false"
+              aria-label="打开导航"
             >
-              <span>退出创作台</span>
-              <span>⎋</span>
+              <Icon name="menu" size={22} />
             </button>
-          </div>
-        </aside>
-
-        <!-- Right Main Workspace Column -->
-        <div class="min-w-0 space-y-6">
-          <header class="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4">
-            <div>
-              <p class="font-mono text-caption-10 uppercase tracking-[1.6px] text-accent">DYNAMIC WEB CMS &amp; ANALYTICS</p>
-              <h1 class="mt-0.5 font-serif text-title-24 font-medium text-neutral-10">{settings.brand_title} · 创作台</h1>
+            <h1 id="studio-title" tabindex="-1">
+              文稿
+            </h1>
+            <div class="bar-actions">
+              {['post', 'note', 'curation', 'project', 'timeline', 'friend', 'ad', 'snippet'].map((key) => (
+                <button
+                  type="button"
+                  class="list-toggle"
+                  data-open-list={'tab-' + key}
+                  aria-expanded="false"
+                  hidden
+                >
+                  <Icon name="list" />
+                  <span>列表</span>
+                </button>
+              ))}
+              <button
+                type="button"
+                id="studio-theme"
+                aria-label="切换明暗主题"
+                title="切换明暗主题"
+                class="icon-button"
+              >
+                <Icon name="moon" />
+                <Icon name="sun" />
+              </button>
+              <a
+                href="/"
+                target="_blank"
+                rel="noopener"
+                class="view-site"
+                aria-label="查看网站（新窗口打开）"
+              >
+                <span>查看网站</span>
+                <Icon name="external" />
+              </a>
             </div>
-            <span id="studio-toast" class="rounded-full bg-success/10 px-3 py-1 text-label-12 font-medium text-success empty:hidden"></span>
           </header>
-
-          <!-- Real-Time Analytics Overview Strip -->
-          <div class="grid grid-cols-2 gap-3 sm:grid-cols-5">
-            {[
-              { label: '独立访客 (UV)', val: `${stats.uniqueVisitors} 人` },
-              { label: '总计阅览 (PV)', val: `${stats.totalViews} 次` },
-              { label: '今日来访', val: `${stats.todayVisitors} 人` },
-              { label: '当前在线', val: `${stats.onlineNow} 人` },
-              { label: '全站回响', val: `${comments.length} 条` },
-            ].map((item) => (
-              <div class="rounded-xl bg-neutral-2/55 px-3.5 py-2.5 ring-1 ring-border">
-                <div class="text-caption-10 text-neutral-6">{item.label}</div>
-                <div class="mt-0.5 font-mono text-copy-15 font-medium text-neutral-10">{item.val}</div>
-              </div>
-            ))}
+          <div class="workspace-body">
+            <input
+              id="hidden-img-picker"
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              hidden
+            />
+            <PostPanel posts={posts} />
+            <EntryPanel kind="note" records={notes} />
+            <EntryPanel kind="curation" records={curations} />
+            <EntryPanel kind="project" records={projects} />
+            <EntryPanel kind="timeline" records={timelines} />
+            <EntryPanel kind="friend" records={friends} />
+            <CommentPanel comments={comments} owner={settings.owner_name} />
+            <VisitorPanel visitorProfiles={visitorProfiles} visitLogs={visitLogs} stats={getSiteStats()} />
+            <RequestsPanel data={operations} />
+            <ProfilePanel
+              settings={settings}
+              envManagedPw={isEnvManagedPassword()}
+              events={operations.events}
+            />
+            <PlacementPanel
+              kind="ad"
+              entries={placements.filter((r) => r.kind === 'ad')}
+              settings={settings}
+            />
+            <PlacementPanel
+              kind="snippet"
+              entries={placements.filter((r) => r.kind === 'snippet')}
+              settings={settings}
+            />
           </div>
-
-          <!-- Shared Hidden Image File Picker -->
-          <input
-            type="file"
-            id="hidden-img-picker"
-            accept="image/png,image/jpeg,image/webp,image/gif"
-            class="hidden"
-          />
-
-          <PostPanel posts={posts} />
-          <NotePanel notes={notes} />
-          <CurationPanel curations={curations} />
-          <FriendPanel friends={friends} />
-          <ProjectPanel projects={projects} />
-          <TimelinePanel timelines={timelines} comments={comments} settings={settings} />
-          <ProfilePanel settings={settings} envManagedPw={envManagedPw} />
-          <VisitorPanel visitorProfiles={visitorProfiles} visitLogs={visitLogs} />
-        </div>
+        </main>
+        <div id="studio-toast" role="status" aria-live="polite" aria-atomic="true"></div>
+        <dialog
+          id="studio-confirm"
+          class="confirm-dialog"
+          aria-labelledby="confirm-title"
+          aria-describedby="confirm-message"
+        >
+          <form method="dialog">
+            <h2 id="confirm-title"></h2>
+            <p id="confirm-message"></p>
+            <div class="dialog-actions">
+              <button id="cancel-action" value="cancel" autofocus>
+                取消
+              </button>
+              <button id="confirm-action" value="accept">
+                确认
+              </button>
+            </div>
+          </form>
+        </dialog>
       </div>
     )}
-  </div>
-
-  <script>
-    import { bindStudio } from '../lib/studio/client';
-    document.addEventListener('astro:page-load', bindStudio);
-  </script>
-</SiteLayout>
+    <script>
+      import { bindStudio } from '../lib/studio/client';
+      bindStudio();
+    </script>
+  </body>
+</html>

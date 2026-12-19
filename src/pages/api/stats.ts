@@ -1,11 +1,12 @@
 import type { APIRoute } from 'astro';
 import { db, extractVisitorMeta, getSettings, getSiteStats } from '../../lib/database';
+import { readPreferences } from '../../lib/privacy';
 import { nowFormatted } from '../../lib/time';
 import { readBoundedJson } from '../../lib/http';
 
 export const POST: APIRoute = async ({ request, clientAddress }) => {
   const settings = getSettings();
-  if (settings.enable_visit_logging === '0' || settings.enable_visitor_stats === '0') {
+  if (settings.enable_visitor_stats === '0' || !readPreferences(request, settings).canCount) {
     return new Response(null, { status: 204 });
   }
   let pagePath = '/';

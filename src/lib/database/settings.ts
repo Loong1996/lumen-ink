@@ -1,5 +1,9 @@
 import { db } from './connection';
-import { DEFAULT_SETTINGS } from './defaults';
+import { DEFAULT_AVATAR, DEFAULT_SETTINGS } from './defaults';
+import { PAPER_ONLY } from '../edition';
+import { encryptStudioKey } from './ai-key';
+
+export { AiKeyError, getAiKeyStatus, normalizeAiBaseUrl } from './ai-key';
 
 export interface SiteSettings {
   owner_name: string;
@@ -28,6 +32,20 @@ export interface SiteSettings {
   social_telegram: string;
   icp_beian: string;
   gongan_beian: string;
+  gongan_link: string;
+  gongan_icon: string;
+  privacy_operator: string;
+  privacy_contact: string;
+  privacy_note: string;
+  terms_note: string;
+  visit_retention_days: string;
+  comment_identity: string;
+  ai_public_mode: string;
+  ai_public_provider: string;
+  ai_registration: string;
+  ai_public_notice: string;
+  adsense_client: string;
+  ads_txt: string;
   enable_comments: string;
   enable_reactions: string;
   enable_friend_apply: string;
@@ -41,7 +59,6 @@ export interface SiteSettings {
   enable_ambient_sound: string;
   scene_style: string;
   ai_base_url: string;
-  ai_api_key: string;
   ai_model: string;
   about_markdown: string;
   [key: string]: string;
@@ -53,23 +70,49 @@ export function needsSetup(): boolean {
   return !!db.prepare("SELECT 1 FROM site_settings WHERE key='setup_pending' AND value='1'").get();
 }
 
-export function getSettings(): SiteSettings {
-  const rows = db.prepare('SELECT key, value FROM site_settings').all() as { key: string; value: string }[];
+export function getSettings(source = db): SiteSettings {
+  // Keep secrets out of page props, previews and exported metadata.
+  const rows = source
+    .prepare(
+      `
+    SELECT key, value FROM site_settings
+    WHERE key NOT IN ('ai_api_key', 'ai_api_key_encrypted', 'admin_password_hash', 'post_unlock_secret')
+  `
+    )
+    .all() as { key: string; value: string }[];
   const out: Record<string, string> = { ...DEFAULT_SETTINGS };
+  delete out.ai_api_key;
   for (const r of rows) {
     out[r.key] = r.value;
+  }
+  // Keep the same volume usable across editions without rewriting saved preferences.
+  if (PAPER_ONLY) {
+    out.scene_style = 'washi';
+    out.enable_ambient_sound = '0';
+    if (out.avatar_url?.startsWith('/lettra/')) out.avatar_url = DEFAULT_AVATAR;
+  } else if (out.avatar_url === '/paper-leaf.svg') {
+    out.avatar_url = DEFAULT_AVATAR;
   }
   return out as SiteSettings;
 }
 
 export function updateSettings(partial: Record<string, string>) {
-  const upsert = db.prepare(`
-    INSERT INTO site_settings (key, value) VALUES (?, ?)
-    ON CONFLICT(key) DO UPDATE SET value = excluded.value
-  `);
+  // Prepare all values before committing a single statement. A key error
+  // cannot leave a new provider URL paired with an old credential.
+  const entries: string[][] = [];
   for (const [k, v] of Object.entries(partial)) {
-    if (typeof v === 'string') {
-      upsert.run(k, v);
+    if (typeof v !== 'string' || k === 'ai_api_key_encrypted') continue;
+    if (k === 'ai_api_key') {
+      entries.push(['ai_api_key', ''], ['ai_api_key_encrypted', encryptStudioKey(v)]);
+    } else {
+      entries.push([k, v]);
     }
   }
+  if (!entries.length) return;
+  db.prepare(
+    `
+    INSERT INTO site_settings (key, value) VALUES ${entries.map(() => '(?, ?)').join(', ')}
+    ON CONFLICT(key) DO UPDATE SET value = excluded.value
+  `
+  ).run(...entries.flat());
 }

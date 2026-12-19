@@ -1,7 +1,16 @@
 import type { APIRoute } from 'astro';
-import { checkActionRateLimit, db, extractClientIp, getSettings, isValidAdminSession, isValidTargetKey, SESSION_COOKIE } from '../../lib/database';
+import {
+  checkActionRateLimit,
+  db,
+  extractClientIp,
+  getSettings,
+  isValidAdminSession,
+  canComment,
+  SESSION_COOKIE,
+} from '../../lib/database';
 import { nowFormatted } from '../../lib/time';
-import { sanitizeHttpUrl } from '../../lib/validation';
+import { verifiedSubject } from '../../lib/privacy';
+import { isPublicEmail, sanitizeHttpUrl } from '../../lib/validation';
 import { PayloadTooLargeError, readBoundedJson } from '../../lib/http';
 
 export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
@@ -13,14 +22,14 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
     const body = await readBoundedJson<Record<string, unknown>>(request, 32 * 1024);
     const targetKey = String(body.target_key || '').trim();
     const content = String(body.content || '').trim();
-    const email = String(body.email || '').trim().slice(0, 80);
+    const email = String(body.email || '').trim();
     const rawWebsite = String(body.website || '').trim();
     const parentIdRaw =
       body.parent_id !== undefined && body.parent_id !== null && body.parent_id !== ''
         ? Number(body.parent_id)
         : null;
 
-    if (!isValidTargetKey(targetKey, 'comment')) {
+    if (!canComment(targetKey, cookies)) {
       return Response.json({ error: '评论归属目标无效' }, { status: 400 });
     }
 
@@ -43,10 +52,20 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
     if (!isOwner && settings.enable_comments === '0') {
       return Response.json({ error: '当前站点已关闭评论与留言功能' }, { status: 403 });
     }
+    if (email && (!isPublicEmail(email) || email.length > 80))
+      return Response.json({ error: '请检查联系邮箱。' }, { status: 400 });
+    if (!isOwner && body.accept !== 'yes')
+      return Response.json({ error: '请先阅读并同意留言约定及隐私说明。' }, { status: 400 });
+    const verified = !isOwner && settings.comment_identity === 'verified';
+    const subject = verified ? verifiedSubject(request) : '';
+    if (verified && !subject)
+      return Response.json({ error: '本站需要通过身份网关验证后才能留言。' }, { status: 403 });
     const author =
       isOwner && !String(body.author || '').trim()
         ? settings.owner_name
-        : String(body.author || '').trim().slice(0, 32);
+        : String(body.author || '')
+            .trim()
+            .slice(0, 32);
 
     if (!author || !content) {
       return Response.json({ error: '请填写你的称呼与留言内容' }, { status: 400 });
@@ -61,7 +80,7 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
         return Response.json({ error: '回复目标无效' }, { status: 400 });
       }
       const parentRow = db
-        .prepare('SELECT 1 FROM comments WHERE id = ? AND target_key = ? AND parent_id IS NULL')
+        .prepare('SELECT 1 FROM published_comments WHERE id = ? AND target_key = ? AND parent_id IS NULL')
         .get(parentIdRaw, targetKey);
       if (!parentRow) {
         return Response.json({ error: '回复的原评论不存在' }, { status: 400 });
@@ -73,11 +92,24 @@ export const POST: APIRoute = async ({ request, cookies, clientAddress }) => {
     }
 
     db.prepare(
-      `INSERT INTO comments (target_key, author, email, website, content, is_owner, parent_id, likes, ip, created_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`
-    ).run(targetKey, author, email, website, content, isOwner, parentIdRaw, ip, nowFormatted());
+      `INSERT INTO comments (target_key, author, email, website, content, is_owner, parent_id, ip, created_at,status,verified_id,ai_generated)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+    ).run(
+      targetKey,
+      author,
+      email,
+      website,
+      content,
+      isOwner,
+      parentIdRaw,
+      ip,
+      nowFormatted(),
+      isOwner ? 'published' : 'pending',
+      subject,
+      Number(body.ai_generated === 'yes')
+    );
 
-    return Response.json({ ok: true });
+    return Response.json({ ok: true, pending: !isOwner });
   } catch (err) {
     if (err instanceof PayloadTooLargeError) {
       return Response.json({ error: err.message }, { status: 413 });

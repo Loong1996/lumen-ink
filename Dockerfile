@@ -8,6 +8,7 @@ COPY scripts/ scripts/
 COPY src/ src/
 COPY public/ public/
 ARG LUMEN_ORIGIN
+ARG LUMEN_PAPER_ONLY=false
 RUN npm run build && npm prune --omit=dev --no-audit --no-fund
 
 FROM node:24-bookworm-slim
@@ -16,7 +17,7 @@ ENV NODE_ENV=production HOST=0.0.0.0 PORT=4321
 COPY --from=build /app/dist ./dist
 COPY --from=build /app/node_modules ./node_modules
 COPY package.json LICENSE ./
-COPY scripts/backup.mjs scripts/schedule.mjs ./scripts/
+COPY scripts/backup.mjs scripts/schedule.mjs scripts/snapshot.mjs ./scripts/
 RUN mkdir -p data/uploads backups && chown -R node:node data backups && chmod 700 data backups
 USER node
 EXPOSE 4321

@@ -9,7 +9,6 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js';
 import type { SceneContext, SceneCallbacks, SceneHandle } from './context';
 import { createQuality } from './quality';
-import { createJourneyReader } from './journey';
 import { createDepthOfField } from './depth-of-field';
 import { createSky } from './sky';
 import { createCameraRig } from './camera';
@@ -24,10 +23,9 @@ export function mountScene(
   backCanvas: HTMLCanvasElement,
   frontCanvas: HTMLCanvasElement,
   washiCanvas: HTMLCanvasElement,
-  isHome: boolean,
+  computeScrollJourney: () => number,
   callbacks: SceneCallbacks = {}
 ): SceneHandle {
-  const computeScrollJourney = isHome ? createJourneyReader() : () => 0;
   const abort = new AbortController();
   let disposed = false;
   const disposables: { dispose: () => void }[] = [];
@@ -62,7 +60,7 @@ export function mountScene(
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
 
-    if (isHome && !quality.compact) {
+    if (!quality.compact) {
       fgRenderer = new THREE.WebGLRenderer({
         canvas: frontCanvas,
         antialias: true,
@@ -92,7 +90,7 @@ export function mountScene(
   const uWindGust = { value: 0 };
   const uNightMix = { value: getIsDark() ? 1 : 0 };
   let initialFrame = false;
-  let assetsReady = !isHome;
+  let assetsReady = false;
   const loading = new THREE.LoadingManager();
   loading.onProgress = (_, loaded, total) => {
     if (!disposed && !initialFrame) callbacks.onProgress?.(loaded / total);
@@ -140,31 +138,23 @@ export function mountScene(
     getMode,
     callbacks,
   };
-  const depthOfField = isHome ? createDepthOfField(ctx) : undefined;
+  const depthOfField = createDepthOfField(ctx);
   const rig = createCameraRig(ctx, createSky(ctx));
   rig.resize(width, height);
-  const leaves = createLeaves(ctx, fgScene, frontCanvas, isHome, rig);
+  const leaves = createLeaves(ctx, fgScene, frontCanvas, rig);
   let pond: ReturnType<typeof createPond> | undefined;
-  let canopy: ReturnType<typeof createCanopy> | undefined;
   let finale: ReturnType<typeof createFinale> | undefined;
   const footer = document.getElementById('scene-footer');
 
-  if (isHome) {
-    const dracoLoader = track(new DRACOLoader());
-    dracoLoader.setDecoderPath('/lettra/draco/');
-    const gltfLoader = new GLTFLoader();
-    gltfLoader.setDRACOLoader(dracoLoader);
-    finale = track(
-      createFinale(gltfLoader, () => {
-        backCanvas.dataset.fallback = 'desk';
-      })
-    );
+  const dracoLoader = track(new DRACOLoader());
+  dracoLoader.setDecoderPath('/lettra/draco/');
+  const gltfLoader = new GLTFLoader();
+  gltfLoader.setDRACOLoader(dracoLoader);
+  const canopy = createCanopy(ctx, gltfLoader);
+  void Promise.all([imagesReady, canopy.ready]).then(() => {
+    assetsReady = true;
+  });
 
-    canopy = createCanopy(ctx, gltfLoader);
-    void Promise.all([imagesReady, canopy.ready]).then(() => {
-      assetsReady = true;
-    });
-  }
   window.addEventListener(
     'pointermove',
     (e) => {
@@ -172,11 +162,20 @@ export function mountScene(
     },
     { passive: true, signal: abort.signal }
   );
+  let rafId = 0;
+  let lastNow = performance.now();
+  function schedule() {
+    if (rafId || disposed || document.hidden || getMode() === 'washi') return;
+    rafId = requestAnimationFrame(animate);
+  }
+
   function syncThemeAndMode() {
     const mode = getMode();
     callbacks.onJourney?.(computeScrollJourney());
     uNightMix.value = getIsDark() ? 1 : 0;
     if (mode === 'washi') {
+      cancelAnimationFrame(rafId);
+      rafId = 0;
       finale?.hidePreviews();
       drawPaper(washiCanvas);
       washiCanvas.style.opacity = '1';
@@ -185,6 +184,7 @@ export function mountScene(
     } else {
       washiCanvas.style.opacity = '0';
       backCanvas.style.opacity = '1';
+      schedule();
     }
   }
 
@@ -208,17 +208,18 @@ export function mountScene(
         resizeRenderers();
         rig.resize(width, height);
         if (getMode() === 'washi') drawPaper(washiCanvas);
+        else schedule();
       }, 100);
     },
     { passive: true, signal: abort.signal }
   );
-  let rafId = 0;
-  let lastNow = performance.now();
+  window.addEventListener('scroll', schedule, { passive: true, signal: abort.signal });
+  document.addEventListener('visibilitychange', schedule, { signal: abort.signal });
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   let prevJourney = -1;
   function animate(now: number) {
-    if (disposed) return;
-    rafId = requestAnimationFrame(animate);
+    rafId = 0;
+    if (disposed || document.hidden || getMode() === 'washi' || !renderer) return;
 
     const frameTime = (now - lastNow) / 1000;
     const dt = Math.min(0.05, frameTime);
@@ -230,12 +231,21 @@ export function mountScene(
       callbacks.onJourney?.(journey);
     }
 
-    if (getMode() === 'washi' || !renderer) return;
+    // Journey 3 is the entire reading sheet. A jump from the hero can land
+    // here without ever visiting the pond. Keep the static sky and sleep
+    // until another scroll, resize or theme change needs a frame.
+    if (journey === 3 && !pond) {
+      backCanvas.dataset.reading = '';
+      if (!initialFrame) callbacks.onReady?.();
+      return;
+    }
+    if (backCanvas.hasAttribute('data-reading')) delete backCanvas.dataset.reading;
+    schedule();
 
     if (initialFrame && quality.sample(frameTime)) resizeRenderers();
     // Allocate the wave buffers, pond textures and koi only as the reader
     // approaches the dive. This also works for deep links and instant jumps.
-    if (journey > 0.52 && canopy && !pond) {
+    if (journey > 0.52 && !pond) {
       const bank = createPond(ctx, rig.pondOrigin, leaves.fallingLeafTex);
       pond = bank;
       void canopy.ready.then((rocks) => {
@@ -253,19 +263,26 @@ export function mountScene(
     else smoothPointer.lerp(pointerNdc, 1 - Math.exp(-4.0 * dt));
 
     rig.place(journey, width, pond?.shore.folio.update(dt) ?? 0);
-    if (canopy) canopy.heroGroup.visible = journey < 1.55;
-    if (journey > 2.68) finale?.prepare();
+    canopy.heroGroup.visible = journey < 1.55;
+    if (journey > 3 && !finale) {
+      finale = track(
+        createFinale(gltfLoader, () => {
+          backCanvas.dataset.fallback = 'desk';
+        })
+      );
+      finale.prepare();
+    }
     const leafVisibility = leaves.update(journey, motionDt, width, pond?.landLeaf);
     pond?.update(journey, motionDt, width, !!finale?.ready);
     const footerProgress =
       journey >= 4 && footer ? clamp(1 - footer.getBoundingClientRect().top / height, 0, 1) : 0;
     if (
       !finale?.render(renderer, scene, camera, journey, footerProgress, motionDt) &&
-      !depthOfField?.(journey)
+      !depthOfField(journey)
     ) {
       renderer.render(scene, camera);
     }
-    if (fgRenderer && isHome && leafVisibility > 0.02) {
+    if (fgRenderer && leafVisibility > 0.02) {
       fgRenderer.render(fgScene, camera);
     }
     if (!initialFrame && assetsReady) {
@@ -273,8 +290,6 @@ export function mountScene(
       callbacks.onReady?.();
     }
   }
-
-  rafId = requestAnimationFrame(animate);
 
   return {
     syncThemeAndMode,

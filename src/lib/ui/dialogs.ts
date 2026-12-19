@@ -79,11 +79,19 @@ export function bindDialogs(signal: AbortSignal, setMobileOpen: (open: boolean) 
     loadingP.textContent = '✦ 正在查找项目和开发笔记…';
     aiBox.replaceChildren(loadingP);
 
+    const agree = document.querySelector<HTMLInputElement>('#ai-agree');
+    if (agree && !agree.checked) {
+      loadingP.textContent = '请先确认外部问答说明，或直接使用下方本站搜索。';
+      agree.focus();
+      return;
+    }
+    const consent = agree?.checked ? agree.value : '';
+    if (agree) agree.checked = false;
     try {
       const res = await fetch('/api/ai', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ mode: 'ask_site', question: q }),
+        body: JSON.stringify({ mode: 'ask_site', question: q, consent }),
       });
       const data = await res.json();
       if (!res.ok) {
@@ -96,7 +104,7 @@ export function bindDialogs(signal: AbortSignal, setMobileOpen: (open: boolean) 
 
       const badge = document.createElement('div');
       badge.className = 'font-mono text-[10px] tracking-wider text-accent';
-      badge.textContent = '✦ ' + document.body.dataset.brand + ' · 站内问答';
+      badge.textContent = data.provider === 'llm' ? 'AI 生成回答 · 请核对原文' : '站内检索 · 本地摘录';
 
       const ans = document.createElement('p');
       ans.className = 'whitespace-pre-line font-serif text-copy-13 leading-relaxed text-neutral-9';

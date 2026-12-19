@@ -1,101 +1,65 @@
 ---
-import type { SiteSettings } from '../../lib/database';
-import { DEFAULT_AVATAR } from '../../lib/database';
-
+import Icon from './Icon.astro';
+import { DEFAULT_AVATAR, type SiteSettings } from '../../lib/database';
 interface Props {
   settings: SiteSettings;
 }
 const { settings } = Astro.props;
 ---
 
-<!-- Dedicated Visual Avatar Upload & Dual-Preview Studio Card -->
-<div id="avatar-studio-card" class="rounded-xl bg-paper p-5 ring-1 ring-border">
-  <div class="flex flex-col gap-5 xl:flex-row xl:items-center xl:justify-between">
-    <div class="flex items-center gap-4 sm:gap-5">
-      <div class="flex shrink-0 flex-col items-center gap-1.5">
-        <div class="size-16 overflow-hidden rounded-full bg-neutral-2 ring-1 ring-border">
-          <img
-            id="avatar-preview-circle"
-            src={settings.avatar_url}
-            alt="关于页头像预览"
-            class="block size-full object-cover"
-          />
-        </div>
-        <span class="whitespace-nowrap font-mono text-[10px] text-neutral-5">关于页圆框</span>
-      </div>
-
-      <div class="flex shrink-0 flex-col items-center gap-1.5">
-        <div class="lumen-squircle size-11 overflow-hidden bg-neutral-2 ring-1 ring-border">
-          <img
-            id="avatar-preview-squircle"
-            src={settings.avatar_url}
-            alt="导航栏头像预览"
-            class="block size-full object-cover"
-          />
-        </div>
-        <span class="whitespace-nowrap font-mono text-[10px] text-neutral-5">顶栏方框</span>
-      </div>
-
-      <div class="min-w-0">
-        <h3 class="font-serif text-copy-15 font-medium text-neutral-10">个人头像与顶栏图标</h3>
-        <p class="mt-0.5 text-label-12 leading-relaxed text-neutral-6">
-          支持 PNG / JPG / WebP / GIF（≤10MB），自动居中裁剪铺满圆角方框与关于页圆形头像。
-        </p>
-      </div>
-    </div>
-
-    <div class="flex shrink-0 flex-wrap items-center gap-2.5">
-      <button
-        type="button"
-        id="upload-avatar-main-btn"
-        class="rounded-lg bg-accent px-4 py-2 text-copy-13 font-medium text-white transition-opacity hover:opacity-90"
-      >
-        📷 上传新头像
+<div id="avatar-studio-card">
+  <div class="avatar-picker">
+    <img id="avatar-preview-circle" src={settings.avatar_url} width="76" height="76" alt="圆形头像预览" />
+    <img id="avatar-preview-squircle" src={settings.avatar_url} width="46" height="46" alt="导航头像预览" />
+    <div class="upload-control">
+      <button type="button" id="upload-avatar-main-btn" data-upload-into="avatar-url-input">
+        <Icon name="image" />
+        上传头像
       </button>
-      <button
-        type="button"
-        id="reset-default-avatar-btn"
-        data-default-avatar={DEFAULT_AVATAR}
-        class="rounded-lg bg-neutral-2 px-3 py-2 text-label-12 text-neutral-8 ring-1 ring-border transition-colors hover:bg-neutral-3"
-      >
-        恢复默认头像
+      <button type="button" class="subtle" id="reset-default-avatar-btn" data-default-avatar={DEFAULT_AVATAR}>
+        恢复默认
       </button>
     </div>
   </div>
-
-  <div class="mt-4 border-t border-border pt-3">
-    <label class="mb-1 block text-label-12 text-neutral-6">
-      自定义头像链接（选填，支持 <code>https://...</code> 或本站 <code>/uploads/...</code>）
-    </label>
-    <input type="hidden" name="avatar_url" id="avatar-url-hidden" value={settings.avatar_url} />
+  <label class="field">
+    头像地址
     <input
-      type="text"
+      name="avatar_url"
       id="avatar-url-input"
-      value={settings.avatar_url.startsWith('data:image/svg+xml') ? '' : settings.avatar_url}
-      placeholder="使用默认头像，也可上传图片或填入图片地址"
-      class="w-full rounded-md bg-neutral-2/50 px-3 py-2 font-mono text-label-12 text-neutral-9 ring-1 ring-border outline-none focus:ring-accent"
+      value={settings.avatar_url}
+      maxlength="220"
+      placeholder="/uploads/ 或 https://"
     />
-  </div>
-</div>
-
-<div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-  <label class="text-label-12 text-neutral-7">
-    首页大标题的问候语
-    <input
-      type="text"
-      name="hero_greeting"
-      value={settings.hero_greeting}
-      class="mt-1 w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
-    />
-  </label>
-  <label class="text-label-12 text-neutral-7">
-    站点地址（搜索、订阅和分享，优先使用 SITE_URL）
-    <input
-      type="url"
-      name="site_url"
-      placeholder="https://example.com"
-      value={settings.site_url || ''}
-      class="mt-1 w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
-    />
+    <small>支持 JPG、PNG、WebP 和 GIF，最大 10 MB。保存资料后更新全站头像。</small>
   </label>
 </div>
+<div class="field-grid">
+  <label class="field">
+    昵称
+    <input name="owner_name" value={settings.owner_name} maxlength="24" required />
+  </label>
+  <label class="field">
+    别名
+    <input name="owner_alias" value={settings.owner_alias} maxlength="24" placeholder="选填" />
+  </label>
+</div>
+<div class="status-fields">
+  <label class="field">
+    图标
+    <input name="status_emoji" maxlength="16" value={settings.status_emoji} />
+  </label>
+  <label class="field">
+    近况
+    <input name="status_text" value={settings.status_text} maxlength="120" placeholder="最近在做什么" />
+  </label>
+</div>
+<label class="field">
+  关于我
+  <textarea
+    name="about_markdown"
+    id="about-md-editor"
+    rows="8"
+    maxlength="50000"
+  >{settings.about_markdown}</textarea>
+  <small>支持 Markdown，可直接粘贴截图。这里的内容会展示在关于页。</small>
+</label>

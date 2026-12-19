@@ -1,0 +1,50 @@
+---
+const page = Astro.locals.publicPage;
+---
+
+{(page?.google || page?.baidu) && <script is:inline nonce={page?.nonce}>
+  (() => {
+    const load = (provider, source, units, init) => {
+      if (!units.length) return;
+      const hide = (el) => {
+        const box = el.closest('[data-ad]');
+        if (box) box.hidden = true;
+      };
+      const script = document.createElement('script');
+      script.async = true;
+      script.referrerPolicy = 'no-referrer';
+      if (provider === 'adsense') script.crossOrigin = 'anonymous';
+      if (document.currentScript?.nonce) script.nonce = document.currentScript.nonce;
+      script.addEventListener('error', () => units.forEach(hide), { once: true });
+      units.forEach((el) => {
+        try {
+          init(el);
+        } catch {
+          hide(el);
+        }
+      });
+      script.src = source;
+      document.head.append(script);
+    };
+    const google = document.querySelectorAll('[data-ad="adsense"] ins.adsbygoogle');
+    if (google.length) {
+      load(
+        'adsense',
+        'https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=' +
+          encodeURIComponent(google[0].dataset.adClient),
+        google,
+        () => {
+          (window.adsbygoogle = window.adsbygoogle || []).push({});
+        }
+      );
+    }
+    const baidu = document.querySelectorAll('[data-ad="baidu"] [data-baidu-unit]');
+    load('baidu', 'https://cpro.baidustatic.com/cpro/ui/cm.js', baidu, (el) => {
+      (window.slotbydup = window.slotbydup || []).push({
+        id: el.dataset.baiduUnit,
+        container: el.className,
+        async: true,
+      });
+    });
+  })();
+</script>}

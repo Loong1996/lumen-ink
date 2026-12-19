@@ -28,16 +28,24 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: npm run check:docs
       - run: npm run check
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e
+      - name: Build and test the standalone paper edition
+        env:
+          LUMEN_PAPER_ONLY: "true"
+        run: |
+          npm run build
+          npm run test:paper
       - run: docker compose config --quiet
       - name: Build and smoke test production image
         env:
           LUMEN_ORIGIN: ${{ vars.SITE_URL }}
+          LUMEN_PAPER_ONLY: ${{ vars.LUMEN_PAPER_ONLY || 'false' }}
         run: |
-          docker build --build-arg LUMEN_ORIGIN -t lumen-ink:verify .
+          docker build --build-arg LUMEN_ORIGIN --build-arg LUMEN_PAPER_ONLY -t lumen-ink:verify .
           docker run -d --name smoke -p 127.0.0.1:4321:4321 lumen-ink:verify
           trap 'docker rm -f smoke' EXIT
           # Docker can accept and reset connections before Node starts listening.

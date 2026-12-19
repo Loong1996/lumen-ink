@@ -1,22 +1,159 @@
 ---
 import SiteLayout from '../layouts/SiteLayout.astro';
+import PrivacyChoices from '../components/PrivacyChoices.astro';
 import { getSettings } from '../lib/database';
-const settings = getSettings();
+import { publicAI, readPreferences } from '../lib/privacy';
+import { formats, purposes } from '../lib/placements';
+import { isPublicEmail } from '../lib/validation';
+
+const s = getSettings();
+const p = readPreferences(Astro.request, s);
+const ai = publicAI(s);
+const contact = s.privacy_contact || s.social_email.replace(/^mailto:/, '');
+const raw = Astro.url.searchParams.get('subject') || '';
+const subject = /^(?:comment|ad)-\d+$/.test(raw) ? raw : '';
+const services = [
+  ...new Set(
+    p.entries
+      .filter((row) => row.notice || row.purpose !== 'functional')
+      .map((row) =>
+        [
+          row.kind === 'ad' ? formats[row.format] : purposes[row.purpose],
+          row.advertiser,
+          row.notice ||
+            (row.format === 'baidu'
+              ? '百度联盟加载广告，可能接收 IP、页面、设备信息和 Cookie。'
+              : row.format === 'adsense'
+                ? 'Google AdSense 加载广告，可能接收 IP、页面、设备信息和 Cookie，并涉及跨境处理。'
+                : ''),
+        ]
+          .filter(Boolean)
+          .join(' · ')
+      )
+  ),
+];
 ---
-<SiteLayout activeNav="privacy" title="隐私说明" description="本站如何记录访问、保存阅读进度和处理互动信息。">
-  <article class="lumen-prose mx-auto max-w-2xl px-6 py-12">
+
+<SiteLayout activeNav="privacy" title="隐私说明" description="本站如何处理数据、管理隐私偏好和受理反馈。">
+  <article class="lumen-prose privacy-page mx-auto max-w-2xl px-6 py-12">
     <h1>隐私说明</h1>
-    <h2>访问记录</h2>
-    <p>{settings.enable_visit_logging === '0'
-      ? '本站已关闭新增访问统计。此前的记录可能仍保留。'
-      : '本站记录访问时间、IP 地址、设备与浏览器、页面路径、来源及可用的地区信息，用于统计访问量。数据库最多保留最近 500 条访问记录和 10,000 个访客档案。'}
-      站主可以另外控制是否公开汇总数字。</p>
+    <p>
+      {s.brand_title} 由 {s.privacy_operator || s.owner_name} 运营。
+      {isPublicEmail(contact) && (
+        <>
+          可来信至 <a href={'mailto:' + contact}>{contact}</a>。
+        </>
+      )}
+      如需查阅、复制、更正或删除个人信息，撤回同意、投诉或申诉，请使用<a href="#feedback">站内反馈</a>
+      。为保护你的信息，站长可能需要核实申请人身份。
+    </p>
+    <h2 id="choices">隐私偏好</h2>
+    {p.offerAds || p.offerAnalytics ? (
+      <>
+        <p>
+          可分别选择是否允许非必要统计和第三方广告。选择以本站 Cookie
+          保存，不包含用户编号。可随时在这里更改。服务、用途或说明变化后可能再次征求同意。撤回不影响之前的处理。
+        </p>
+        <PrivacyChoices />
+      </>
+    ) : (
+      <p>当前未启用可选统计或第三方广告服务。</p>
+    )}
+    <h2>访问与安全</h2>
+    <p>
+      {s.enable_visit_logging === '1'
+        ? '同意统计后，本站用 IP 与浏览器信息生成访客摘要，记录时间、部分隐藏的 IP、设备类型、页面路径、来源网站和可用地区信息，统计阅读量和访客数量。'
+        : '当前已关闭新增访问统计。'}
+      访客档案按最后访问、访问明细按记录时间保留 {s.visit_retention_days} 天，分别最多保留 10,000 份和 500
+      条。升级前的旧记录可能包含完整 IP、地址及设备信息，首次升级留一个保留周期供站长迁移。
+      {s.enable_visitor_stats === '1' ? '页面会显示汇总数字。' : '当前不公开访客汇总。'}
+    </p>
+    <p>
+      为保护站点，登录防护和限流会处理 IP，管理操作与安全事件单独保存 200
+      天。管理员登录及文章解锁使用独立的会话凭据。服务器、反向代理和备份有各自的安全日志与保留安排。
+    </p>
     <h2>浏览器中的数据</h2>
-    <p>主题、场景偏好、公开长文的阅读位置以及上次评论时的昵称和网址保存在当前浏览器。可以通过清除此站点的浏览数据移除。信笺和显示器的输入只用于本页预览。</p>
-    <h2>留言和互动</h2>
-    <p>发布留言或申请友链时，请只填写愿意提交的资料。昵称、网址和留言可能公开。评论会保存 IP 地址，互动去重、请求限流和登录保护也会使用访问信息，这些功能独立于访问统计。</p>
-    <h2>外部请求</h2>
-    <p>加载字体、头像或外部插图时，浏览器可能会向对应服务请求资源。使用「问知识库」时，若站主配置了外部模型服务，你的问题和相关公开内容会发送到该服务。请勿在问题中填写敏感信息。</p>
-    <p>如需联系站主，可访问<a href="/about">关于页</a>。</p>
+    <p>
+      当前设备可能保留主题、场景和最多 40
+      篇公开文章的阅读进度。主动勾选后，成功提交留言才会记住昵称和网址，不记住邮箱。可通过下方按钮移除，也可以清除此站点浏览数据。信笺和显示器的输入只用于本页预览。
+    </p>
+    <button class="privacy-button" id="forget-personal" type="button">
+      清除本机阅读与留言偏好
+    </button>
+    <h2 id="terms">留言约定与互动</h2>
+    <p>
+      {s.enable_comments === '1' ? '本站接收留言。新留言经站长审核后才公开。' : '当前未开放访客留言。'}
+      请只提交有权发布的内容，不得侵害他人权益、泄露隐私、发布违法信息或垃圾广告。使用生成式 AI
+      创作的部分请主动声明，页面将显示提示。站长可拒绝、撤回或删除违规内容。对处理结果有异议可以申诉。
+    </p>
+    <p>
+      留言时提交的昵称、网址和文字可能公开。站长保存联系邮箱、IP 和审核状态，用于联系和防范滥用。
+      {s.comment_identity === 'verified' && '身份由外部网关核验，本站保存网关分配的用户代号。'}
+      点赞会使用访客摘要去重，再点可取消。申请友链时提交的站名、网址、头像和介绍经审核可公开。互动记录保留至取消、删除或站点停止提供相应服务，另有留存要求的除外。
+    </p>
+    {s.terms_note && <p class="whitespace-pre-line">{s.terms_note}</p>}
+    <h2 id="ai">外部服务与广告</h2>
+    <p>
+      站外头像、插图和外部链接可能让对应网站收到访问请求。本站直投图文使用站内图片，点击后前往广告主页面。第三方广告与统计代码依据你的偏好加载。同意统计后，所选页面的统计脚本还可接收页面路径、阅读进度和指定按钮的点击事件。
+    </p>
+    {services.length > 0 && (
+      <ul>
+        {services.map((line) => (
+          <li>{line}</li>
+        ))}
+      </ul>
+    )}
+    <p>
+      {ai ? (
+        <>
+          选择外部问答并同意后，本次问题和相关公开资料可能发送至 {ai.provider}（{ai.model}）生成回答。
+          {ai.registration && <>登记或备案号 {ai.registration}。</>}
+          {ai.notice} 生成内容仅供参考，请勿输入隐私信息。
+        </>
+      ) : s.enable_ai_assistant === '1' ? (
+        '站内问答使用本地检索与摘录，问题不发送给外部模型。'
+      ) : (
+        '当前未开放公开问答。'
+      )}
+    </p>
+    {s.privacy_note && (
+      <>
+        <h2>站长补充说明</h2>
+        <p class="whitespace-pre-line">{s.privacy_note}</p>
+      </>
+    )}
+    <h2 id="feedback">举报、申诉与个人信息请求</h2>
+    <p>
+      请求仅供站长处理，不对外展示。请勿填写证件号码、口令或其他无关敏感信息。需要回信时请留下邮箱。处理完成后保留
+      90 天以便复查。
+    </p>
+    <form id="feedback-form" method="post">
+      <label>
+        请求类型
+        <select name="category">
+          {['举报', '申诉', '个人信息请求', '广告反馈'].map((category) => (
+            <option selected={subject.startsWith('ad-') && category === '广告反馈'}>{category}</option>
+          ))}
+        </select>
+      </label>
+      <label>
+        相关页面或编号（选填）
+        <input name="subject" maxlength="200" value={subject} />
+      </label>
+      <label>
+        具体情况<textarea name="content" required rows="4" maxlength="1000"></textarea>
+      </label>
+      <label>
+        联系邮箱（选填）
+        <input type="email" name="email" maxlength="200" />
+      </label>
+      <label>
+        <input name="accept" type="checkbox" value="yes" required /> 同意为处理本次请求使用上述信息
+      </label>
+      <button type="submit" class="privacy-button">
+        提交给站长
+      </button>
+      <span role="status"></span>
+    </form>
   </article>
 </SiteLayout>

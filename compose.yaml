@@ -4,6 +4,7 @@ services:
       context: .
       args:
         LUMEN_ORIGIN: ${SITE_URL:-}
+        LUMEN_PAPER_ONLY: ${LUMEN_PAPER_ONLY:-false}
     image: ${LUMEN_IMAGE:-lumen-ink:local}
     restart: unless-stopped
     init: true
@@ -14,7 +15,10 @@ services:
       TZ: ${TZ:-Asia/Shanghai}
       TRUST_PROXY: ${TRUST_PROXY:-}
       COOKIE_SECURE: ${COOKIE_SECURE:-}
+      LUMEN_DISABLE_EXTENSIONS: ${LUMEN_DISABLE_EXTENSIONS:-false}
+      COMMENT_GATEWAY_TOKEN: ${COMMENT_GATEWAY_TOKEN:-}
       ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      AI_SECRET_KEY: ${AI_SECRET_KEY:-}
       AI_API_KEY: ${AI_API_KEY:-}
       AI_BASE_URL: ${AI_BASE_URL:-}
       AI_MODEL: ${AI_MODEL:-}

@@ -1,334 +1,352 @@
 ---
-import { isPublicLink } from '../../lib/validation';
+import { PAPER_ONLY } from '../../lib/edition';
 import type { SiteSettings } from '../../lib/database';
-const accentPresets = [
-  { name: '赤陶朱砂 (原版默认)', hex: '#af5744' },
-  { name: '茜绯', hex: '#c56473' },
-  { name: '若竹青', hex: '#5e9f7e' },
-  { name: '缥蓝', hex: '#3d6896' },
-  { name: '朽叶金', hex: '#a87a3d' },
-];
-
+import ComplianceSettings from './ComplianceSettings.astro';
+import SecurityEvents from './SecurityEvents.astro';
+import type { readOperations } from '../../lib/database/operations';
+import Icon from './Icon.astro';
 import IdentitySettings from './IdentitySettings.astro';
 import FeatureSwitches from './FeatureSwitches.astro';
 import SponsorSettings from './SponsorSettings.astro';
 import ServiceSettings from './ServiceSettings.astro';
-
 interface Props {
   settings: SiteSettings;
   envManagedPw: boolean;
+  events: ReturnType<typeof readOperations>['events'];
 }
 const { settings, envManagedPw } = Astro.props;
-const missingOrigin = !process.env.SITE_URL && !settings.site_url;
-const placeholders = Object.entries(settings).filter(([k,v]) => k.startsWith('social_') && v && !isPublicLink(v)).length;
+const sections = [
+  ['identity', 'user', '个人资料'],
+  ['site', 'site', '站点信息'],
+  ['home', 'image', '首页与外观'],
+  ['social', 'friend', '联系方式'],
+  ['features', 'profile', '功能开关'],
+  ['compliance', 'shield', '合规与隐私'],
+  ['sponsor', 'heart', '赞赏'],
+  ['ai', 'sparkles', 'AI 服务'],
+  ['security', 'lock', '安全与备份'],
+] as const;
+const accents = [
+  ['朱砂', '#af5744'],
+  ['茜绯', '#c56473'],
+  ['若竹青', '#5e9f7e'],
+  ['缥蓝', '#3d6896'],
+  ['朽叶金', '#a87a3d'],
+];
+const envUrl = process.env.SITE_URL?.trim();
+const socials = [
+  ['social_github', 'GitHub'],
+  ['social_x', 'X / Twitter'],
+  ['social_bilibili', '哔哩哔哩'],
+  ['social_telegram', 'Telegram'],
+  ['social_music', '网易云音乐'],
+];
 ---
 
-<section id="tab-profile" class="studio-panel hidden">
-  <form id="settings-editor-form" class="space-y-6 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
-    <div class="border-b border-border pb-4">
-      <h2 class="font-serif text-title-20 font-medium text-neutral-10">站点头像 · 首屏文案 · 网站底部备案配置</h2>
-      <p class="mt-1 text-label-12 text-neutral-7">保存后，导航栏、首页、页脚和「关于」页会同步使用这些设置。</p>
-    </div>
-
-    {(missingOrigin || placeholders > 0) && (
-      <aside class="space-y-1 rounded-xl border border-accent/25 bg-accent/5 px-5 py-4 text-copy-13 text-neutral-8">
-        <strong class="font-serif text-accent">发布前检查</strong>
-        {missingOrigin && <p>还未设置正式域名。请填写站点地址，让 RSS、分享二维码和搜索结果指向正确的网站。</p>}
-        {placeholders > 0 && <p>有 {placeholders} 个社交链接仍指向示例地址或平台首页，前台已隐藏。填写个人主页或留空即可。</p>}
-      </aside>
-    )}
-    <IdentitySettings settings={settings} />
-    <FeatureSwitches settings={settings} />
-
-    <SponsorSettings settings={settings} />
-
-    <ServiceSettings settings={settings} />
-
-    <div class="grid grid-cols-1 gap-4 rounded-lg bg-paper p-4 ring-1 ring-border sm:grid-cols-[180px_110px_1fr]">
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">默认首屏视觉意境</label>
-        <select
-          name="scene_style"
-          class="w-full rounded-md bg-neutral-2/60 px-2.5 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        >
-          <option value="sky" selected={settings.scene_style !== 'washi'}>🌤 晴空流云 · 秋叶</option>
-          <option value="washi" selected={settings.scene_style === 'washi'}>📜 宣纸余白 · 传统笔墨</option>
-        </select>
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">状态图标</label>
-        <input
-          type="text"
-          name="status_emoji"
-          value={settings.status_emoji}
-          class="w-full rounded-md bg-neutral-2/60 px-3 py-2 text-center text-copy-14 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">实时状态文案</label>
-        <input
-          type="text"
-          name="status_text"
-          value={settings.status_text}
-          class="w-full rounded-md bg-neutral-2/60 px-3 py-2 text-copy-14 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <label class="text-label-12 text-neutral-7">
-        中文昵称或别名
-        <input name="owner_alias" value={settings.owner_alias} maxlength="24"
-          class="mt-1 block w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none" />
-      </label>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">署名（首页大标题）</label>
-        <input
-          type="text"
-          name="owner_name"
-          value={settings.owner_name}
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">站名（导航、信笺、终幕和创作台）</label>
-        <input
-          type="text"
-          name="brand_title"
-          value={settings.brand_title}
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">和色主题强调色 (Accent)</label>
-        <div class="flex items-center gap-2">
-          <input
-            type="text"
-            name="accent_color"
-            id="accent-input"
-            value={settings.accent_color}
-            class="w-28 rounded-md bg-paper px-2.5 py-2 font-mono text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-          />
-          <div class="flex gap-1.5">
-            {accentPresets.map((p) => (
-              <button
-                type="button"
-                title={p.name}
-                data-hex={p.hex}
-                class="accent-swatch size-6 rounded-full ring-2 ring-paper transition-transform hover:scale-110"
-                style={`background:${p.hex};`}
-              />
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-4">
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">首页介绍前半句</label>
-        <input
-          type="text"
-          name="hero_verb_1"
-          value={settings.hero_verb_1}
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">斜体关键词</label>
-        <input
-          type="text"
-          name="hero_italic"
-          value={settings.hero_italic}
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">首页介绍后半句</label>
-        <input
-          type="text"
-          name="hero_verb_2"
-          value={settings.hero_verb_2}
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">个人身份（首页和关于页）</label>
-        <input
-          type="text"
-          name="hero_badge"
-          value={settings.hero_badge}
-          class="w-full rounded-md bg-paper px-3 py-2 font-mono text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">搜索、订阅与分享简介</label>
-        <input
-          type="text"
-          name="hero_subtitle"
-          value={settings.hero_subtitle}
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">座右铭（秋叶和页脚）</label>
-        <input
-          type="text"
-          name="hero_quote"
-          value={settings.hero_quote}
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">GitHub 链接</label>
-        <input
-          type="text"
-          name="social_github"
-          value={settings.social_github}
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">X / Twitter 链接</label>
-        <input
-          type="text"
-          name="social_x"
-          value={settings.social_x}
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">联系邮箱 (mailto:)</label>
-        <input
-          type="text"
-          name="social_email"
-          value={settings.social_email}
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">哔哩哔哩 (Bilibili) 链接</label>
-        <input
-          type="text"
-          name="social_bilibili"
-          value={settings.social_bilibili}
-          placeholder="留空则隐藏该图标"
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">Telegram 链接</label>
-        <input
-          type="text"
-          name="social_telegram"
-          value={settings.social_telegram}
-          placeholder="留空则隐藏该图标"
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">网易云音乐链接</label>
-        <input
-          type="text"
-          name="social_music"
-          value={settings.social_music}
-          placeholder="留空则隐藏该图标"
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-    </div>
-
-    <div class="grid grid-cols-1 gap-4 rounded-lg bg-paper p-4 ring-1 ring-border sm:grid-cols-2">
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">工信部 ICP 备案号（页脚展示，留空不显示）</label>
-        <input
-          type="text"
-          name="icp_beian"
-          value={settings.icp_beian}
-          placeholder="例如：浙ICP备2026XXXXXX号-1"
-          class="w-full rounded-md bg-neutral-2/50 px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">全国互联网安全管理公网安备号（留空不显示）</label>
-        <input
-          type="text"
-          name="gongan_beian"
-          value={settings.gongan_beian}
-          placeholder="例如：浙公网安备 3301XXXXXXXXXX号"
-          class="w-full rounded-md bg-neutral-2/50 px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-    </div>
-
-    <div>
-      <label class="mb-1 block text-label-12 text-neutral-7">
-        「关于我」页面正文 (Markdown，支持直接粘贴截图上传)
-      </label>
-      <textarea
-        name="about_markdown"
-        id="about-md-editor"
-        rows="8"
-        class="w-full rounded-md bg-paper p-3 font-mono text-copy-13 text-neutral-10 ring-1 ring-border outline-none focus:ring-accent"
-      >{settings.about_markdown}</textarea>
-    </div>
-
-    <div class="flex justify-end">
-      <button type="submit" class="rounded-md bg-accent px-6 py-2 text-copy-14 font-medium text-white hover:opacity-90">
-        保存全站配置
+<section id="tab-profile" class="studio-panel settings-layout" hidden>
+  <nav class="settings-nav" aria-label="设置分类">
+    <label for="setting-section">设置分类</label>
+    <select id="setting-section">
+      {sections.map(([id, , name]) => (
+        <option value={id}>{name}</option>
+      ))}
+    </select>
+    {sections.map(([id, icon, name]) => (
+      <button type="button" data-setting-target={id} aria-controls={'settings-' + id}>
+        <Icon name={icon} />
+        {name}
+        <span class="dirty-dot" hidden aria-label="未保存"></span>
       </button>
-    </div>
-  </form>
-
-  <!-- Password Security Card -->
-  <form id="password-change-form" class="mt-6 space-y-4 rounded-xl bg-neutral-2/65 p-6 ring-1 ring-border">
-    <div>
-      <h3 class="font-serif text-title-20 font-medium text-neutral-10">🔒 安全中心 · 修改管理口令</h3>
-      <p class="mt-1 text-label-12 text-neutral-7">
-        {envManagedPw
-          ? '当前口令由服务器环境变量 ADMIN_PASSWORD 托管，如需修改请更新环境变量并重启服务。'
-          : '口令采用异步加盐 scrypt 单向哈希存储，并已启用真实客户端 IP 连续输错 5 次锁定 15 分钟保护。'}
-      </p>
-    </div>
-    <div class="grid grid-cols-1 gap-4 sm:grid-cols-3">
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">当前口令 *</label>
-        <input
-          type="password"
-          name="current_password"
-          required
-          autocomplete="current-password"
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div>
-        <label class="mb-1 block text-label-12 text-neutral-7">新强口令（至少 8 位）*</label>
-        <input
-          type="password"
-          name="new_password"
-          required
-          minlength="8"
-          autocomplete="new-password"
-          class="w-full rounded-md bg-paper px-3 py-2 text-copy-13 text-neutral-10 ring-1 ring-border outline-none"
-        />
-      </div>
-      <div class="flex items-end">
-        <button
-          type="submit"
-          class="w-full rounded-md bg-neutral-9 px-4 py-2 text-copy-13 font-medium text-paper transition-opacity hover:opacity-90"
-        >
-          更新安全口令
-        </button>
-      </div>
-    </div>
-  </form>
+    ))}
+  </nav>
+  <div class="settings-body">
+    {sections.map(([id, , name]) => (
+      <section id={'settings-' + id} data-setting-page={id} class="settings-page" hidden={id !== 'identity'}>
+        <h2>{name}</h2>
+        {id === 'features' ? (
+          <FeatureSwitches settings={settings} />
+        ) : id === 'security' ? (
+          <>
+            <section class="setting-block">
+              <h3>管理口令</h3>
+              {envManagedPw ? (
+                <p>
+                  当前由服务器的 <code>ADMIN_PASSWORD</code> 管理。请在部署环境中修改口令并重启服务。
+                </p>
+              ) : (
+                <form id="password-change-form" method="post">
+                  <p>修改后其他设备将退出登录。请使用 8 至 200 个字符。</p>
+                  <label class="field">
+                    当前口令
+                    <input type="password" name="current_password" required autocomplete="current-password" />
+                  </label>
+                  <div class="field-grid">
+                    <label class="field">
+                      新口令
+                      <input
+                        type="password"
+                        name="new_password"
+                        required
+                        minlength="8"
+                        maxlength="200"
+                        autocomplete="new-password"
+                      />
+                    </label>
+                    <label class="field">
+                      确认新口令
+                      <input
+                        type="password"
+                        name="confirm_password"
+                        required
+                        minlength="8"
+                        maxlength="200"
+                        autocomplete="new-password"
+                      />
+                    </label>
+                  </div>
+                  <p role="alert" hidden></p>
+                  <button class="primary" type="submit">
+                    更新管理口令
+                  </button>
+                </form>
+              )}
+            </section>
+            <section class="setting-block">
+              <h3>导出全站备份</h3>
+              <p>压缩包包括数据库、上传图片、Markdown 文稿和校验清单。解压后可校验并恢复 data/ 目录。</p>
+              <p class="field-note">
+                备份包未整体加密，包含私密内容和访客记录。请妥善保管，并单独备份 AI 加密主密钥。
+              </p>
+              <a href="/api/backup" class="button" download>
+                <Icon name="download" />
+                下载备份包
+              </a>
+            </section>
+            <SecurityEvents events={Astro.props.events} />
+          </>
+        ) : (
+          <form
+            id={id === 'identity' ? 'settings-editor-form' : 'settings-form-' + id}
+            method="post"
+            data-settings-form={id}
+          >
+            {id === 'identity' && <IdentitySettings settings={settings} />}
+            {id === 'compliance' && <ComplianceSettings settings={settings} />}
+            {id === 'site' && (
+              <>
+                <label class="field">
+                  站点名称
+                  <input name="brand_title" value={settings.brand_title} required maxlength="40" />
+                </label>
+                <label class="field">
+                  站点地址
+                  <input
+                    type="url"
+                    name="site_url"
+                    disabled={!!envUrl}
+                    maxlength="220"
+                    value={envUrl || settings.site_url}
+                    placeholder="https://example.com"
+                  />
+                  <small>
+                    {envUrl
+                      ? '由服务器的 SITE_URL 管理。'
+                      : '只填根地址，用于订阅、分享和搜索。没有域名时可留空。'}
+                  </small>
+                </label>
+                <label class="field">
+                  站点简介
+                  <textarea name="hero_subtitle" maxlength="500" rows="3">{settings.hero_subtitle}</textarea>
+                  <small>显示在搜索结果、RSS 订阅和分享卡片中。</small>
+                </label>
+                <div class="field-grid">
+                  <label class="field">
+                    ICP 备案号
+                    <input name="icp_beian" maxlength="100" value={settings.icp_beian} placeholder="选填" />
+                  </label>
+                  <label class="field">
+                    公网安备号
+                    <input
+                      name="gongan_beian"
+                      maxlength="100"
+                      value={settings.gongan_beian}
+                      placeholder="选填"
+                    />
+                  </label>
+                </div>
+                <label class="field">
+                  公安备案查询链接
+                  <input
+                    name="gongan_link"
+                    type="url"
+                    maxlength="400"
+                    value={settings.gongan_link}
+                    placeholder="https://beian.mps.gov.cn/…"
+                  />
+                  <small>
+                    填写公安备案平台核发代码中的链接。留空时按编号生成查询地址，请检查实际查询结果。
+                  </small>
+                </label>
+                <div class="field">
+                  <label for="gongan-icon">公安备案图标</label>
+                  <div class="input-wrap">
+                    <input
+                      name="gongan_icon"
+                      id="gongan-icon"
+                      maxlength="220"
+                      value={settings.gongan_icon}
+                      placeholder="/uploads/…"
+                    />
+                    <button type="button" data-upload-into="gongan-icon">
+                      <Icon name="image" />
+                      上传
+                    </button>
+                  </div>
+                  <small>
+                    请从全国互联网安全管理服务平台下载备案图标后上传。未填写时只显示编号。
+                    <a href="https://beian.mps.gov.cn/" target="_blank" rel="noopener noreferrer">
+                      前往平台 ↗
+                    </a>
+                  </small>
+                </div>
+              </>
+            )}
+            {id === 'home' && (
+              <>
+                <div class="field-grid">
+                  <label class="field">
+                    默认首页
+                    <select name="scene_style" disabled={PAPER_ONLY}>
+                      {!PAPER_ONLY && (
+                        <option value="sky" selected={settings.scene_style !== 'washi'}>
+                          晴空 · 3D 漫游
+                        </option>
+                      )}
+                      <option value="washi" selected={settings.scene_style === 'washi'}>
+                        宣纸 · 轻量阅读
+                      </option>
+                    </select>
+                    <small>{PAPER_ONLY ? '当前构建只包含宣纸模式。' : '访客自己选择过的样式优先。'}</small>
+                  </label>
+                  <label class="field">
+                    首页问候语
+                    <input name="hero_greeting" maxlength="80" value={settings.hero_greeting} />
+                  </label>
+                </div>
+                <div class="field">
+                  <label for="accent-input">网站主题色</label>
+                  <div class="swatches">
+                    <input
+                      name="accent_color"
+                      id="accent-input"
+                      value={settings.accent_color}
+                      maxlength="7"
+                      required
+                      pattern="#[0-9A-Fa-f]{6}"
+                    />
+                    {accents.map(([label, hex]) => (
+                      <button
+                        type="button"
+                        class="accent-swatch"
+                        title={label}
+                        aria-label={label}
+                        aria-pressed={settings.accent_color === hex}
+                        data-hex={hex}
+                        style={'--swatch:' + hex}
+                      ></button>
+                    ))}
+                  </div>
+                </div>
+                <label class="field">
+                  身份标签
+                  <input
+                    name="hero_badge"
+                    maxlength="120"
+                    value={settings.hero_badge}
+                    placeholder="例如，游戏开发者"
+                  />
+                </label>
+                <div class="field">
+                  <label for="hero-first">首页介绍</label>
+                  <input
+                    id="hero-first"
+                    name="hero_verb_1"
+                    value={settings.hero_verb_1}
+                    maxlength="500"
+                    placeholder="可以直接写完整的一句话"
+                  />
+                  <div class="field-grid">
+                    <input
+                      aria-label="斜体关键词"
+                      name="hero_italic"
+                      value={settings.hero_italic}
+                      maxlength="100"
+                      placeholder="斜体关键词（选填）"
+                    />
+                    <input
+                      aria-label="后半句"
+                      name="hero_verb_2"
+                      value={settings.hero_verb_2}
+                      maxlength="500"
+                      placeholder="后半句（选填）"
+                    />
+                  </div>
+                  <p class="intro-preview">
+                    <span></span>
+                    <em></em>
+                    <span></span>
+                  </p>
+                </div>
+                <label class="field">
+                  座右铭
+                  <input name="hero_quote" maxlength="500" value={settings.hero_quote} />
+                </label>
+              </>
+            )}
+            {id === 'social' && (
+              <>
+                <p>已填写的个人主页和邮箱会在前台公开。留空可隐藏对应入口。</p>
+                <div class="field-grid">
+                  <label class="field">
+                    公开邮箱
+                    <input
+                      name="social_email"
+                      value={settings.social_email.replace(/^mailto:/, '')}
+                      maxlength="220"
+                      placeholder="name@domain.com"
+                    />
+                  </label>
+                  {socials.map(([key, label]) => (
+                    <label class="field">
+                      {label}
+                      <input
+                        type="url"
+                        name={key}
+                        value={settings[key]}
+                        maxlength="220"
+                        placeholder="https://"
+                      />
+                    </label>
+                  ))}
+                </div>
+                <small>请填个人主页的完整地址。平台首页和示例链接会自动隐藏。</small>
+              </>
+            )}
+            {id === 'sponsor' && <SponsorSettings settings={settings} />}
+            {id === 'ai' && <ServiceSettings settings={settings} />}
+            <p role="alert" hidden></p>
+            <div class="editor-actions">
+              <span class="save-state" role="status"></span>
+              <button type="reset" class="subtle">
+                撤销修改
+              </button>
+              <button class="primary" type="submit">
+                保存{name}
+              </button>
+            </div>
+          </form>
+        )}
+      </section>
+    ))}
+  </div>
 </section>

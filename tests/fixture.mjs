@@ -14,6 +14,9 @@ export async function startSite({
   profile = false,
   managed = true,
   ignoreEnvUrl = false,
+  ai = {},
+  gatewayToken = '',
+  pauseExtensions = false,
 } = {}) {
   const cwd = await mkdtemp(path.join(tmpdir(), 'lumen-site-test-'));
   const password = randomUUID();
@@ -35,7 +38,13 @@ export async function startSite({
       cwd,
       stdio: ['ignore', 'ignore', 'inherit'],
       env: {
-        ...process.env,
+        // The test server never inherits a developer's deployment credentials.
+        PATH: process.env.PATH,
+        SystemRoot: process.env.SystemRoot,
+        TZ: process.env.TZ,
+        TMPDIR: cwd,
+        TEMP: cwd,
+        TMP: cwd,
         HOST: host,
         PORT: port,
         SITE_URL: ignoreEnvUrl ? '' : origin,
@@ -43,7 +52,12 @@ export async function startSite({
         SEED_PROFILE: String(profile),
         ADMIN_PASSWORD: managed ? password : '',
         COOKIE_SECURE: 'false',
-        AI_API_KEY: '',
+        COMMENT_GATEWAY_TOKEN: gatewayToken,
+        LUMEN_DISABLE_EXTENSIONS: String(pauseExtensions),
+        AI_API_KEY: ai.apiKey || '',
+        AI_BASE_URL: ai.baseUrl || '',
+        AI_MODEL: ai.model || '',
+        AI_SECRET_KEY: ai.secretKey || '',
       },
     });
     for (let attempt = 0; attempt < 100; attempt++) {
@@ -72,8 +86,10 @@ export async function startSite({
     password,
     origin,
     close,
-    async restart() {
+    async restart({ ai: nextAi = ai, pauseExtensions: paused = pauseExtensions } = {}) {
       await stop();
+      ai = nextAi;
+      pauseExtensions = paused;
       await start();
     },
   };

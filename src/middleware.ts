@@ -1,20 +1,8 @@
 import { needsSetup } from './lib/database';
 import { defineMiddleware } from 'astro:middleware';
 
-const DEFAULT_CSP = [
-  "default-src 'self'",
-  "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' blob:",
-  "worker-src 'self' blob:",
-  "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
-  "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' https: http: data: blob:",
-  "media-src 'self' blob: data:",
-  "connect-src 'self' blob: data:",
-  "frame-ancestors 'none'",
-  "base-uri 'self'",
-  "form-action 'self'",
-  "object-src 'none'",
-].join('; ');
+import { pageCsp, nonceBuiltModules } from './lib/public-extensions';
+import { pruneRecords } from './lib/database/operations';
 
 const UPLOAD_MAX_BYTES = 11 * 1024 * 1024; // 11 MB ceiling for /api/upload
 const STUDIO_MAX_BYTES = 512 * 1024; // 512 KB ceiling for long Markdown posts in /api/studio
@@ -44,13 +32,10 @@ export const onRequest = defineMiddleware(async (context, next) => {
     if (origin) {
       const allowedOrigins = getAllowedOrigins(url);
       if (!allowedOrigins.has(origin)) {
-        return new Response(
-          JSON.stringify({ ok: false, error: 'Cross-origin request forbidden' }),
-          {
-            status: 403,
-            headers: { 'Content-Type': 'application/json; charset=utf-8' },
-          }
-        );
+        return new Response(JSON.stringify({ ok: false, error: 'Cross-origin request forbidden' }), {
+          status: 403,
+          headers: { 'Content-Type': 'application/json; charset=utf-8' },
+        });
       }
     }
 
@@ -64,16 +49,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
           : PUBLIC_API_MAX_BYTES;
 
     if (Number.isFinite(contentLength) && contentLength > maxBytes) {
-      return new Response(
-        JSON.stringify({ ok: false, error: '请求体积超出安全上限' }),
-        {
-          status: 413,
-          headers: { 'Content-Type': 'application/json; charset=utf-8' },
-        }
-      );
+      return new Response(JSON.stringify({ ok: false, error: '请求体积超出安全上限' }), {
+        status: 413,
+        headers: { 'Content-Type': 'application/json; charset=utf-8' },
+      });
     }
   }
 
+  pruneRecords();
   const pending = needsSetup();
   const path = url.pathname.replace(/\/+$/, '') || '/';
   const installing = path === '/setup';
@@ -83,14 +66,14 @@ export const onRequest = defineMiddleware(async (context, next) => {
       return new Response('User-agent: *\nDisallow: /\n', { headers: privateHeaders });
     }
     if (isApi && path !== '/api/studio' && path !== '/api/upload') {
-      return Response.json({error: '站点尚未完成安装。'}, {status: 503, headers: privateHeaders});
+      return Response.json({ error: '站点尚未完成安装。' }, { status: 503, headers: privateHeaders });
     }
     // The empty RSS feed is also the container's health probe.
     if (!isApi && !installing && path !== '/rss.xml' && !path.startsWith('/uploads/')) {
-      return new Response(null, {status: 302, headers: {...privateHeaders, Location: '/setup'}});
+      return new Response(null, { status: 302, headers: { ...privateHeaders, Location: '/setup' } });
     }
   } else if (installing) {
-    return new Response(null, {status: 302, headers: {...privateHeaders, Location: '/'}});
+    return new Response(null, { status: 302, headers: { ...privateHeaders, Location: '/' } });
   }
 
   const response = await next();
@@ -100,7 +83,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
 
   if (!headers.has('Content-Security-Policy')) {
-    headers.set('Content-Security-Policy', DEFAULT_CSP);
+    headers.set('Content-Security-Policy', pageCsp(context.locals.publicPage));
   }
   if (!headers.has('X-Content-Type-Options')) {
     headers.set('X-Content-Type-Options', 'nosniff');
@@ -116,11 +99,21 @@ export const onRequest = defineMiddleware(async (context, next) => {
   }
 
   // Prevent browser/proxy caching of sensitive Studio pages & responses
-  if (url.pathname === '/studio' || url.pathname.startsWith('/api/studio')) {
+  if (path === '/studio' || isApi) {
     headers.set('Cache-Control', 'private, no-store, max-age=0');
   }
 
-  return new Response(response.body, {
+  let body: BodyInit | null = response.body;
+  if (context.locals.publicPage && headers.get('Content-Type')?.includes('text/html')) {
+    headers.set('Cache-Control', 'private, no-store');
+    headers.append('Vary', 'Cookie');
+    const nonce = context.locals.publicPage.nonce;
+    if (nonce && body) {
+      body = nonceBuiltModules(await response.text(), nonce);
+      headers.delete('Content-Length');
+    }
+  }
+  return new Response(body, {
     status: response.status,
     statusText: response.statusText,
     headers,

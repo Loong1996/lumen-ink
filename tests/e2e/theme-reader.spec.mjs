@@ -288,7 +288,16 @@ test('ink keeps the arch, bell pavilion and pagoda when the still cover goes liv
   await verifyLandmarks();
 });
 
-test('ink travels along the water, supports pausing, then hands reading to the normal blog', async ({
+// Keep the desktop layout and real WebGL for animation input tests. A CPU
+// renderer can otherwise spend seconds on each frame at desktop resolution.
+// The separate landmark comparisons above still render at full density.
+const journey = process.env.LIBGL_ALWAYS_SOFTWARE === '1' ? test.extend({ deviceScaleFactor: 0.5 }) : test;
+const atScene = (canvas, index) =>
+  expect
+    .poll(() => canvas.evaluate((element) => Number(element.dataset.progress)), { timeout: 30_000 })
+    .toBeCloseTo(index / 6, 2);
+
+journey('ink travels along the water, supports pausing, then hands reading to the normal blog', async ({
   page,
   reader,
 }) => {
@@ -315,7 +324,7 @@ test('ink travels along the water, supports pausing, then hands reading to the n
   await expect(page.locator('#ink-stops [data-stop]')).toHaveCount(7);
   expect(await stage.evaluate((el) => el.offsetHeight / innerHeight)).toBeGreaterThan(11);
   await advance.click();
-  await expect.poll(() => canvas.evaluate((c) => Number(c.dataset.progress))).toBeCloseTo(1 / 6, 2);
+  await atScene(canvas, 1);
   if ((await stage.getAttribute('data-paused')) === null)
     await page.getByRole('button', { name: '暂停画面' }).click();
   await expect(stage).toHaveAttribute('data-paused', '');
@@ -449,7 +458,7 @@ test('ink preview leaves controls free and restores the static panorama on conte
   await expect(page.locator('html')).toHaveAttribute('data-lumen-theme', 'minimal');
 });
 
-test('seven ink scenes support direct jumps, boat steering, feeding, rainfall, bell and private wishes', async ({
+journey('seven ink scenes support direct jumps, boat steering, feeding, rainfall, bell and private wishes', async ({
   page,
   reader,
 }) => {
@@ -486,7 +495,7 @@ test('seven ink scenes support direct jumps, boat steering, feeding, rainfall, b
   ]) {
     await page.locator('#ink-stops [data-stop="' + index + '"]').click();
     await expect(stage).toHaveAttribute('data-chapter', String(index));
-    await expect.poll(() => canvas.evaluate((c) => Number(c.dataset.progress))).toBeCloseTo(index / 6, 2);
+    await atScene(canvas, index);
     await expect(act).toHaveText(title);
     if (index === 1) {
       await page.mouse.move(554, 518);
@@ -645,7 +654,7 @@ test('ink keeps the current scene, drawing surface and reading position across r
   }
 });
 
-test('ink travels over the mountain in either direction and yields to a manual scroll', async ({
+journey('ink travels over the mountain in either direction and yields to a manual scroll', async ({
   page,
   reader,
 }) => {
@@ -666,7 +675,7 @@ test('ink travels over the mountain in either direction and yields to a manual s
   const caption = page.locator('.ink-caption');
   await expect(root).toHaveAttribute('data-live', '');
   await page.locator('[data-stop="4"]').click();
-  await expect.poll(() => world.evaluate((e) => Number(e.dataset.progress))).toBeCloseTo(4 / 6, 2);
+  await atScene(world, 4);
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(root).not.toHaveAttribute('data-paused', '');
   await advance.click();
@@ -697,7 +706,7 @@ test('ink travels over the mountain in either direction and yields to a manual s
     const path = node.offsetHeight - node.querySelector('.ink-scroll').offsetHeight;
     scrollTo({ top: scrollY + node.getBoundingClientRect().top + path * (4.61 / 6), behavior: 'instant' });
   });
-  await expect.poll(() => world.evaluate((e) => Number(e.dataset.progress))).toBeCloseTo(4.61 / 6, 2);
+  await atScene(world, 4.61);
   await expect(advance).toContainText('回到书斋');
   await advance.click();
   await expect(root).toHaveAttribute('data-flying', '');

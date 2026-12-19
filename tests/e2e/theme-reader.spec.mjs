@@ -291,7 +291,8 @@ test('ink keeps the arch, bell pavilion and pagoda when the still cover goes liv
 // Keep the desktop layout and real WebGL for animation input tests. A CPU
 // renderer can otherwise spend seconds on each frame at desktop resolution.
 // The separate landmark comparisons above still render at full density.
-const journey = process.env.LIBGL_ALWAYS_SOFTWARE === '1' ? test.extend({ deviceScaleFactor: 0.5 }) : test;
+const cpuRendering = process.env.LIBGL_ALWAYS_SOFTWARE === '1';
+const journey = cpuRendering ? test.extend({ deviceScaleFactor: 0.5 }) : test;
 const atScene = (canvas, index) =>
   expect
     .poll(() => canvas.evaluate((element) => Number(element.dataset.progress)), { timeout: 30_000 })
@@ -465,7 +466,10 @@ journey('seven ink scenes support direct jumps, boat steering, feeding, rainfall
   const { url, configure, resources } = reader;
   const { state } = await configure('activate', 'ink');
   test.skip(state.paperOnly, 'The interactive scenes require the full build.');
-  test.slow();
+  // Keep the whole interaction sequence in one session. On CPU runners
+  // navigating to the temple alone can take more than two minutes.
+  if (cpuRendering) test.setTimeout(4 * 60_000);
+  else test.slow();
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const writes = [];
@@ -494,8 +498,8 @@ journey('seven ink scenes support direct jumps, boat steering, feeding, rainfall
     [5, '放灯'],
   ]) {
     await page.locator('#ink-stops [data-stop="' + index + '"]').click();
-    await expect(stage).toHaveAttribute('data-chapter', String(index));
     await atScene(canvas, index);
+    await expect(stage).toHaveAttribute('data-chapter', String(index));
     await expect(act).toHaveText(title);
     if (index === 1) {
       await page.mouse.move(554, 518);
@@ -523,7 +527,7 @@ journey('seven ink scenes support direct jumps, boat steering, feeding, rainfall
   }
   await expect(page.locator('[aria-current=step]')).toHaveCount(1);
   await page.keyboard.press('ArrowLeft');
-  await expect(stage).toHaveAttribute('data-chapter', '4');
+  await expect(stage).toHaveAttribute('data-chapter', '4', { timeout: 30_000 });
   await page.locator('.ink-read').click();
   await expect(page.locator('#ink-reading')).toBeFocused();
   expect(errors).toEqual([]);
